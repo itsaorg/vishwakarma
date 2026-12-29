@@ -1,7 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { branches, commit, git, setup } from "./git-repo.js";
@@ -29,6 +29,16 @@ describe("finish without GitHub", () => {
     expect(existsSync(folder)).toBe(true);
     expect(branches(root)).toEqual(["develop", "main"]);
     expect(existsSync(path.join(root, "b"))).toBe(true);
+  });
+
+  it("leaves the folder a person reached through a link", async () => {
+    const { root, vk } = setup("local");
+    const folder = (await vk(["gf:feature:start", "one", "--worktree"])).data.path as string;
+    commit(folder, "b");
+    const link = path.join(path.dirname(root), "link");
+    symlinkSync(folder, link, "junction");
+    expect((await vk(["gf:feature:finish", "--yes"], link)).code).toBe(0);
+    expect(existsSync(folder)).toBe(true);
   });
 
   it("tags a release and merges it back into develop", async () => {

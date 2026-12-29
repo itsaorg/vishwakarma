@@ -6,9 +6,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CliContext, Exec, ExecResult } from "../src/types/index.js";
 
-/** Creates a temp folder with the given files. Objects are written as JSON. */
+/**
+ * Creates a temp folder with the given files. Objects are written as JSON.
+ * `native` also expands Windows short names such as `RUNNER~1`, which Git does too.
+ */
 export function tempTree(files: Record<string, unknown> = {}): string {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "vk-")));
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "vk-")));
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(root, name);
     mkdirSync(path.dirname(file), { recursive: true });

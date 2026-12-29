@@ -281,6 +281,9 @@ describe.skipIf(onWindows)("tools from uv", () => {
     const bare = machine(null);
     const [result] = await runInstallers([getInstaller("kaggle")], "install", bare.context);
     expect(result?.parts[0]?.detail).toMatch(/uv was not found/);
+    bare.context.cli.env = { PATH: tempTree({ kaggle: "" }) };
+    const [other] = await runInstallers([getInstaller("kaggle")], "update", bare.context);
+    expect(other).toMatchObject({ status: "manual" });
   });
 });
 
