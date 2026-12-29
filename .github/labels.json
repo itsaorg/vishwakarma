@@ -1,102 +1,192 @@
 [
   {
-    "name": "🐞 Bug Report",
-    "description": "Issue Type: Bug or unexpected behavior. Applied by the bug report templates.",
-    "color": "d73a4a"
+    "name": "🤖 agent:claude",
+    "description": "Agent: Claude Code",
+    "color": "d97757"
   },
   {
-    "name": "✨ Feature Request",
-    "description": "Issue Type: New feature or enhancement. Applied by the feature request templates.",
-    "color": "a2eeef"
+    "name": "🤖 agent:agy",
+    "description": "Agent: Antigravity",
+    "color": "4285f4"
   },
   {
-    "name": "📚 Documentation",
-    "description": "Issue Type: Documentation improvements. Hand-applied when the change is docs only.",
-    "color": "0075ca"
+    "name": "🤖 agent:grok-build",
+    "description": "Agent: xAI grok CLI",
+    "color": "111827"
   },
   {
-    "name": "🧹 Chore",
-    "description": "Issue Type: Tooling or maintenance. Applied by the chore template and release notes.",
-    "color": "c5def5"
+    "name": "🤖 agent:grok-bot",
+    "description": "Agent: Grok Bot desktop app, for review and desktop checks",
+    "color": "374151"
   },
   {
-    "name": "❓ Question",
-    "description": "Issue Type: Question or discussion",
-    "color": "d876e3"
+    "name": "🤖 agent:local-llm",
+    "description": "Agent: Local model through /astra, for low-risk reading",
+    "color": "6b7280"
   },
   {
-    "name": "♻️ Refactor",
-    "description": "Issue Type: Code refactoring",
+    "name": "🏹 role:chari",
+    "description": "Role: Scout: read-only search and log sifting",
+    "color": "bfdadc"
+  },
+  {
+    "name": "🔨 role:shilpi",
+    "description": "Role: Artisan: builds and writes tests",
     "color": "fbca04"
   },
   {
-    "name": "⚡ Performance",
-    "description": "Issue Type: Performance improvement",
+    "name": "🔍 role:parikshak",
+    "description": "Role: Examiner: read-only review",
     "color": "5319e7"
   },
   {
-    "name": "🧪 Testing",
-    "description": "Issue Type: Testing related changes",
-    "color": "e11d21"
+    "name": "🧭 role:sutradhar",
+    "description": "Role: Architect: planning and system design",
+    "color": "0052cc"
   },
   {
-    "name": "🎨 Style",
-    "description": "Issue Type: Code style changes (formatting, and similar)",
-    "color": "fef2c0"
-  },
-  {
-    "name": "🗂️ Status: Backlog",
-    "description": "Status: In backlog, not yet prioritized",
+    "name": "🚦 status:backlog",
+    "description": "Status: Not yet prioritized",
     "color": "e3e3e3"
   },
   {
-    "name": "✅ Status: To Do",
-    "description": "Status: Ready to be worked on",
+    "name": "🚦 status:ready",
+    "description": "Status: Ready to be claimed",
     "color": "0075ca"
   },
   {
-    "name": "🛠️ Status: In Progress",
-    "description": "Status: Actively being worked on",
+    "name": "🚦 status:in-progress",
+    "description": "Status: Claimed and being worked on",
     "color": "1d76db"
   },
   {
-    "name": "🔍 Status: In Review",
-    "description": "Status: Awaiting peer or maintainer review",
+    "name": "🚦 status:in-review",
+    "description": "Status: Pull request is waiting for review",
     "color": "dbab09"
   },
   {
-    "name": "🧫 Status: Testing",
-    "description": "Status: Under testing or QA review",
-    "color": "e11d21"
+    "name": "🚦 status:blocked",
+    "description": "Status: Waiting on something else",
+    "color": "d93f0b"
   },
   {
-    "name": "🏁 Status: Done",
-    "description": "Status: Completed and verified",
+    "name": "🚦 status:done",
+    "description": "Status: Merged or completed",
     "color": "0e8a16"
   },
   {
-    "name": "⛔ Status: Blocked",
-    "description": "Status: Blocked by dependencies or other issues",
-    "color": "f4c542"
+    "name": "✨ type:feature",
+    "description": "Type: New behavior",
+    "color": "a2eeef"
   },
   {
-    "name": "🚨 Priority: Critical",
-    "description": "Priority: Requires immediate attention",
-    "color": "86181d"
+    "name": "✨ type:bug",
+    "description": "Type: Something does not work as documented",
+    "color": "d73a4a"
   },
   {
-    "name": "🔥 Priority: High",
-    "description": "Priority: High priority task",
-    "color": "b60205"
+    "name": "✨ type:docs",
+    "description": "Type: Documentation only",
+    "color": "0075ca"
   },
   {
-    "name": "🟠 Priority: Medium",
-    "description": "Priority: Medium priority task",
+    "name": "✨ type:chore",
+    "description": "Type: Tooling or maintenance",
+    "color": "c5def5"
+  },
+  {
+    "name": "✨ type:refactor",
+    "description": "Type: Same behavior, better structure",
     "color": "fbca04"
   },
   {
-    "name": "🟢 Priority: Low",
-    "description": "Priority: Low priority task",
+    "name": "✨ type:performance",
+    "description": "Type: Faster or lighter",
+    "color": "5319e7"
+  },
+  {
+    "name": "✨ type:testing",
+    "description": "Type: Tests only",
+    "color": "e11d21"
+  },
+  {
+    "name": "✨ type:question",
+    "description": "Type: Question or discussion",
+    "color": "d876e3"
+  },
+  {
+    "name": "🛡️ area:cli",
+    "description": "Area: Commands, flags and output",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:config",
+    "description": "Area: devenv.json loader, schema and modes",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:provisioner",
+    "description": "Area: Package managers and verified downloads",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:path",
+    "description": "Area: User PATH and shell profiles",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:hardware",
+    "description": "Area: Hardware profiler and model tiers",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:installers",
+    "description": "Area: Tool installers",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:ssh",
+    "description": "Area: SSH keys and commit signing",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:git-flow",
+    "description": "Area: Branches, hooks, guards and worktrees",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:github",
+    "description": "Area: Labels, boards, rulesets and CODEOWNERS",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:ci",
+    "description": "Area: Workflows and checks",
+    "color": "006b75"
+  },
+  {
+    "name": "🛡️ area:security",
+    "description": "Area: Hardening that is safe to discuss in public",
+    "color": "006b75"
+  },
+  {
+    "name": "🚨 priority:critical",
+    "description": "Priority: Drop everything",
+    "color": "86181d"
+  },
+  {
+    "name": "🔥 priority:high",
+    "description": "Priority: Next up",
+    "color": "b60205"
+  },
+  {
+    "name": "🟠 priority:medium",
+    "description": "Priority: Normal order",
+    "color": "fbca04"
+  },
+  {
+    "name": "🟢 priority:low",
+    "description": "Priority: When there is time",
     "color": "0e8a16"
   },
   {

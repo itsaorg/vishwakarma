@@ -16,7 +16,7 @@ description: Maintenance, tooling, dependency or documentation work
 # 🏷️ title: default issue title; replace <summary> before submitting
 title: "🧹 CHORE: <summary>"
 # 🏷️ labels: labels applied when the issue is opened
-labels: ["🧹 Chore", "📥 Needs Triage"]
+labels: ["✨ type:chore", "📥 Needs Triage"]
 # 📋 body: ordered form elements
 body:
   # 📝 markdown: intro, table of contents and flow; not a submitted field

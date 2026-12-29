@@ -4,9 +4,16 @@
   "version": "0.0.0",
   "author": {
     "name": "Astitv Singh",
-    "url": "https://github.com/itsaorg"
+    "url": "https://github.com/astitvsingh"
   },
-  "keywords": [],
+  "keywords": [
+    "cli",
+    "devops",
+    "developer-environment",
+    "git-flow",
+    "github-projects",
+    "provisioning"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -99,6 +106,9 @@
     "gf:setup": "node .devenv/tools/git-flow/setup.mjs",
     "gh:setup": "node .devenv/tools/gh/setup.mjs",
     "gh:label:sync": "node .devenv/tools/gh/label/sync.mjs",
+    "gh:repo:create": "node .devenv/tools/gh/repo/create.mjs",
+    "gh:project:init": "node .devenv/tools/gh/project/init.mjs",
+    "gh:issue:seed": "node .devenv/tools/gh/issue/seed.mjs",
     "gh:pr:dependabot": "node .devenv/tools/gh/pr/dependabot.mjs",
     "gh:pr:edit": "node .devenv/tools/gh/pr/edit.mjs",
     "gh:pr:review:merge": "node .devenv/tools/gh/pr/review-merge.mjs",

@@ -1,0 +1,102 @@
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
+
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseIssueFile, resolveFieldValues } from "../../.devenv/tools/gh/issue/seed.mjs";
+import { mergeOptions, planBoard, readBoard } from "../../.devenv/tools/gh/project/init.mjs";
+import { planRepo } from "../../.devenv/tools/gh/repo/create.mjs";
+import { defaultLabelsForGitFlowType } from "../../.devenv/tools/git-flow/utils/labels.mjs";
+
+const pkg = { description: "d", repository: { url: "git+https://github.com/o/r.git" } };
+
+describe("planRepo", () => {
+  it("reads the repo from package.json", () => {
+    expect(planRepo(pkg, ["--public"])).toEqual({
+      repo: "o/r",
+      visibility: "public",
+      description: "d",
+      remote: "git@github.com:o/r.git",
+    });
+  });
+
+  it("needs exactly one visibility", () => {
+    expect(() => planRepo(pkg, [])).toThrow(/exactly one/);
+    expect(() => planRepo(pkg, ["--public", "--private"])).toThrow(/exactly one/);
+  });
+});
+
+describe("planBoard", () => {
+  const board = readBoard();
+
+  it("creates everything when there is no board", () => {
+    const plan = planBoard(board, undefined);
+    expect(plan.create).toHaveLength(board.fields.length);
+    expect(plan.views).toHaveLength(board.views.length);
+  });
+
+  it("updates only a field whose options are missing", () => {
+    const status = { id: "S", name: "Status", options: [{ id: "1", name: "Todo" }] };
+    const size = board.fields.find((field) => field.name === "Size");
+    const plan = planBoard(board, {
+      fields: { nodes: [status, { ...size, id: "Z" }] },
+      views: { nodes: [{ name: board.views[0].name }] },
+    });
+    expect(plan.update.map((item) => item.field.name)).toEqual(["Status"]);
+    expect(plan.create.map((field) => field.name)).not.toContain("Size");
+    expect(plan.views).toHaveLength(board.views.length - 1);
+  });
+
+  it("keeps the ids of options that already exist", () => {
+    expect(mergeOptions([{ name: "a" }, { name: "b" }], [{ id: "1", name: "b" }])).toEqual([
+      { name: "a" },
+      { name: "b", id: "1" },
+    ]);
+  });
+});
+
+describe("issue files", () => {
+  it("parses front matter and body", () => {
+    expect(parseIssueFile('---\r\n{ "title": "T" }\r\n---\r\n\r\nBody\r\n')).toEqual({
+      title: "T",
+      labels: [],
+      assignees: [],
+      fields: {},
+      body: "Body",
+    });
+    expect(() => parseIssueFile("Body")).toThrow(/front matter/);
+  });
+
+  it("refuses an unknown option", () => {
+    const fields = [{ id: "F", name: "Size", options: [{ id: "O", name: "S" }] }];
+    expect(resolveFieldValues({ Size: "S" }, fields)).toEqual([{ fieldId: "F", optionId: "O" }]);
+    expect(() => resolveFieldValues({ Size: "XXL" }, fields)).toThrow(/no option/);
+  });
+});
+
+describe("label catalog", () => {
+  const read = (file) => readFileSync(new URL(`../../.github/${file}`, import.meta.url), "utf8");
+  const names = JSON.parse(read("labels.json")).map((label) => label.name);
+
+  it("has unique names and short descriptions", () => {
+    expect(new Set(names).size).toBe(names.length);
+    for (const label of JSON.parse(read("labels.json"))) {
+      expect(label.description.length).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("covers every label the scripts, forms and Dependabot apply", () => {
+    const used = ["feature", "bugfix", "hotfix", "release", "support"].flatMap(
+      defaultLabelsForGitFlowType,
+    );
+    const forms = readdirSync(new URL("../../.github/ISSUE_TEMPLATE/", import.meta.url));
+    for (const form of forms) {
+      const line = read(`ISSUE_TEMPLATE/${form}`).match(/^labels: (\[.*\])$/m);
+      if (line) used.push(...JSON.parse(line[1]));
+    }
+    for (const file of ["release.yml", "dependabot.yml"]) {
+      used.push(...[...read(file).matchAll(/^\s+- "(\P{ASCII}[^"]*)"$/gmu)].map((m) => m[1]));
+    }
+    expect(used.filter((name) => !names.includes(name))).toEqual([]);
+  });
+});
