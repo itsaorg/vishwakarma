@@ -1,0 +1,38 @@
+# =============================================================================
+# 🍎 macos — the same gate on a Mac, which does not block a merge or a release
+# =============================================================================
+# 📌 Purpose: GitHub's Mac runners can take long to start, so this runs after a
+#    merge and reports on its own. `ci.yml` holds the required checks.
+# ▶️ Example trigger: merge a PR into `develop`, or start it by hand.
+# =============================================================================
+
+# 🏷️ name: workflow display name in the GitHub Actions UI
+name: macos
+
+# 🔒 permissions: the job only reads the repo
+permissions:
+  contents: read
+
+# 🔔 on: events that start this workflow
+on:
+  # 📤 push: run when commits land on these branch tips
+  push:
+    # 🌿 branches: only these branch names
+    branches: [main, develop]
+  # ▶️ workflow_dispatch: start a run by hand
+  workflow_dispatch:
+
+# 🧩 jobs: named work units
+jobs:
+  # 🍎 macos: the full gate on a Mac
+  macos:
+    runs-on: macos-latest
+    steps:
+      # ⬇️ checkout: clone this repo into the runner workspace
+      - uses: actions/checkout@v7
+      # 🧰 setup: Node from .nvmrc + npm clean-install
+      - uses: ./.github/actions/setup
+      # ✅ check: full CI gate via package.scripts → .devenv
+      - run: npm run check
+      # 🚀 smoke: the built CLI starts on a Mac
+      - run: npm run vk -- config validate --json

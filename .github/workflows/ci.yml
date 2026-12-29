@@ -28,13 +28,13 @@ on:
 
 # 🧩 jobs: named work units
 jobs:
-  # 🧪 check: the full gate on every supported system
+  # 🧪 check: the full gate on Linux and Windows (`macos.yml` covers the Mac)
   check:
     strategy:
       # 🔎 fail-fast off: one failing system does not hide the others
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       # ⬇️ checkout: clone this repo into the runner workspace
