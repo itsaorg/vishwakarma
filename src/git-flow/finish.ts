@@ -1,7 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
@@ -14,9 +14,9 @@ import { assertClean, git, gitOk, gitRun, worktrees } from "./repo.js";
 const isIn = (flow: FlowContext, commit: string, branch: string): boolean =>
   gitOk(flow, ["merge-base", "--is-ancestor", commit, branch]);
 
-/** Whether a folder is the given one, or inside it. */
+/** Whether a folder is the given one, or inside it, also when a link leads there. */
 function contains(folder: string, child: string): boolean {
-  const relative = path.relative(folder, child);
+  const relative = path.relative(realpathSync.native(folder), realpathSync.native(child));
   return !relative.startsWith("..") && !path.isAbsolute(relative);
 }
 
