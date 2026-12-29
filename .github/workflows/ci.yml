@@ -9,6 +9,10 @@
 # 🏷️ name: workflow display name in the GitHub Actions UI
 name: ci
 
+# 🔒 permissions: the jobs only read the repo
+permissions:
+  contents: read
+
 # 🔔 on: events that start this workflow
 on:
   # 📤 push: run when commits land on these branch tips
@@ -19,14 +23,19 @@ on:
   pull_request:
     # 🌿 branches: base branches that receive the PR
     branches: [main, develop]
+  # ▶️ workflow_dispatch: start a run by hand when a push did not
+  workflow_dispatch:
 
 # 🧩 jobs: named work units
 jobs:
-  # 🆔 ci: job id
-  ci:
-    # 🖥️ runs-on: GitHub-hosted runner image
-    runs-on: ubuntu-latest
-    # 📋 steps: ordered actions and shell commands
+  # 🧪 check: the full gate on every supported system
+  check:
+    strategy:
+      # 🔎 fail-fast off: one failing system does not hide the others
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       # ⬇️ checkout: clone this repo into the runner workspace
       - uses: actions/checkout@v7
@@ -34,5 +43,21 @@ jobs:
       - uses: ./.github/actions/setup
       # ✅ check: full CI gate via package.scripts → .devenv
       - run: npm run check
+      # 🚀 smoke: the built CLI starts on this system
+      - run: npm run vk -- config validate --json
+      # 📊 coverage: fails when a core module drops below its threshold
+      - run: npm run vitest:coverage
+        if: runner.os == 'Linux'
       # 📦 pack smoke: dry-run tarball must include dist/ (prepublish shape)
       - run: npm run npm:pack:smoke
+        if: runner.os == 'Linux'
+
+  # 🚦 ci: one required check that is green only when every system is
+  ci:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.check.result }}

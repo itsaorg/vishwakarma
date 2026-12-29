@@ -31,6 +31,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
+      include: ["src/**/*.ts"],
+      thresholds: {
+        "src/config/**": { lines: 90 },
+        "src/handoff/**": { lines: 90 },
+        "src/mode/**": { lines: 90 },
+      },
     },
   },
 });

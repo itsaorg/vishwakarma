@@ -6,7 +6,19 @@
 
 A DevOps and environment engine for the command line. I am building it to set up a machine, run a repo's tasks and hooks in any language, and drive Git Flow and GitHub Projects from one tool.
 
-It is in early development and is not on npm yet. The commands will be `vishwakarma` and the short form `vk`.
+It is in early development and is not on npm yet. The command is `vishwakarma`, or `vk` for short.
+
+## ⌨️ What works today
+
+| Command              | What it does                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `vk info`            | Shows the repo, its config and whether it is local, personal or in an organization |
+| `vk config init`     | Writes a first `.devenv/devenv.json`                                               |
+| `vk config validate` | Checks the config and names the field that is wrong                                |
+| `vk config schema`   | Prints the JSON Schema for editors                                                 |
+| `vk alias install`   | Adds a `devenv` command, unless another `devenv` is on PATH                        |
+
+Every command takes `--yes`, `--json`, `--dry-run` and `--verbose`. A global `vk` hands off to the copy a repo pins, so each repo runs its own version.
 
 ## 📋 Requirements
 
