@@ -40,10 +40,13 @@ export interface ExecResult {
 }
 
 /** Runs a program without a shell. Tests pass a fake one. */
-export type Exec = (file: string, args: string[], cwd: string) => ExecResult;
+export type Exec = (file: string, args: string[], cwd: string, input?: string) => ExecResult;
 
 /** Runs a program a person can watch, and returns its exit code. Null means it did not start. */
 export type Run = (command: [string, ...string[]], cwd: string) => number | null;
+
+/** Runs a command line in the system shell, and returns its exit code. */
+export type Shell = (command: string, cwd: string) => number | null;
 
 /** Options every command accepts. */
 export interface GlobalOptions {
@@ -62,6 +65,10 @@ export interface CliContext {
   interactive: boolean;
   exec: Exec;
   run: Run;
+  /** Runs one command line of the repo's own config in the system shell. */
+  shell: Shell;
+  /** What was piped in, or an empty string. */
+  stdin: () => string;
   fetch: typeof fetch;
   /** The user's home folder. */
   home: string;
@@ -291,3 +298,118 @@ export interface SshStep {
   /** Commands of a `todo` step, in order. */
   commands: [string, ...string[]][];
 }
+
+/** The tasks a config can define. */
+export type TaskName = keyof DevenvConfig["tasks"];
+
+/** The Git hooks `vk` manages. */
+export type HookName = "pre-commit" | "pre-push";
+
+/** What happened to one hook file. */
+export interface HookFile {
+  hook: HookName;
+  file: string;
+  status: "installed" | "unchanged" | "kept";
+}
+
+/** The branch types of Git Flow. */
+export type FlowType = keyof DevenvConfig["gitFlow"]["prefixes"];
+
+/** One branch of Git Flow and where it goes. */
+export interface FlowBranch {
+  type: FlowType;
+  name: string;
+  branch: string;
+  /** The branch it starts from. */
+  base: string;
+  /** The branch its pull request goes to. */
+  target: string;
+}
+
+/** Everything a Git Flow command knows about the repo. */
+export interface FlowContext {
+  cli: CliContext;
+  options: GlobalOptions;
+  config: DevenvConfig["gitFlow"];
+  /** The checkout the command runs in. */
+  root: string;
+  /** The main checkout, which owns the linked worktrees. */
+  main: string;
+  hasRemote: boolean;
+  /** Whether pull requests exist for this repo. */
+  hasGithub: boolean;
+}
+
+/** One checkout of a repo. */
+export interface Worktree {
+  path: string;
+  branch: string | null;
+}
+
+/** One label of `.github/labels.json`. */
+export interface LabelSpec {
+  name: string;
+  color: string;
+  description: string;
+  /** Older names. `--migrate` moves their issues here and then removes them. */
+  aliases: string[];
+}
+
+/** One change that `vk gh:label:sync` makes. */
+export interface LabelChange {
+  action: "create" | "update" | "rename" | "merge";
+  name: string;
+  /** The old label of a rename or merge. */
+  from?: string;
+  label: LabelSpec;
+}
+
+/** One field of a board definition. */
+export interface BoardField {
+  name: string;
+  type: "SINGLE_SELECT" | "ITERATION" | "TEXT" | "NUMBER" | "DATE";
+  options?: { name: string; color: string; description: string }[] | undefined;
+  durationDays?: number | undefined;
+}
+
+/** A board definition, kept as JSON in `.github/project.json`. */
+export interface BoardSpec {
+  title: string;
+  description: string;
+  readme: string;
+  template: boolean;
+  fields: BoardField[];
+  views: { name: string; layout: string; filter?: string | undefined }[];
+}
+
+/** The repo a GitHub command works on. */
+export interface GithubRepo {
+  context: CliContext;
+  root: string;
+  owner: string;
+  repo: string;
+  config: DevenvConfig | null;
+}
+
+/** The states of a card, in board order. */
+export type CardStatus = "backlog" | "ready" | "in-progress" | "in-review" | "blocked" | "done";
+
+/** Who wants to work on a card, and as what. */
+export interface ClaimRequest {
+  agent: string;
+  role?: string | undefined;
+}
+
+/** Where cards live: a GitHub Project, or `.agents/tasks.json` without GitHub. */
+export interface Board {
+  /** Claims a card that is ready. Throws with exit code 2 when somebody else was first. */
+  claim: (card: number, request: ClaimRequest) => void;
+  /** Moves a card, when the state machine allows it. */
+  move: (card: number, status: CardStatus) => void;
+  status: (card: number) => CardStatus;
+}
+
+/** Runs one command: reads the global options, prints the result and keeps the exit code. */
+export type Runner = (
+  action: (options: GlobalOptions) => CommandResult | Promise<CommandResult>,
+) => Promise<void>;

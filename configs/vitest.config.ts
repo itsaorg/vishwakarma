@@ -21,6 +21,8 @@ export default defineConfig({
   root,
   test: {
     pool: "vmForks",
+    // Tests with real Git repos start many processes, which is slow on Windows.
+    testTimeout: 60_000,
     include: [
       "tests/unit/**/*.test.ts",
       "tests/integration/**/*.test.ts",
@@ -40,6 +42,9 @@ export default defineConfig({
         "src/path/**": { lines: 90 },
         "src/provisioner/**": { lines: 90 },
         "src/handoff/**": { lines: 90 },
+        "src/board/**": { lines: 90 },
+        "src/git-flow/**": { lines: 90 },
+        "src/hooks/**": { lines: 90 },
         "src/ssh/**": { lines: 90 },
         "src/mode/**": { lines: 90 },
       },

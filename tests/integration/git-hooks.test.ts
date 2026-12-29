@@ -1,0 +1,81 @@
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
+
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { tempTree } from "../helpers.js";
+import { git, setup } from "./git-repo.js";
+
+describe("hooks in a real repo", () => {
+  it("writes hooks that block develop, keeps foreign ones, and works in Husky", async () => {
+    const { root, vk } = setup("local", { hooks: { "pre-commit": ["lint"] } });
+    const hooks = path.join(root, ".git", "hooks");
+    writeFileSync(path.join(hooks, "pre-push"), "#!/bin/sh\nmine\n");
+    expect((await vk(["hook", "install"])).data.error?.message).toMatch(/--yes/);
+    const { data } = await vk(["hook", "install", "--yes"]);
+    expect(data.hooks).toMatchObject([{ status: "installed" }, { status: "kept" }]);
+    expect(readFileSync(path.join(hooks, "pre-push"), "utf8")).toContain("mine");
+    expect(readFileSync(path.join(hooks, "pre-commit"), "utf8")).toContain(
+      "vk hook run pre-commit",
+    );
+    const again = await vk(["hook", "install", "--yes"]);
+    expect(again.data.hooks).toMatchObject([{ status: "unchanged" }, { status: "kept" }]);
+
+    const husky = setup("local");
+    writeFileSync(
+      path.join(husky.root, "package.json"),
+      JSON.stringify({ devDependencies: { husky: "9" } }),
+    );
+    mkdirSync(path.join(husky.root, ".husky"));
+    writeFileSync(path.join(husky.root, ".husky/pre-commit"), "#!/bin/sh\nnpm test\nexit 0\n");
+    await husky.vk(["hook", "install", "--yes"]);
+    expect(readFileSync(path.join(husky.root, ".husky/pre-commit"), "utf8")).toBe(
+      "#!/bin/sh\nnpx --no -- vk hook run pre-commit || exit $?\nnpm test\nexit 0\n",
+    );
+  });
+
+  it("refuses a hooks folder that other repos may share", async () => {
+    const { root, vk } = setup("local");
+    git(root, "config", "core.hooksPath", "/shared");
+    expect((await vk(["hook", "install", "--dry-run"])).data.error?.message).toMatch(/hooksPath/);
+    const outside = await vk(["hook", "install", "--dry-run"], tempTree());
+    expect(outside.data.error?.message).toMatch(/not a Git repo/);
+  });
+
+  it("guards commits, but not merges, first commits or other branches", async () => {
+    const { root, vk } = setup("local", { hooks: { "pre-commit": ["lint"] } });
+    const ran: string[] = [];
+    const shell = (command: string): number => ran.push(command) && 0;
+    const run = (cwd = root) => vk(["hook", "run", "pre-commit"], cwd, { shell });
+    expect(await run()).toMatchObject({ code: 2 });
+    expect(ran).toEqual([]);
+    writeFileSync(path.join(root, ".git", "MERGE_HEAD"), git(root, "rev-parse", "HEAD"));
+    expect((await run()).code).toBe(0);
+    rmSync(path.join(root, ".git", "MERGE_HEAD"));
+    const empty = tempTree();
+    git(empty, "init", "-q");
+    expect((await run(empty)).code).toBe(0);
+    git(root, "switch", "-q", "-c", "feature/x");
+    expect((await run()).code).toBe(0);
+    expect(ran).toEqual(["lint", "lint"]);
+    expect((await vk(["hook", "run", "post-merge"])).code).toBe(1);
+  });
+
+  it("guards pushes that change or delete a protected branch", async () => {
+    const { vk } = setup("local");
+    const [a, zero] = ["1".repeat(40), "0".repeat(40)];
+    const push = async (line: string, env = {}) =>
+      (
+        await vk(["hook", "run", "pre-push"], undefined, {
+          stdin: () => `refs/tags/v1 ${a} refs/tags/v1 ${zero}\n${line}\n`,
+          env: { ...process.env, ...env },
+        })
+      ).code;
+    expect(await push(`refs/heads/x ${a} refs/heads/main ${a}`)).toBe(2);
+    expect(await push(`(delete) ${zero} refs/heads/develop ${a}`)).toBe(2);
+    expect(await push(`refs/heads/main ${a} refs/heads/main ${zero}`)).toBe(0);
+    expect(await push(`refs/heads/x ${a} refs/heads/feature/x ${a}`)).toBe(0);
+    expect(await push(`x ${a} refs/heads/develop ${a}`, { VK_GIT_FLOW: "1" })).toBe(0);
+  });
+});

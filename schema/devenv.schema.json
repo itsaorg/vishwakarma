@@ -161,6 +161,11 @@
         "tagPrefix": {
           "default": "v",
           "type": "string"
+        },
+        "worktrees": {
+          "description": "Folder for worktrees, outside every repo. ~ is your home folder.",
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false
@@ -178,6 +183,22 @@
         "owner": {
           "type": "string",
           "minLength": 1
+        },
+        "codeowners": {
+          "description": "Owners of each path, for example { \"*\": [\"@acme/core\"] }.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[^\\s#!]\\S*$"
+          },
+          "additionalProperties": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:@[\\w-]+(?:\\/[\\w.-]+)?|[^\\s@]+@[^\\s@]+)$"
+            }
+          }
         },
         "project": {
           "description": "Number of the GitHub Project board.",
