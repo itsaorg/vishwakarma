@@ -1,0 +1,205 @@
+{
+  "$id": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the repo."
+    },
+    "runtimes": {
+      "default": {},
+      "description": "Runtime versions, for example { \"node\": \"26\", \"python\": \"3.13\" }.",
+      "type": "object",
+      "properties": {
+        "node": {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+){0,2}$"
+        },
+        "python": {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+){0,2}$"
+        },
+        "rust": {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+){0,2}$"
+        },
+        "c-cpp": {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+){0,2}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "tools": {
+      "default": [],
+      "description": "Installer ids this repo needs.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      }
+    },
+    "tasks": {
+      "default": {},
+      "description": "Commands for each task, run in order.",
+      "type": "object",
+      "properties": {
+        "setup": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "check": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "build": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "test": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "dev": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "hooks": {
+      "default": {},
+      "description": "Commands for each Git hook, run in order.",
+      "type": "object",
+      "properties": {
+        "pre-commit": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "pre-push": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "gitFlow": {
+      "description": "Branch names, branch prefixes and the tag prefix.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "branches": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "main": {
+              "default": "main",
+              "type": "string",
+              "pattern": "^[^\\s~^:?*[\\\\]+$"
+            },
+            "develop": {
+              "default": "develop",
+              "type": "string",
+              "pattern": "^[^\\s~^:?*[\\\\]+$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "prefixes": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "feature": {
+              "default": "feature/",
+              "type": "string",
+              "pattern": "^[^\\s~^:?*[\\\\]+$"
+            },
+            "bugfix": {
+              "default": "bugfix/",
+              "type": "string",
+              "pattern": "^[^\\s~^:?*[\\\\]+$"
+            },
+            "hotfix": {
+              "default": "hotfix/",
+              "type": "string",
+              "pattern": "^[^\\s~^:?*[\\\\]+$"
+            },
+            "release": {
+              "default": "release/",
+              "type": "string",
+              "pattern": "^[^\\s~^:?*[\\\\]+$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "tagPrefix": {
+          "default": "v",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "github": {
+      "description": "How this repo uses GitHub.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "mode": {
+          "default": "auto",
+          "type": "string",
+          "enum": ["auto", "local-only", "personal", "organization"]
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project": {
+          "description": "Number of the GitHub Project board.",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "agents": {
+      "default": [],
+      "description": "Agents that work in this repo.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      }
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false,
+  "title": "devenv.json",
+  "description": "Repo config for @itsaorg/vishwakarma."
+}

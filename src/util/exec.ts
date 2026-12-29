@@ -1,0 +1,20 @@
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
+
+import { spawnSync } from "node:child_process";
+import type { Exec } from "../types/index.js";
+
+/** Runs a program without a shell and captures its output. */
+export const exec: Exec = (file, args, cwd) => {
+  const result = spawnSync(file, args, {
+    cwd,
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 15_000,
+  });
+  return {
+    code: result.error ? null : result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  };
+};

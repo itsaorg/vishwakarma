@@ -3,6 +3,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { statusOption } from "../../.devenv/tools/gh/issue/move.mjs";
 import { parseIssueFile, resolveFieldValues } from "../../.devenv/tools/gh/issue/seed.mjs";
 import { mergeOptions, planBoard, readBoard } from "../../.devenv/tools/gh/project/init.mjs";
 import { planRepo } from "../../.devenv/tools/gh/repo/create.mjs";
@@ -98,5 +99,15 @@ describe("label catalog", () => {
       used.push(...[...read(file).matchAll(/^\s+- "(\P{ASCII}[^"]*)"$/gmu)].map((m) => m[1]));
     }
     expect(used.filter((name) => !names.includes(name))).toEqual([]);
+  });
+});
+
+describe("statusOption", () => {
+  it("finds every board status from its label slug", () => {
+    const status = readBoard().fields.find((field) => field.name === "Status").options;
+    for (const slug of ["backlog", "ready", "in-progress", "in-review", "blocked", "done"]) {
+      expect(statusOption(slug, status)).toBeDefined();
+    }
+    expect(statusOption("nope", status)).toBeUndefined();
   });
 });
