@@ -23,6 +23,8 @@ on:
   pull_request:
     # 🌿 branches: base branches that receive the PR
     branches: [main, develop]
+  # ▶️ workflow_dispatch: start a run by hand when a push did not
+  workflow_dispatch:
 
 # 🧩 jobs: named work units
 jobs:
