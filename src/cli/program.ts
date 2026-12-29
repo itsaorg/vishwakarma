@@ -6,8 +6,10 @@ import { alias } from "../commands/alias.js";
 import { initConfig, validateConfig } from "../commands/config.js";
 import { doctor } from "../commands/doctor.js";
 import { info } from "../commands/info.js";
+import { machine } from "../commands/machine.js";
+import { machineSsh } from "../commands/machine-ssh.js";
 import { buildJsonSchema } from "../config/schema.js";
-import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
+import type { CliContext, CommandResult, GlobalOptions, SshRequest } from "../types/index.js";
 import { ownVersion } from "../util/own-package.js";
 import { CliError } from "./cli-error.js";
 import { ExitCode } from "./exit-code.js";
@@ -64,6 +66,30 @@ export function createProgram(context: CliContext): {
     .command("doctor")
     .description("Check this machine and repo, with a fix for each problem")
     .action(run(() => doctor(context)));
+
+  const machineCommand = program.command("machine").description("Set up the tools of this machine");
+  for (const action of ["install", "update"] as const) {
+    machineCommand
+      .command(action)
+      .argument("[tools...]", "Tool ids. Without any: the base set and the tools in devenv.json")
+      .option("--profile <name>", "base, or full for every tool", "base")
+      .description(
+        action === "install" ? "Install the tools that are missing" : "Update installed tools",
+      )
+      .action((ids: string[], { profile }: { profile: string }) =>
+        run((options) => machine(action, { ids, profile }, context, options, askConfirm))(),
+      );
+  }
+  machineCommand
+    .command("ssh")
+    .description("Create an SSH key, sign commits with it and add it to GitHub")
+    .option("--name <name>", "Your name for commits")
+    .option("--email <email>", "Your email for commits")
+    .action((request: SshRequest) =>
+      run((options) =>
+        machineSsh(request, context, options, { text: askText, confirm: askConfirm }),
+      )(),
+    );
 
   const config = program.command("config").description("Create or check devenv.json");
   config

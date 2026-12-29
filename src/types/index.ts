@@ -276,3 +276,18 @@ export interface InstallerResult {
   parts: PartResult[];
   notes: string[];
 }
+
+/** What `vk machine ssh` was asked for. */
+export interface SshRequest {
+  name?: string | undefined;
+  email?: string | undefined;
+}
+
+/** One step of `vk machine ssh`. A `manual` step is one only a person can do. */
+export interface SshStep {
+  id: "key" | "agent" | "git-identity" | "git-signing" | "github-authentication" | "github-signing";
+  state: "ok" | "todo" | "done" | "manual" | "failed";
+  detail: string;
+  /** Commands of a `todo` step, in order. */
+  commands: [string, ...string[]][];
+}

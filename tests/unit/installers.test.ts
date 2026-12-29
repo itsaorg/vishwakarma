@@ -102,7 +102,7 @@ describe("registry", () => {
   it("installs only the base set unless more is asked for", () => {
     const ids = (profile: "none" | "base" | "full", extra: string[] = []) =>
       selectInstallers(profile, extra).map(({ id }) => id);
-    expect(ids("base")).toEqual(["git", "git-flow", "gh", "node", "uv", "python"]);
+    expect(ids("base")).toEqual(["node", "git", "git-flow", "gh", "uv", "python"]);
     expect(ids("base", ["rust"])).toContain("rust");
     expect(ids("none", ["kaggle"])).toEqual(["uv", "kaggle"]);
     expect(ids("full")).toHaveLength(INSTALLERS.length);
