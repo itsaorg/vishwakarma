@@ -14,6 +14,15 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["winget", ...wingetArgs("install", name)],
     update: (name) => ["winget", ...wingetArgs("upgrade", name)],
+    query: (name) => [
+      "winget",
+      "list",
+      "--id",
+      name,
+      "--exact",
+      "--accept-source-agreements",
+      "--disable-interactivity",
+    ],
     needsRoot: false,
   },
   {
@@ -21,7 +30,15 @@ export const MANAGERS: readonly PackageManager[] = [
     platform: "win32",
     accepts: any,
     install: (name) => ["choco", "install", name, "--yes", "--no-progress"],
-    update: (name) => ["choco", "upgrade", name, "--yes", "--no-progress"],
+    update: (name) => [
+      "choco",
+      "upgrade",
+      name,
+      "--yes",
+      "--no-progress",
+      "--fail-on-not-installed",
+    ],
+    query: (name) => ["choco", "list", name, "--exact", "--limit-output"],
     needsRoot: false,
   },
   {
@@ -31,6 +48,7 @@ export const MANAGERS: readonly PackageManager[] = [
     // Scoop is a .cmd file, which Node only starts through cmd.exe.
     install: (name) => ["cmd.exe", "/d", "/c", "scoop", "install", name],
     update: (name) => ["cmd.exe", "/d", "/c", "scoop", "update", name],
+    query: (name) => ["cmd.exe", "/d", "/c", "scoop", "prefix", name],
     needsRoot: false,
   },
   {
@@ -39,6 +57,7 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: (name) => name.startsWith(UCRT64),
     install: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
     update: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
+    query: (name) => ["pacman", "-Q", name],
     needsRoot: false,
   },
   {
@@ -47,6 +66,7 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["brew", "install", name],
     update: (name) => ["brew", "upgrade", name],
+    query: (name) => ["brew", "list", "--versions", name],
     needsRoot: false,
   },
   {
@@ -55,6 +75,7 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["apt-get", "install", "-y", name],
     update: (name) => ["apt-get", "install", "-y", "--only-upgrade", name],
+    query: (name) => ["dpkg-query", "--show", "--showformat=${db:Status-Status}", name],
     needsRoot: true,
   },
   {
@@ -63,6 +84,7 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["dnf", "install", "-y", name],
     update: (name) => ["dnf", "upgrade", "-y", name],
+    query: (name) => ["rpm", "-q", name],
     needsRoot: true,
   },
   {
@@ -71,6 +93,7 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
     update: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
+    query: (name) => ["pacman", "-Q", name],
     needsRoot: true,
   },
 ];
