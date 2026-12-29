@@ -34,6 +34,10 @@ export default defineConfig({
       include: ["src/**/*.ts"],
       thresholds: {
         "src/config/**": { lines: 90 },
+        "src/doctor/**": { lines: 90 },
+        "src/hardware/**": { lines: 90 },
+        "src/path/**": { lines: 90 },
+        "src/provisioner/**": { lines: 90 },
         "src/handoff/**": { lines: 90 },
         "src/mode/**": { lines: 90 },
       },

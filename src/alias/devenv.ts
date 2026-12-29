@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { AliasResult, CliContext } from "../types/index.js";
+import { findCommand } from "../util/find-command.js";
 
 const MARKER = "vishwakarma devenv alias";
 
@@ -20,27 +21,6 @@ function shims(platform: NodeJS.Platform): Record<string, string> {
   };
 }
 
-/** Lists the folders on PATH. */
-function pathFolders(context: CliContext): string[] {
-  const key = Object.keys(context.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-  const separator = context.platform === "win32" ? ";" : ":";
-  return (context.env[key] ?? "").split(separator).filter(Boolean);
-}
-
-/** Finds a command on PATH and returns its full path. */
-function findCommand(context: CliContext, name: string): string | null {
-  const extensions = context.platform === "win32" ? ["", ".exe", ".cmd", ".bat", ".ps1"] : [""];
-  for (const folder of pathFolders(context)) {
-    for (const extension of extensions) {
-      const file = path.join(folder, name + extension);
-      if (existsSync(file)) {
-        return file;
-      }
-    }
-  }
-  return null;
-}
-
 /** Tells whether a file is an alias this package wrote. */
 function isOurs(file: string): boolean {
   return readFileSync(file, "utf8").slice(0, 200).includes(MARKER);
@@ -48,7 +28,7 @@ function isOurs(file: string): boolean {
 
 /** Adds `devenv` next to the global `vk`, unless another `devenv` is already on PATH. */
 export function installAlias(context: CliContext, dryRun: boolean): AliasResult {
-  const other = findCommand(context, "devenv");
+  const other = findCommand(context.env, context.platform, "devenv");
   if (other) {
     return isOurs(other)
       ? {
@@ -64,7 +44,7 @@ export function installAlias(context: CliContext, dryRun: boolean): AliasResult 
           reason: `Another devenv is already on PATH at ${other}. Use vk instead.`,
         };
   }
-  const vk = findCommand(context, "vk");
+  const vk = findCommand(context.env, context.platform, "vk");
   if (!vk) {
     return {
       status: "skipped",
@@ -86,7 +66,7 @@ export function installAlias(context: CliContext, dryRun: boolean): AliasResult 
 
 /** Removes the alias, and leaves any other `devenv` alone. */
 export function removeAlias(context: CliContext, dryRun: boolean): AliasResult {
-  const found = findCommand(context, "devenv");
+  const found = findCommand(context.env, context.platform, "devenv");
   if (!found || !isOurs(found)) {
     return {
       status: "unchanged",

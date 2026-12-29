@@ -23,6 +23,7 @@ export function pickCommand(): Promise<string[]> {
       message: "What do you want to do?",
       choices: [
         { name: "Show this repo, its config and its mode", value: ["info"] },
+        { name: "Check this machine and repo", value: ["doctor"] },
         { name: "Create devenv.json", value: ["config", "init"] },
         { name: "Check devenv.json", value: ["config", "validate"] },
         { name: "Add the devenv command", value: ["alias", "install"] },

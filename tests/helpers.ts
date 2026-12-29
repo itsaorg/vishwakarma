@@ -39,6 +39,10 @@ export function fakeContext(
     platform: process.platform,
     interactive: false,
     exec: fakeExec(),
+    run: () => 0,
+    fetch: () => Promise.reject(new Error("no network in tests")),
+    home: tempTree(),
+    isRoot: false,
     stdout: (text) => {
       out += text;
     },

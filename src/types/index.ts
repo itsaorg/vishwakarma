@@ -42,6 +42,9 @@ export interface ExecResult {
 /** Runs a program without a shell. Tests pass a fake one. */
 export type Exec = (file: string, args: string[], cwd: string) => ExecResult;
 
+/** Runs a program a person can watch, and returns its exit code. Null means it did not start. */
+export type Run = (command: [string, ...string[]], cwd: string) => number | null;
+
 /** Options every command accepts. */
 export interface GlobalOptions {
   yes: boolean;
@@ -58,6 +61,12 @@ export interface CliContext {
   /** True when a person can answer a prompt. */
   interactive: boolean;
   exec: Exec;
+  run: Run;
+  fetch: typeof fetch;
+  /** The user's home folder. */
+  home: string;
+  /** True for root on Linux and macOS. */
+  isRoot: boolean;
   stdout: (text: string) => void;
   stderr: (text: string) => void;
 }
@@ -67,6 +76,8 @@ export interface CommandResult {
   data: Record<string, unknown>;
   text: string[];
   warnings?: string[];
+  /** Set when the command worked but found a problem. */
+  exitCode?: 0 | 1 | 2;
 }
 
 /** An installed copy of this package inside a repo. */
@@ -82,4 +93,92 @@ export interface AliasResult {
   directory: string | null;
   files: string[];
   reason: string;
+}
+
+/** The package managers the provisioner can use. */
+export type PackageManagerId = "winget" | "choco" | "scoop" | "pacman" | "brew" | "apt" | "dnf";
+
+/** How to drive one package manager. */
+export interface PackageManager {
+  id: PackageManagerId;
+  platform: NodeJS.Platform;
+  /** Whether this manager may install a package with that name. */
+  accepts: (name: string) => boolean;
+  install: (name: string) => [string, ...string[]];
+  update: (name: string) => [string, ...string[]];
+  needsRoot: boolean;
+}
+
+/** The name of one tool in each package manager that has it. */
+export type PackageNames = Partial<Record<PackageManagerId, string>>;
+
+/** The command that installs or updates a package. */
+export interface PackagePlan {
+  manager: PackageManagerId;
+  name: string;
+  command: [string, ...string[]];
+}
+
+/** A file to download, with the checksum it must have. */
+export interface DownloadRequest {
+  name: string;
+  url: string;
+  sha256: string;
+}
+
+/** Vendors whose install script may run. */
+export type VendorId = "claude" | "grok" | "uv" | "rustup";
+
+/** Whether a vendor script ran. */
+export interface VendorScriptResult {
+  url: string;
+  ran: boolean;
+}
+
+/** One place where PATH is set, and whether it changed. */
+export interface PathChange {
+  target: string;
+  changed: boolean;
+}
+
+/** A graphics card. The size is null when it shares system memory or cannot be read. */
+export interface Gpu {
+  name: string;
+  vramBytes: number | null;
+}
+
+/** Free space on one drive. */
+export interface DiskSpace {
+  mount: string;
+  freeBytes: number;
+}
+
+/** A folder that holds local models. */
+export interface ModelStore {
+  id: "ollama" | "huggingface";
+  variable: string;
+  folder: string;
+  freeBytes: number;
+}
+
+/** Video memory tier in GB. Zero means CPU only. */
+export type ModelTier = 0 | 4 | 8 | 12 | 16 | 24;
+
+/** What the machine has. */
+export interface HardwareProfile {
+  cpu: { model: string; threads: number };
+  ramBytes: number;
+  gpus: Gpu[];
+  disks: DiskSpace[];
+  modelStores: ModelStore[];
+  modelTier: ModelTier;
+}
+
+/** One `vk doctor` check. */
+export interface DoctorCheck {
+  id: string;
+  state: "ok" | "warn" | "fail";
+  detail: string;
+  /** What to do about it, or null when nothing is wrong. */
+  fix: string | null;
 }
