@@ -1,165 +1,68 @@
-# @itsaorg/ts-blueprint
+# @itsaorg/vishwakarma
 
-[![CI](https://github.com/itsaorg/ts-blueprint/actions/workflows/ci.yml/badge.svg)](https://github.com/itsaorg/ts-blueprint/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@itsaorg/ts-blueprint.svg)](https://www.npmjs.com/package/@itsaorg/ts-blueprint)
+[![CI](https://github.com/itsaorg/vishwakarma/actions/workflows/ci.yml/badge.svg)](https://github.com/itsaorg/vishwakarma/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-26-brightgreen.svg)](https://nodejs.org/)
-[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-0A66C2.svg)](https://itsaorg.github.io/ts-blueprint/)
 
-A TypeScript library template with everything a new package needs on day one: strict TypeScript on Node.js 26, ESLint, Prettier, Vitest, TypeDoc, Husky hooks, Changesets, Git Flow scripts, CI, and an npm release workflow with provenance. One command scaffolds a new project from it.
+`vk` sets up a machine, runs a repo's tasks and hooks in any language, and drives Git Flow and GitHub Projects. I built it so that people and coding agents can use the same commands in every repo.
 
-## 🗂️ Table Of Contents
-
-- [@itsaorg/ts-blueprint](#itsaorgts-blueprint)
-  - [🗂️ Table Of Contents](#️-table-of-contents)
-  - [📋 Requirements](#-requirements)
-  - [🚀 Quick start](#-quick-start)
-  - [🧰 Init CLI options](#-init-cli-options)
-  - [🏗️ Or use it as a GitHub template](#️-or-use-it-as-a-github-template)
-  - [📦 What you get](#-what-you-get)
-  - [⌨️ Everyday commands](#️-everyday-commands)
-  - [🚢 Publishing your package](#-publishing-your-package)
-  - [⚙️ GitHub settings for your new repo](#️-github-settings-for-your-new-repo)
-  - [🙋 Help](#-help)
-  - [🤝 Contributing](#-contributing)
-  - [📄 License](#-license)
-
-## 📋 Requirements
-
-- Node.js 26 (`.nvmrc` pins the major)
-- npm, which ships with Node.js
-- Git
-- Git Flow AVH, if you want the branch scripts (`npm run gf:*`). Install it from the [AVH wiki](https://github.com/petervanderdoes/gitflow-avh/wiki/Installation) and check it with `git flow version`.
-
-On Windows, use Git Bash.
+![A global vk hands off to the copy a repo pins, which reads devenv.json and then drives the machine, tasks and hooks, Git Flow and GitHub](https://raw.githubusercontent.com/itsaorg/vishwakarma/main/docs/images/overview.svg)
 
 ## 🚀 Quick start
 
-```bash
-npx @itsaorg/ts-blueprint init my-lib
-```
-
-The CLI asks for the folder, the npm package name, a description, the author and the GitHub `owner/repo`. Press Enter to accept each default. Then it:
-
-```mermaid
-flowchart LR
-    Q["❓ Questions"] --> F["⬇️ Template at its version tag"]
-    F --> S["🏗️ Copy the files"]
-    S --> P["📦 package.json gets your identity"]
-    P --> G["🌱 git repo with main + develop"]
-    G --> I["📥 npm run setup"]
-```
-
-When it finishes:
+You need Node.js 26 and Git.
 
 ```bash
-cd my-lib
-npm run check
+npm install --global @itsaorg/vishwakarma
+vk doctor
+vk config init
+vk machine install --dry-run
 ```
 
-`npm run check` runs the same gate as CI: typecheck, format, lint, layout, tests and build. Write your code under `src/` and your tests under `tests/`.
+`vk doctor` checks the machine and gives a fix for each problem. `vk config init` writes a first `.devenv/devenv.json`. The last command shows what `vk machine install` would install.
 
-## 🧰 Init CLI options
+To pin a version, add the package to the repo with `npm install --save-dev @itsaorg/vishwakarma`. A global `vk` then hands off to that copy.
 
-| Option                                                            | What it does                                                                                          |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `-y`, `--yes`                                                     | Takes every default and asks nothing                                                                  |
-| `--name <n>`, `--description <d>`, `--author <a>`, `--repo <o/r>` | Gives the answers up front                                                                            |
-| `--dry-run`                                                       | Shows what would change and writes nothing                                                            |
-| `--force`                                                         | Replaces files that differ from the template                                                          |
-| `--no-git`                                                        | Does not create the git repo                                                                          |
-| `--no-install`                                                    | Does not run `npm run setup`                                                                          |
-| `--ref <ref>`                                                     | Copies another template tag or branch (default: the CLI's own version)                                |
-| `--<option> <choice>`                                             | Answers a question a template adds, such as `--mode server` in nextjs-blueprint (`--help` lists them) |
-| `-h`, `--help` / `-v`, `--version`                                | Shows help or the version                                                                             |
+## ⌨️ Commands
 
-It is safe to run again in the same folder: files that already match are skipped, and files you changed are kept unless you pass `--force`. The new project gets the template files only, not the template's git history, pending changesets, docs site or the CLI itself.
+| Command                                                     | What it does                                                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `vk doctor`, `vk info`                                      | Check the machine and the repo                                                      |
+| `vk machine install`, `update`                              | Install or update tools with winget, Homebrew, apt and others                       |
+| `vk machine ssh`                                            | Create an SSH key, sign commits with it and add it to GitHub                        |
+| `vk config init`, `validate`, `schema`                      | Create and check `devenv.json`                                                      |
+| `vk setup`, `check`, `build`, `test`, `dev`                 | Run the tasks of the repo, in any language                                          |
+| `vk hook install`, `run`                                    | Guard `main` and `develop`, and run the hooks of the repo                           |
+| `vk gf:<type>:start`, `publish`, `finish`                   | Git Flow for `feature`, `bugfix`, `hotfix` and `release`, with a worktree if wanted |
+| `vk gh:issue:claim`, `gh:issue:move`                        | Claim and move cards on the board                                                   |
+| `vk gh:project:init`, `gh:project:inspect`, `gh:label:sync` | Keep the board and the labels as code                                               |
+| `vk gh:codeowners`, `gh:org:audit`, `gh:org:ruleset`        | Code owners and branch guards                                                       |
+| `vk alias install`, `remove`                                | Add or remove a `devenv` command                                                    |
 
-## 🏗️ Or use it as a GitHub template
+The [usage guide](https://github.com/itsaorg/vishwakarma/blob/main/docs/USAGE.md) has examples for each of them.
 
-1. Open [itsaorg/ts-blueprint](https://github.com/itsaorg/ts-blueprint) and click **Use this template** → **Create a new repository**.
-2. Tick **Include all branches**, so `develop` comes along.
-3. Clone your new repository and install:
+## 🤖 For agents and CI
 
-```bash
-git clone <your-repo-url>
-cd <your-repo>
-npm run setup
-```
+- `--json` prints one JSON object on stdout. Logs go to stderr.
+- `--yes` answers every question. Without a terminal, a command that would ask stops instead.
+- `--dry-run` shows what would change, and changes nothing.
+- Exit codes: `0` success, `1` error, `2` blocked by a policy or by somebody else's claim.
 
-4. Replace the blueprint identity before you publish:
+## 🔒 What it does not do
 
-| File                   | What to change                                                                               |
-| ---------------------- | -------------------------------------------------------------------------------------------- |
-| `package.json`         | `name`, `description`, `keywords`, `repository.url`, `bugs`, `homepage`, `author`, `funding` |
-| `package-lock.json`    | Refresh with `npm install` after renaming `package.json`                                     |
-| `NOTICE`               | Package name and one-line description                                                        |
-| `CHANGELOG.md`         | Clear it for your first release                                                              |
-| `.github/CITATION.cff` | Title, authors, `repository-code`, `url`                                                     |
-| `.github/FUNDING.yml`  | Your sponsors handle                                                                         |
-| `.github/CODEOWNERS`   | Your owners or team                                                                          |
-| `.github/SUPPORT.md`   | Links to your repository                                                                     |
-| `configs/typedoc.json` | `"name"`                                                                                     |
+- It never changes the system PATH, only your user PATH and one line in your shell profile.
+- It never overwrites an SSH key, a hook or a CODEOWNERS file that it did not write.
+- It never asks for, stores or prints a token. GitHub access comes from your own `gh` sign-in.
+- It runs a vendor's install script only from that vendor's own site, and shows it first.
 
-The init CLI does most of this for you, so it is the shorter path.
+## 🧪 Where it has been tested
 
-## 📦 What you get
-
-```text
-src/                Your library code (the package entry is dist/)
-tests/              Unit and consumer tests (Vitest)
-configs/            ESLint, Prettier, Vitest, TypeDoc and tsconfig pieces
-.devenv/            The scripts behind every npm run command
-.github/            CI and release workflows, issue forms, PR template, labels
-.husky/             Git hooks: format and lint on commit, the full gate on push
-.changeset/         Changesets for versioning
-docs/               TypeDoc site for GitHub Pages
-```
-
-## ⌨️ Everyday commands
-
-| Command                      | What it does                                         |
-| ---------------------------- | ---------------------------------------------------- |
-| `npm run setup`              | Checks Git and Node.js, installs, then runs `check`  |
-| `npm run check`              | The full gate: typecheck, format, lint, tests, build |
-| `npm run vitest:run`         | Runs the tests                                       |
-| `npm run prettier:write`     | Formats the code                                     |
-| `npm run gf:feature:start`   | Starts a feature branch from an issue                |
-| `npm run changeset:add`      | Records a change for the next version                |
-| `npm run gf:feature:publish` | Opens the pull request                               |
-| `npm run gf:feature:finish`  | Merges it and cleans up                              |
-| `npm run docify:typedoc`     | Rebuilds the API docs in `docs/`                     |
-
-Every tool runs through `npm run`, so you never need a global TypeScript, ESLint or Vitest. Your project's `.github/CONTRIBUTING.md` lists every script and the full branch and release flow.
-
-## 🚢 Publishing your package
-
-1. Reserve the npm name once from your machine: `npm run npm:publish:local`. It publishes a `0.0.0` placeholder.
-2. Link npm Trusted Publishing to your repo's release workflow: `npm run npm:trust`.
-3. Release through Git Flow: `npm run gf:release:start -- <version>`, `npm run changeset:version`, `npm run gf:release:publish`, `npm run gf:release:finish`, then `npm run git:tag:version -- --push`. The `v*` tag publishes to npm with provenance and creates the GitHub Release.
-4. Mark the placeholder as deprecated: `npm run npm:deprecate:reservation`.
-
-## ⚙️ GitHub settings for your new repo
-
-These live in GitHub, not in git:
-
-- [ ] Protect `main` and `develop`, with the `ci` check required
-- [ ] Turn on GitHub Pages from `/docs` on `main`, if you want the API docs online
-- [ ] Set the description, topics and homepage
-- [ ] Turn on Discussions, if you want the discussion forms
-- [ ] Sync the labels: `npm run gh:label:sync`
-
-## 🙋 Help
-
-- [How-to guides](.github/HOW-TO.md)
-- [Support](.github/SUPPORT.md)
-- [Security policy](.github/SECURITY.md)
-- [API docs](https://itsaorg.github.io/ts-blueprint/)
+I test it on Windows 11 and on Debian Linux. The macOS code has unit tests, but I have not run it on a Mac yet.
 
 ## 🤝 Contributing
 
-See [CONTRIBUTING](.github/CONTRIBUTING.md).
+See [CONTRIBUTING](https://github.com/itsaorg/vishwakarma/blob/main/.github/CONTRIBUTING.md).
 
 ## 📄 License
 
-[Apache-2.0](LICENSE). Please follow the [Code of Conduct](.github/CODE_OF_CONDUCT.md) and cite it with [CITATION.cff](.github/CITATION.cff).
+[Apache-2.0](LICENSE)

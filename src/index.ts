@@ -1,29 +1,29 @@
-/** ==============================================================
- * 📦 Blueprint package root
- * ---------------------------------------------------------------
- * Public entry for the Itsa TypeScript library blueprint.
- * Import names from this package root.
- *
- * HOW TO RUN:
- *   import type {} from "@itsaorg/ts-blueprint";
- *
- * ---------------------------------------------------------------
- * Copyright 2025-2026 © Astitv Singh <https://github.com/astitvsingh>.
- * Author: Astitv Singh <https://github.com/astitvsingh>
- * SPDX-License-Identifier: Apache-2.0
- * ============================================================== */
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
 
 /**
- * Public entry for the Itsa TypeScript library blueprint.
- *
- * 💡 Import names from this package root.
- *
- * @example
- * ```ts
- * import type {} from "@itsaorg/ts-blueprint";
- * ```
+ * Library entry of `@itsaorg/vishwakarma`.
  *
  * @packageDocumentation
  */
-export type {} from "./types/index.js";
-export {} from "./base/index.js";
+export { CliError } from "./cli/cli-error.js";
+export { ExitCode } from "./cli/exit-code.js";
+export { loadConfig, parseConfig } from "./config/load.js";
+export { buildJsonSchema, devenvConfigSchema, SCHEMA_URL } from "./config/schema.js";
+export { profileHardware } from "./hardware/profile.js";
+export { canRunOnCpu, modelTier } from "./hardware/tiers.js";
+export { detectMode, parseGithubRemote } from "./mode/detect.js";
+export type {
+  CliContext,
+  ConfigSource,
+  DevenvConfig,
+  Exec,
+  ExecResult,
+  Gpu,
+  HardwareProfile,
+  LoadedConfig,
+  ModelStore,
+  ModelTier,
+  ModeResult,
+  RepoMode,
+} from "./types/index.js";

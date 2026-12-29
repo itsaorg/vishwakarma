@@ -1,0 +1,28 @@
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
+
+import { defineInstaller } from "../define.js";
+
+export const gh = defineInstaller({
+  id: "gh",
+  category: "vcs",
+  title: "GitHub CLI",
+  base: true,
+  parts: () => [
+    {
+      name: "gh",
+      commands: ["gh"],
+      packages: {
+        winget: "GitHub.cli",
+        choco: "gh",
+        scoop: "gh",
+        brew: "gh",
+        apt: "gh",
+        dnf: "gh",
+        pacman: "github-cli",
+      },
+      page: "https://cli.github.com",
+    },
+  ],
+  notes: () => ["Sign in with: gh auth login"],
+});

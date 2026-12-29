@@ -1,15 +1,26 @@
 {
   "name": "@itsaorg/vishwakarma",
   "description": "DevOps and environment engine CLI: provisions machines, runs repo tasks and hooks, and drives Git Flow and GitHub Projects.",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "author": {
     "name": "Astitv Singh",
-    "url": "https://github.com/itsaorg"
+    "url": "https://github.com/astitvsingh"
   },
-  "keywords": [],
+  "keywords": [
+    "cli",
+    "devops",
+    "developer-environment",
+    "git-flow",
+    "github-projects",
+    "provisioning"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
+  "bin": {
+    "vishwakarma": "dist/cli/main.js",
+    "vk": "dist/cli/main.js"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "repository": {
@@ -23,6 +34,7 @@
   },
   "files": [
     "dist/",
+    "schema/",
     "package.json",
     "CHANGELOG.md",
     "NOTICE",
@@ -44,6 +56,8 @@
     "tsc:typecheck": "node .devenv/deps/tsc/typecheck.mjs",
     "tsc:emit": "node .devenv/deps/tsc/emit.mjs",
     "tsc:build": "node .devenv/deps/tsc/build.mjs",
+    "schema:build": "node .devenv/tools/schema/build.mjs",
+    "vk": "node dist/cli/main.js",
     "format": "npm run format:check && npm run format:fix",
     "format:fix": "npm run prettier:write && npm run eslint:fix",
     "format:write": "npm run prettier:write && npm run eslint:fix && npm run layout:check",
@@ -58,6 +72,8 @@
     "vitest:coverage": "node .devenv/deps/vitest/coverage.mjs",
     "vitest:verbose": "node .devenv/deps/vitest/verbose.mjs",
     "check": "node .devenv/deps/check/run.mjs",
+    "docker:ci:linux": "node .devenv/tools/docker/ci-linux.mjs",
+    "docker:try": "node .devenv/tools/docker/try.mjs",
     "cli:export": "node .devenv/tools/cli/export.mjs",
     "commitlint": "node .devenv/deps/commitlint/lint.mjs",
     "lint-staged": "node .devenv/deps/lint-staged/run.mjs",
@@ -99,6 +115,10 @@
     "gf:setup": "node .devenv/tools/git-flow/setup.mjs",
     "gh:setup": "node .devenv/tools/gh/setup.mjs",
     "gh:label:sync": "node .devenv/tools/gh/label/sync.mjs",
+    "gh:repo:create": "node .devenv/tools/gh/repo/create.mjs",
+    "gh:project:init": "node .devenv/tools/gh/project/init.mjs",
+    "gh:issue:seed": "node .devenv/tools/gh/issue/seed.mjs",
+    "gh:issue:move": "node .devenv/tools/gh/issue/move.mjs",
     "gh:pr:dependabot": "node .devenv/tools/gh/pr/dependabot.mjs",
     "gh:pr:edit": "node .devenv/tools/gh/pr/edit.mjs",
     "gh:pr:review:merge": "node .devenv/tools/gh/pr/review-merge.mjs",
@@ -129,6 +149,11 @@
     "gf:support:publish": "node .devenv/tools/git-flow/support/publish.mjs",
     "gf:support:finish": "node .devenv/tools/git-flow/support/finish.mjs"
   },
+  "dependencies": {
+    "@inquirer/prompts": "^10.0.3",
+    "commander": "^15.1.0",
+    "zod": "^4.6.7"
+  },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
     "@commitlint/cli": "^21.3.0",
@@ -140,11 +165,11 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
     "husky": "^9.1.7",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
     "typedoc": "^0.28.20",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^5.0.3"
   },
   "overrides": {

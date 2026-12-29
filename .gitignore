@@ -187,8 +187,8 @@ Desktop.ini
 # 🗃️ .dynamodb/: DynamoDB Local files
 .dynamodb/
 
-# 🗃️ data/: local database data directory
-data/
+# 🗃️ data/: local database data directory at the root
+/data/
 
 # 🗒️ rough.txt: local scratch notes
 rough.txt

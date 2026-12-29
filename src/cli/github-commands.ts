@@ -1,0 +1,68 @@
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
+
+import type { Command } from "commander";
+import {
+  boardInit,
+  boardInspect,
+  claim,
+  labelSync,
+  move,
+  orgAudit,
+  orgRuleset,
+} from "../commands/github.js";
+import { codeowners } from "../github/codeowners.js";
+import type { ClaimRequest, CliContext, Runner } from "../types/index.js";
+import { askConfirm } from "./prompts.js";
+
+/** Adds the `gh:*` commands. */
+export function addGithubCommands(program: Command, context: CliContext, run: Runner): void {
+  program
+    .command("gh:codeowners")
+    .description("Write .github/CODEOWNERS from devenv.json")
+    .action(() => run((options) => codeowners(context, options)));
+  program
+    .command("gh:project:init")
+    .option("--owner <login>", "User or organization that owns the board")
+    .description("Create the board, or add what is missing")
+    .action(({ owner }: { owner?: string }) =>
+      run((options) => boardInit(owner, context, options, askConfirm)),
+    );
+  program
+    .command("gh:project:inspect")
+    .option("--owner <login>", "User or organization that owns the board")
+    .description("Show the board and what it misses")
+    .action(({ owner }: { owner?: string }) => run(() => boardInspect(owner, context)));
+  program
+    .command("gh:label:sync")
+    .option("--migrate", "Move issues from the old labels, then remove those", false)
+    .description("Create and update the labels in .github/labels.json")
+    .action(({ migrate }: { migrate: boolean }) =>
+      run((options) => labelSync(migrate, context, options, askConfirm)),
+    );
+  program
+    .command("gh:issue:claim")
+    .argument("<number>")
+    .requiredOption("--agent <id>", "Who claims it, for example claude")
+    .option("--role <role>", "The role, for example shilpi")
+    .description("Claim a card that is ready. Exits with 2 when somebody was first")
+    .action((card: string, request: ClaimRequest) =>
+      run((options) => claim(card, request, context, options)),
+    );
+  program
+    .command("gh:issue:move")
+    .argument("<number>")
+    .requiredOption("--status <status>", "backlog, ready, in-progress, in-review, blocked or done")
+    .description("Move a card on the board")
+    .action((card: string, { status }: { status: string }) =>
+      run((options) => move(card, status, context, options)),
+    );
+  program
+    .command("gh:org:audit")
+    .description("Show how the branches of each repo are guarded")
+    .action(() => run(() => orgAudit(context)));
+  program
+    .command("gh:org:ruleset")
+    .description("Guard main and develop of this repo, in the way its GitHub plan allows")
+    .action(() => run((options) => orgRuleset(context, options, askConfirm)));
+}

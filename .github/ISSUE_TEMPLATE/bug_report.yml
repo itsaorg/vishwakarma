@@ -16,7 +16,7 @@ description: Report a defect in this repository
 # 🏷️ title: default issue title; replace <summary> before submitting
 title: "🐞 BUG: <summary>"
 # 🏷️ labels: labels applied when the issue is opened
-labels: ["🐞 Bug Report", "📥 Needs Triage"]
+labels: ["✨ type:bug", "📥 Needs Triage"]
 # 📋 body: ordered form elements
 body:
   # 📝 markdown: intro, table of contents and flow; not a submitted field

@@ -16,7 +16,7 @@ description: Plan a security improvement that is safe to discuss openly
 # 🏷️ title: default issue title; replace <summary> before submitting
 title: "🛡️ SEC: <summary>"
 # 🏷️ labels: labels applied when the issue is opened
-labels: ["🧹 Chore", "🔥 Priority: High", "📥 Needs Triage"]
+labels: ["✨ type:chore", "🛡️ area:security", "🔥 priority:high", "📥 Needs Triage"]
 # 📋 body: ordered form elements
 body:
   # 📝 markdown: intro, table of contents and flow; not a submitted field

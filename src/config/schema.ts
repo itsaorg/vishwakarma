@@ -1,0 +1,100 @@
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
+
+import { z } from "zod";
+
+/** Public address of the JSON Schema that editors use. */
+export const SCHEMA_URL =
+  "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json";
+
+const id = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, digits and single dashes.");
+const command = z.string().trim().min(1, "A command cannot be empty.");
+const commands = z.array(command);
+const version = z
+  .string()
+  .regex(/^\d+(?:\.\d+){0,2}$/, 'Use a version such as "26" or "3.13", in quotes.');
+const owner = z
+  .string()
+  .regex(
+    /^(?:@[\w-]+(?:\/[\w.-]+)?|[^\s@]+@[^\s@]+)$/,
+    "Use @user, @org/team or an email address.",
+  );
+const branch = z.string().regex(/^[^\s~^:?*[\\]+$/, "This is not a valid branch name.");
+
+/** The shape of `.devenv/devenv.json` and of the `devenv` key in `package.json`. */
+export const devenvConfigSchema = z
+  .strictObject({
+    $schema: z.string().optional(),
+    name: z.string().trim().min(1).describe("Name of the repo."),
+    runtimes: z
+      .strictObject({
+        node: version.optional(),
+        python: version.optional(),
+        rust: version.optional(),
+        "c-cpp": version.optional(),
+      })
+      .default({})
+      .describe('Runtime versions, for example { "node": "26", "python": "3.13" }.'),
+    tools: z.array(id).default([]).describe("Installer ids this repo needs."),
+    tasks: z
+      .strictObject({
+        setup: commands.optional(),
+        check: commands.optional(),
+        build: commands.optional(),
+        test: commands.optional(),
+        dev: commands.optional(),
+      })
+      .default({})
+      .describe("Commands for each task, run in order."),
+    hooks: z
+      .strictObject({ "pre-commit": commands.optional(), "pre-push": commands.optional() })
+      .default({})
+      .describe("Commands for each Git hook, run in order."),
+    gitFlow: z
+      .strictObject({
+        branches: z
+          .strictObject({ main: branch.default("main"), develop: branch.default("develop") })
+          .prefault({}),
+        prefixes: z
+          .strictObject({
+            feature: branch.default("feature/"),
+            bugfix: branch.default("bugfix/"),
+            hotfix: branch.default("hotfix/"),
+            release: branch.default("release/"),
+          })
+          .prefault({}),
+        tagPrefix: z.string().default("v"),
+        worktrees: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("Folder for worktrees, outside every repo. ~ is your home folder."),
+      })
+      .prefault({})
+      .describe("Branch names, branch prefixes and the tag prefix."),
+    github: z
+      .strictObject({
+        mode: z.enum(["auto", "local-only", "personal", "organization"]).default("auto"),
+        owner: z.string().min(1).optional(),
+        codeowners: z
+          .record(
+            z.string().regex(/^[^\s#!]\S*$/, "Use a path without spaces."),
+            z.array(owner).min(1),
+          )
+          .optional()
+          .describe('Owners of each path, for example { "*": ["@acme/core"] }.'),
+        project: z.int().positive().optional().describe("Number of the GitHub Project board."),
+      })
+      .prefault({})
+      .describe("How this repo uses GitHub."),
+    agents: z.array(id).default([]).describe("Agents that work in this repo."),
+  })
+  .meta({ title: "devenv.json", description: "Repo config for @itsaorg/vishwakarma." });
+
+/** Builds the JSON Schema for editors. Fields with a default are optional in it. */
+export function buildJsonSchema(): Record<string, unknown> {
+  const schema = z.toJSONSchema(devenvConfigSchema, { io: "input", target: "draft-7" });
+  return { $id: SCHEMA_URL, ...schema };
+}

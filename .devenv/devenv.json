@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json",
+  "name": "vishwakarma",
+  "runtimes": {
+    "node": "26"
+  },
+  "tasks": {
+    "setup": ["npm run setup"],
+    "check": ["npm run check"]
+  }
+}

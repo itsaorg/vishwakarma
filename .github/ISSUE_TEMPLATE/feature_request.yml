@@ -16,7 +16,7 @@ description: Propose a new feature or a contract change
 # 🏷️ title: default issue title; replace <summary> before submitting
 title: "✨ FR: <summary>"
 # 🏷️ labels: labels applied when the issue is opened
-labels: ["✨ Feature Request", "📥 Needs Triage"]
+labels: ["✨ type:feature", "📥 Needs Triage"]
 # 📋 body: ordered form elements
 body:
   # 📝 markdown: intro, table of contents and flow; not a submitted field
