@@ -36,6 +36,7 @@ export default defineConfig({
         "src/config/**": { lines: 90 },
         "src/doctor/**": { lines: 90 },
         "src/hardware/**": { lines: 90 },
+        "src/installers/**": { lines: 90 },
         "src/path/**": { lines: 90 },
         "src/provisioner/**": { lines: 90 },
         "src/handoff/**": { lines: 90 },

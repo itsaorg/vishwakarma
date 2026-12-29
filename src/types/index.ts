@@ -106,6 +106,8 @@ export interface PackageManager {
   accepts: (name: string) => boolean;
   install: (name: string) => [string, ...string[]];
   update: (name: string) => [string, ...string[]];
+  /** Succeeds with some output when this manager installed the package. */
+  query: (name: string) => [string, ...string[]];
   needsRoot: boolean;
 }
 
@@ -181,4 +183,96 @@ export interface DoctorCheck {
   detail: string;
   /** What to do about it, or null when nothing is wrong. */
   fix: string | null;
+}
+
+/** Groups of installers. Each one is a folder in `src/installers`. */
+export type InstallerCategory =
+  "vcs" | "runtimes" | "containers" | "ai-agents" | "dev-apps" | "creative" | "data" | "local-ai";
+
+/** A single-file program on GitHub Releases. GitHub publishes the checksum of each file. */
+export interface ReleaseAsset {
+  repo: string;
+  /** Name of the file for a system, or null when there is none. */
+  file: (platform: NodeJS.Platform, arch: string) => string | null;
+  /** Name of the command it becomes. */
+  command: string;
+}
+
+/** One program of an installer: how to find it, and every way to get it. */
+export interface ToolPart {
+  name: string;
+  /** Any of these commands proves that it is installed. */
+  commands?: string[];
+  /** Refuses a command of the same name from somebody else. */
+  genuine?: (file: string) => boolean;
+  /** Any of these commands proves it by succeeding with some output. */
+  probes?: [string, ...string[]][];
+  /** Any of these files or folders proves it. `~` and `%NAME%` are filled in. */
+  paths?: string[];
+  packages?: PackageNames;
+  /** Extra arguments for a first install with winget. */
+  wingetArgs?: string[];
+  release?: ReleaseAsset;
+  vendor?: VendorId;
+  /** Arguments for `uv` that install and update it. */
+  uv?: { install: string[]; update: string[] };
+  /** The program's own update command. */
+  selfUpdate?: [string, ...string[]];
+  /** Where a person gets it when nothing else works. */
+  page: string;
+  /** Opens the page for a person, because there is no other way to install it. */
+  openPage?: boolean;
+  /** Rough size on disk, for tools of more than 1 GB. */
+  sizeBytes?: number;
+}
+
+/** What an installer needs from the command that runs it. */
+export interface InstallContext {
+  cli: CliContext;
+  options: GlobalOptions;
+  confirm: (message: string) => Promise<boolean>;
+  /** Runtime versions from the config. */
+  runtimes: Partial<Record<string, string>>;
+  modelTier: ModelTier;
+  arch: string;
+  freeBytes: (folder: string) => number;
+}
+
+/** What happened to one program. */
+export interface PartResult {
+  name: string;
+  status: "present" | "missing" | "installed" | "updated" | "planned" | "manual" | "failed";
+  detail: string;
+}
+
+/** The facts about one tool. `defineInstaller` turns them into an installer. */
+export interface InstallerSpec {
+  id: string;
+  category: InstallerCategory;
+  title: string;
+  /** Part of the base set, which installs without being asked for by name. */
+  base?: boolean;
+  /** Installers that must run first. */
+  needs?: string[];
+  /** Skipped on a machine below this tier. */
+  minTier?: ModelTier;
+  parts: (context: InstallContext) => ToolPart[];
+  /** What a person should know. Shown once, when the tool is installed. */
+  notes?: (context: InstallContext) => string[];
+}
+
+/** One tool in the registry. */
+export interface Installer extends Omit<InstallerSpec, "parts"> {
+  detect: (context: InstallContext) => PartResult[];
+  install: (context: InstallContext) => Promise<PartResult[]>;
+  update: (context: InstallContext) => Promise<PartResult[]>;
+  verify: (context: InstallContext) => PartResult[];
+}
+
+/** What happened to one tool. */
+export interface InstallerResult {
+  id: string;
+  status: PartResult["status"] | "skipped";
+  parts: PartResult[];
+  notes: string[];
 }

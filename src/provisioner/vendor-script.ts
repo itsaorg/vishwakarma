@@ -11,7 +11,10 @@ import { fetchHttps } from "./fetch-https.js";
 const MAX_BYTES = 1024 * 1024;
 
 /** Each vendor's install scripts, and the only hosts they may come from. */
-export const VENDORS: Record<VendorId, { hosts: string[]; sh: string; ps1: string | null }> = {
+export const VENDORS: Record<
+  VendorId,
+  { hosts: string[]; sh: string; ps1: string | null; args?: string[] }
+> = {
   claude: {
     hosts: ["claude.ai", "downloads.claude.ai"],
     sh: "https://claude.ai/install.sh",
@@ -28,7 +31,7 @@ export const VENDORS: Record<VendorId, { hosts: string[]; sh: string; ps1: strin
     ps1: "https://astral.sh/uv/install.ps1",
   },
   // On Windows rustup ships a program instead of a script, so winget installs it there.
-  rustup: { hosts: ["sh.rustup.rs"], sh: "https://sh.rustup.rs", ps1: null },
+  rustup: { hosts: ["sh.rustup.rs"], sh: "https://sh.rustup.rs", ps1: null, args: ["-y"] },
 };
 
 /**
@@ -42,7 +45,7 @@ export async function runVendorScript(
   confirm: (message: string) => Promise<boolean>,
 ): Promise<VendorScriptResult> {
   const windows = context.platform === "win32";
-  const { hosts, sh, ps1 } = VENDORS[vendor];
+  const { hosts, sh, ps1, args = [] } = VENDORS[vendor];
   const url = windows ? ps1 : sh;
   if (url === null) {
     throw new CliError(`${vendor} has no install script for this system.`);
@@ -71,8 +74,8 @@ export async function runVendorScript(
     // Windows PowerShell reads a file without a byte order mark in the local code page.
     writeFileSync(file, windows ? `\uFEFF${script}` : script, { mode: 0o600 });
     const command: [string, ...string[]] = windows
-      ? ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file]
-      : [script.startsWith("#!/bin/sh") ? "sh" : "bash", file];
+      ? ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file, ...args]
+      : [script.startsWith("#!/bin/sh") ? "sh" : "bash", file, ...args];
     const code = context.run(command, context.cwd);
     if (code !== 0) {
       throw new CliError(`The ${vendor} install script failed with exit code ${String(code)}.`);
