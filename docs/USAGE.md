@@ -1,0 +1,284 @@
+# 📖 Using vk
+
+- [🧭 Three ways to run it](#-three-ways-to-run-it)
+- [🩺 Check a machine](#-check-a-machine)
+- [🖥️ Set up a machine](#️-set-up-a-machine)
+- [🔑 SSH key and signed commits](#-ssh-key-and-signed-commits)
+- [⚙️ devenv.json](#️-devenvjson)
+- [▶️ Tasks](#️-tasks)
+- [🪝 Hooks and guards](#-hooks-and-guards)
+- [🌿 Git Flow](#-git-flow)
+- [📋 The board](#-the-board)
+- [🐙 GitHub settings as code](#-github-settings-as-code)
+- [🔁 Global and pinned copies](#-global-and-pinned-copies)
+
+## 🧭 Three ways to run it
+
+Run `vk` on its own in a terminal to pick a command from a list. Every command also works without questions.
+
+```mermaid
+flowchart LR
+    A["vk command"] --> B{"--dry-run?"}
+    B -- yes --> C["Show the plan"]
+    B -- no --> D{"--yes?"}
+    D -- yes --> E["Do it"]
+    D -- no --> F{"Is a person there?"}
+    F -- yes --> G["Ask, then do it"]
+    F -- no --> H["Stop with exit code 1"]
+```
+
+| Way       | Example                                    | Result                                 |
+| --------- | ------------------------------------------ | -------------------------------------- |
+| A person  | `vk machine install uv`                    | Asks once, then installs               |
+| An agent  | `vk machine install uv --yes --json`       | Asks nothing, prints one JSON object   |
+| Only look | `vk machine install uv --dry-run --json`   | Prints the plan and changes nothing    |
+
+The JSON always has `ok` and `warnings`. When a command fails it has `error.message` and `error.exitCode`:
+
+```json
+{ "ok": false, "error": { "message": "feature/login already exists.", "exitCode": 2 } }
+```
+
+Exit codes are `0` for success, `1` for an error, and `2` when a policy or somebody else's work is in the way.
+
+## 🩺 Check a machine
+
+```bash
+vk doctor
+vk doctor --json
+vk info --json
+```
+
+`vk doctor` checks runtimes, tools, PATH, Git, GitHub sign-in and disk space. It exits with `1` when a check fails. Warnings do not change the exit code. The JSON also has the hardware profile, with the video memory tier for local models.
+
+```mermaid
+flowchart LR
+    D["vk doctor"] --> H["Hardware"]
+    D --> C["Checks"]
+    C --> F["A fix for each problem"]
+```
+
+## 🖥️ Set up a machine
+
+```bash
+vk machine install
+vk machine install --dry-run
+vk machine install rust docker-desktop --yes --json
+vk machine install --profile full --dry-run
+vk machine update
+vk machine update gh --yes --json
+```
+
+Without tool names, `install` takes the base set and the `tools` in `devenv.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv` and `python`.
+
+```mermaid
+flowchart LR
+    T["Tool"] --> I{"Installed?"}
+    I -- yes --> S["Skip"]
+    I -- no --> P["Package manager"]
+    P -- "not there" --> R["Checked download"]
+    R -- "not there" --> V["Vendor script or uv"]
+    V -- "not there" --> W["Link to the download page"]
+```
+
+| Group      | Tool ids                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| VCS        | `git`, `git-flow`, `gh`, `github-desktop`                                                              |
+| Runtimes   | `node`, `uv`, `python`, `rust`, `c-cpp`                                                                |
+| Containers | `docker`, `docker-compose`, `docker-desktop`                                                           |
+| AI agents  | `claude-cli`, `agy-cli`, `grok-build`, `claude-desktop`, `agy-desktop`, `grok-bot`, `grok-desktop`     |
+| Dev apps   | `vscode`, `postman`, `mongodb-compass`, `brave`                                                        |
+| Creative   | `blender`, `davinci-resolve`                                                                           |
+| Data       | `kaggle`                                                                                               |
+| Local AI   | `local-llm`, `local-image-gen`, `local-video-gen`, `local-media-edit`, `local-audio-gen`               |
+
+An install that would leave less than 5 GB of free disk space is refused. A tool with the status `manual` has no installer for this system, so the result gives its download page.
+
+## 🔑 SSH key and signed commits
+
+```bash
+vk machine ssh
+vk machine ssh --dry-run
+vk machine ssh --name "Ada Lovelace" --email ada@example.com --yes --json
+```
+
+This creates `~/.ssh/id_ed25519`, loads it into ssh-agent, sets git's name, email and SSH signing, and adds the public key to GitHub. An existing key or signing setup is kept.
+
+```mermaid
+flowchart LR
+    K["Key"] --> A["ssh-agent"]
+    K --> G["Git name, email and signing"]
+    K --> H["GitHub: sign in and signing"]
+```
+
+In a terminal, `ssh-keygen` asks you for a passphrase. With `--yes` the key gets none, and a warning says how to add one. A step only you can do is marked 👉 with the command to run, and `complete` is `false` in the JSON.
+
+## ⚙️ devenv.json
+
+```bash
+vk config init
+vk config init --dry-run
+vk config validate --json
+vk config schema
+```
+
+The config is `.devenv/devenv.json`. A `"devenv"` key in `package.json` is the fallback.
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json",
+  "name": "shop",
+  "runtimes": { "node": "26", "python": "3.13" },
+  "tools": ["docker-desktop"],
+  "tasks": {
+    "setup": ["npm run setup"],
+    "check": ["npm run check", "uv run pytest"]
+  },
+  "hooks": { "pre-commit": ["npm run lint"] },
+  "gitFlow": { "worktrees": "~/worktrees" },
+  "github": { "codeowners": { "*": ["@acme/core"] } }
+}
+```
+
+```mermaid
+flowchart LR
+    D[".devenv/devenv.json"] --> C["Config"]
+    P["package.json, devenv key"] -. "only when there is no devenv.json" .-> C
+    C --> V["Checked against the schema"]
+```
+
+## ▶️ Tasks
+
+```bash
+vk setup
+vk check --json
+vk build --dry-run
+vk test
+vk dev
+```
+
+Each task runs its commands from `devenv.json` in order, in the root of the repo, and stops at the first one that fails.
+
+```mermaid
+flowchart LR
+    T["vk check"] --> A["First command"]
+    A -- passed --> B["Next command"]
+    A -- failed --> X["Exit code 1"]
+```
+
+## 🪝 Hooks and guards
+
+```bash
+vk hook install
+vk hook install --dry-run
+vk hook install --yes --json
+vk hook run pre-commit
+```
+
+The hooks refuse a direct commit or push to `main` and `develop`, then run the commands under `hooks` in `devenv.json`. In a Node repo with Husky they go into `.husky`, elsewhere into `.git/hooks`.
+
+```mermaid
+flowchart LR
+    G["git commit or git push"] --> Q{"To main or develop?"}
+    Q -- yes --> X["Refused, exit code 2"]
+    Q -- no --> R["Commands of the repo"]
+```
+
+## 🌿 Git Flow
+
+```bash
+vk gf:feature:start login
+vk gf:feature:start login --worktree --json
+vk gf:feature:publish --title "feat: add login" --body-file body.md
+vk gf:feature:publish --draft --dry-run
+vk gf:feature:finish --dry-run
+vk gf:feature:finish login --yes --json
+vk gf:release:start 1.2.0
+vk gf:release:publish
+vk gf:release:finish --yes
+```
+
+`bugfix` works like `feature`, and `hotfix` works like `release` but starts from `main`. A worktree goes to `<folder of the repo>/../worktrees/<repo>/<branch>`, or under `gitFlow.worktrees`.
+
+```mermaid
+flowchart LR
+    S["start"] --> P["publish: push and pull request"]
+    P --> M["Review and merge on GitHub"]
+    M --> F["finish"]
+    F --> C["Remove the branch and worktree"]
+    F -. "release and hotfix" .-> T["Tag, then merge back into develop"]
+```
+
+`finish` never merges a pull request. On GitHub it stops with exit code `2` until the pull request is merged. In a repo without GitHub it makes the merge commit itself.
+
+## 📋 The board
+
+```bash
+vk gh:project:inspect
+vk gh:project:init --dry-run
+vk gh:project:init --yes --json
+vk gh:issue:move 12 --status ready
+vk gh:issue:claim 12 --agent claude --role shilpi --json
+vk gh:issue:move 12 --status in-review --dry-run
+```
+
+The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `claim` and `move`:
+
+```json
+{ "tasks": [{ "id": 12, "title": "Add login", "status": "ready" }] }
+```
+
+```mermaid
+stateDiagram-v2
+    state "in-progress" as doing
+    state "in-review" as review
+    backlog --> ready
+    ready --> doing: claim
+    doing --> review
+    review --> done
+    review --> doing
+    doing --> ready
+    done --> ready
+    ready --> backlog
+```
+
+Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
+
+## 🐙 GitHub settings as code
+
+```bash
+vk gh:codeowners --dry-run
+vk gh:label:sync --dry-run
+vk gh:label:sync --migrate --yes --json
+vk gh:org:audit --json
+vk gh:org:ruleset --dry-run
+vk gh:org:ruleset --yes
+```
+
+`gh:label:sync` reads `.github/labels.json`. Give a label `"aliases": ["old name"]`, and `--migrate` moves the issues over before it removes the old label. Labels that are not in the file are kept.
+
+```mermaid
+flowchart LR
+    R["gh:org:ruleset"] --> P{"Private repo on GitHub Free?"}
+    P -- no --> S["Ruleset: pull requests only"]
+    P -- yes --> W["Workflow that reports direct pushes"]
+```
+
+These commands use your own `gh` sign-in. `gh:project:init` also needs the `project` permission: `gh auth refresh -s project`.
+
+## 🔁 Global and pinned copies
+
+```bash
+vk alias install --dry-run
+vk alias install --yes
+vk alias remove --yes
+```
+
+A global `vk` looks for `@itsaorg/vishwakarma` in the repo and hands off to it, so each repo runs the version it pins. `vk alias install` adds the name `devenv`, unless another `devenv` such as the one from devenv.sh is on PATH.
+
+```mermaid
+flowchart LR
+    G["Global vk"] --> Q{"Does the repo pin a copy?"}
+    Q -- yes --> L["Run that copy"]
+    Q -- no --> S["Run the global one"]
+```
