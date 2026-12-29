@@ -3,6 +3,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { CI_STEPS } from "../../.devenv/tools/docker/ci-linux.mjs";
 import { statusOption } from "../../.devenv/tools/gh/issue/move.mjs";
 import { parseIssueFile, resolveFieldValues } from "../../.devenv/tools/gh/issue/seed.mjs";
 import { mergeOptions, planBoard, readBoard } from "../../.devenv/tools/gh/project/init.mjs";
@@ -109,5 +110,16 @@ describe("statusOption", () => {
       expect(statusOption(slug, status)).toBeDefined();
     }
     expect(statusOption("nope", status)).toBeUndefined();
+  });
+});
+
+describe("docker:ci:linux", () => {
+  it("runs every npm step of the CI workflow", () => {
+    const workflow = readFileSync(
+      new URL("../../.github/workflows/ci.yml", import.meta.url),
+      "utf8",
+    );
+    const steps = [...workflow.matchAll(/^ +- run: (npm run .+)$/gm)].map((match) => match[1]);
+    expect(CI_STEPS).toEqual(["npm clean-install", ...steps]);
   });
 });
