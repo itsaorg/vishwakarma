@@ -1,7 +1,7 @@
 {
   "name": "@itsaorg/vishwakarma",
   "description": "DevOps and environment engine CLI: provisions machines, runs repo tasks and hooks, and drives Git Flow and GitHub Projects.",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "author": {
     "name": "Astitv Singh",
     "url": "https://github.com/astitvsingh"
