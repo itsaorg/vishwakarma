@@ -19,11 +19,14 @@ describe("public API", () => {
       "ExitCode",
       "SCHEMA_URL",
       "buildJsonSchema",
+      "canRunOnCpu",
       "detectMode",
       "devenvConfigSchema",
       "loadConfig",
+      "modelTier",
       "parseConfig",
       "parseGithubRemote",
+      "profileHardware",
     ]);
     expect(Object.keys(pkg.exports)).toEqual(["."]);
   });

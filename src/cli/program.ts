@@ -4,6 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { alias } from "../commands/alias.js";
 import { initConfig, validateConfig } from "../commands/config.js";
+import { doctor } from "../commands/doctor.js";
 import { info } from "../commands/info.js";
 import { buildJsonSchema } from "../config/schema.js";
 import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
@@ -22,20 +23,26 @@ function print(context: CliContext, options: GlobalOptions, result: CommandResul
   }
   context.stdout(
     options.json
-      ? `${JSON.stringify({ ok: true, ...result.data, warnings })}\n`
+      ? `${JSON.stringify({ ok: !result.exitCode, ...result.data, warnings })}\n`
       : `${result.text.join("\n")}\n`,
   );
 }
 
-/** Builds the command tree. */
-export function createProgram(context: CliContext): Command {
+/** Builds the command tree. `exitCode` gives the code of the command that ran. */
+export function createProgram(context: CliContext): {
+  program: Command;
+  exitCode: () => number;
+} {
   const program = new Command("vk");
+  let exitCode: number = ExitCode.success;
   const run = (action: Action) => async (): Promise<void> => {
     const options = program.opts<GlobalOptions>();
     if (options.verbose) {
       context.stderr(`vk ${ownVersion()} in ${context.cwd}\n`);
     }
-    print(context, options, await action(options));
+    const result = await action(options);
+    print(context, options, result);
+    exitCode = result.exitCode ?? ExitCode.success;
   };
 
   program
@@ -52,6 +59,11 @@ export function createProgram(context: CliContext): Command {
     .command("info")
     .description("Show the repo, its config and its GitHub mode")
     .action(run(() => info(context)));
+
+  program
+    .command("doctor")
+    .description("Check this machine and repo, with a fix for each problem")
+    .action(run(() => doctor(context)));
 
   const config = program.command("config").description("Create or check devenv.json");
   config
@@ -80,7 +92,7 @@ export function createProgram(context: CliContext): Command {
       )
       .action(run((options) => alias(action, context, options, askConfirm)));
   }
-  return program;
+  return { program, exitCode: () => exitCode };
 }
 
 /** Reports a failure and returns its exit code. */
@@ -99,7 +111,7 @@ function fail(context: CliContext, json: boolean, error: unknown): number {
 
 /** Runs the CLI with the arguments after `vk` and returns the exit code. */
 export async function runCli(args: string[], context: CliContext): Promise<number> {
-  const program = createProgram(context);
+  const { program, exitCode } = createProgram(context);
   try {
     let argv = args;
     if (argv.length === 0) {
@@ -110,7 +122,7 @@ export async function runCli(args: string[], context: CliContext): Promise<numbe
       argv = await pickCommand();
     }
     await program.parseAsync(argv, { from: "user" });
-    return ExitCode.success;
+    return exitCode();
   } catch (error) {
     if (error instanceof CommanderError && error.exitCode === 0) {
       return ExitCode.success;

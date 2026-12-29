@@ -10,13 +10,14 @@ It is in early development and is not on npm yet. The command is `vishwakarma`, 
 
 ## ⌨️ What works today
 
-| Command              | What it does                                                                       |
-| -------------------- | ---------------------------------------------------------------------------------- |
-| `vk info`            | Shows the repo, its config and whether it is local, personal or in an organization |
-| `vk config init`     | Writes a first `.devenv/devenv.json`                                               |
-| `vk config validate` | Checks the config and names the field that is wrong                                |
-| `vk config schema`   | Prints the JSON Schema for editors                                                 |
-| `vk alias install`   | Adds a `devenv` command, unless another `devenv` is on PATH                        |
+| Command              | What it does                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| `vk info`            | Shows the repo, its config and whether it is local, personal or in an organization            |
+| `vk doctor`          | Checks runtimes, tools, PATH, Git, GitHub sign-in and disk space, with a fix for each problem |
+| `vk config init`     | Writes a first `.devenv/devenv.json`                                                          |
+| `vk config validate` | Checks the config and names the field that is wrong                                           |
+| `vk config schema`   | Prints the JSON Schema for editors                                                            |
+| `vk alias install`   | Adds a `devenv` command, unless another `devenv` is on PATH                                   |
 
 Every command takes `--yes`, `--json`, `--dry-run` and `--verbose`. A global `vk` hands off to the copy a repo pins, so each repo runs its own version.
 
