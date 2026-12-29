@@ -15,6 +15,12 @@ const commands = z.array(command);
 const version = z
   .string()
   .regex(/^\d+(?:\.\d+){0,2}$/, 'Use a version such as "26" or "3.13", in quotes.');
+const owner = z
+  .string()
+  .regex(
+    /^(?:@[\w-]+(?:\/[\w.-]+)?|[^\s@]+@[^\s@]+)$/,
+    "Use @user, @org/team or an email address.",
+  );
 const branch = z.string().regex(/^[^\s~^:?*[\\]+$/, "This is not a valid branch name.");
 
 /** The shape of `.devenv/devenv.json` and of the `devenv` key in `package.json`. */
@@ -60,6 +66,11 @@ export const devenvConfigSchema = z
           })
           .prefault({}),
         tagPrefix: z.string().default("v"),
+        worktrees: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("Folder for worktrees, outside every repo. ~ is your home folder."),
       })
       .prefault({})
       .describe("Branch names, branch prefixes and the tag prefix."),
@@ -67,6 +78,13 @@ export const devenvConfigSchema = z
       .strictObject({
         mode: z.enum(["auto", "local-only", "personal", "organization"]).default("auto"),
         owner: z.string().min(1).optional(),
+        codeowners: z
+          .record(
+            z.string().regex(/^[^\s#!]\S*$/, "Use a path without spaces."),
+            z.array(owner).min(1),
+          )
+          .optional()
+          .describe('Owners of each path, for example { "*": ["@acme/core"] }.'),
         project: z.int().positive().optional().describe("Number of the GitHub Project board."),
       })
       .prefault({})

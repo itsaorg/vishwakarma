@@ -1,0 +1,62 @@
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
+
+import { CliError } from "../cli/cli-error.js";
+import { loadConfig } from "../config/load.js";
+import { guard } from "../hooks/guard.js";
+import { HOOKS, installHooks } from "../hooks/install.js";
+import { runCommands } from "../tasks/run.js";
+import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
+import { findRepoRoot } from "../util/repo-root.js";
+
+/** `vk hook install`: puts the guards in Husky, or in plain Git hooks. */
+export async function hookInstall(
+  context: CliContext,
+  options: GlobalOptions,
+  confirm: (message: string) => Promise<boolean>,
+): Promise<CommandResult> {
+  const root = findRepoRoot(context.cwd);
+  const plan = installHooks(root, context, true);
+  const changes = plan.filter(({ status }) => status === "installed");
+  if (changes.length > 0 && !options.dryRun) {
+    if (!options.yes && (!context.interactive || options.json)) {
+      throw new CliError("Pass --yes to write the hooks without a prompt, or --dry-run.");
+    }
+    const list = changes.map(({ hook }) => hook).join(" and ");
+    if (!options.yes && !(await confirm(`Write ${list}?`))) {
+      return { data: { hooks: [] }, text: ["Nothing was changed."] };
+    }
+    installHooks(root, context, false);
+  }
+  const kept = plan.filter(({ status }) => status === "kept");
+  return {
+    data: { hooks: plan, dryRun: options.dryRun },
+    text: plan.map(({ file, status }) =>
+      options.dryRun && status === "installed" ? `Would write ${file}` : `${file}: ${status}`,
+    ),
+    warnings: kept.map(
+      ({ hook, file }) =>
+        `${file} is not from vk and was kept. Add this to it: vk hook run ${hook}`,
+    ),
+  };
+}
+
+/** `vk hook run <name>`: the guard first, then the commands of the config. */
+export function hookRun(name: string, context: CliContext, options: GlobalOptions): CommandResult {
+  const hook = HOOKS.find((item) => item === name);
+  if (!hook) {
+    throw new CliError(`"${name}" is not a hook vk runs. Use ${HOOKS.join(" or ")}.`);
+  }
+  const root = findRepoRoot(context.cwd);
+  const { config, warnings } = loadConfig(root);
+  guard(hook, context, root, config);
+  const commands = config?.hooks[hook] ?? [];
+  if (!options.dryRun) {
+    runCommands(commands, root, context);
+  }
+  return {
+    data: { hook, commands, dryRun: options.dryRun },
+    text: options.dryRun ? commands.map((command) => `Would run: ${command}`) : [`${hook} passed.`],
+    warnings,
+  };
+}

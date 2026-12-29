@@ -2,13 +2,14 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import process from "node:process";
 import { findLocalInstall } from "../handoff/find-local.js";
 import { HANDOFF_ENV, runLocal } from "../handoff/run-local.js";
 import { exec } from "../util/exec.js";
 import { ownRoot } from "../util/own-package.js";
-import { run } from "../util/run.js";
+import { run, shell } from "../util/run.js";
 import { runCli } from "./program.js";
 
 const args = process.argv.slice(2);
@@ -26,6 +27,8 @@ process.exitCode = local
       interactive: process.stdin.isTTY && process.stderr.isTTY && !process.env.CI,
       exec,
       run,
+      shell,
+      stdin: () => (process.stdin.isTTY ? "" : readFileSync(0, "utf8")),
       fetch: globalThis.fetch,
       home: homedir(),
       isRoot: process.getuid?.() === 0,

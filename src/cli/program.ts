@@ -9,13 +9,19 @@ import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
 import { machineSsh } from "../commands/machine-ssh.js";
 import { buildJsonSchema } from "../config/schema.js";
-import type { CliContext, CommandResult, GlobalOptions, SshRequest } from "../types/index.js";
+import type {
+  CliContext,
+  CommandResult,
+  GlobalOptions,
+  Runner,
+  SshRequest,
+} from "../types/index.js";
 import { ownVersion } from "../util/own-package.js";
 import { CliError } from "./cli-error.js";
+import { addGithubCommands } from "./github-commands.js";
+import { addRepoCommands } from "./repo-commands.js";
 import { ExitCode } from "./exit-code.js";
 import { askConfirm, askText, pickCommand } from "./prompts.js";
-
-type Action = (options: GlobalOptions) => CommandResult | Promise<CommandResult>;
 
 /** Prints a result: one JSON object on stdout with `--json`, plain lines otherwise. */
 function print(context: CliContext, options: GlobalOptions, result: CommandResult): void {
@@ -37,7 +43,7 @@ export function createProgram(context: CliContext): {
 } {
   const program = new Command("vk");
   let exitCode: number = ExitCode.success;
-  const run = (action: Action) => async (): Promise<void> => {
+  const run: Runner = async (action) => {
     const options = program.opts<GlobalOptions>();
     if (options.verbose) {
       context.stderr(`vk ${ownVersion()} in ${context.cwd}\n`);
@@ -60,12 +66,12 @@ export function createProgram(context: CliContext): {
   program
     .command("info")
     .description("Show the repo, its config and its GitHub mode")
-    .action(run(() => info(context)));
+    .action(() => run(() => info(context)));
 
   program
     .command("doctor")
     .description("Check this machine and repo, with a fix for each problem")
-    .action(run(() => doctor(context)));
+    .action(() => run(() => doctor(context)));
 
   const machineCommand = program.command("machine").description("Set up the tools of this machine");
   for (const action of ["install", "update"] as const) {
@@ -77,7 +83,7 @@ export function createProgram(context: CliContext): {
         action === "install" ? "Install the tools that are missing" : "Update installed tools",
       )
       .action((ids: string[], { profile }: { profile: string }) =>
-        run((options) => machine(action, { ids, profile }, context, options, askConfirm))(),
+        run((options) => machine(action, { ids, profile }, context, options, askConfirm)),
       );
   }
   machineCommand
@@ -88,18 +94,18 @@ export function createProgram(context: CliContext): {
     .action((request: SshRequest) =>
       run((options) =>
         machineSsh(request, context, options, { text: askText, confirm: askConfirm }),
-      )(),
+      ),
     );
 
   const config = program.command("config").description("Create or check devenv.json");
   config
     .command("init")
     .description("Write a first .devenv/devenv.json")
-    .action(run((options) => initConfig(context, options, askText)));
+    .action(() => run((options) => initConfig(context, options, askText)));
   config
     .command("validate")
     .description("Check the config of this repo")
-    .action(run(() => validateConfig(context)));
+    .action(() => run(() => validateConfig(context)));
   config
     .command("schema")
     .description("Print the JSON Schema of devenv.json")
@@ -116,8 +122,10 @@ export function createProgram(context: CliContext): {
           ? "Add devenv next to vk, unless another devenv is on PATH"
           : "Remove the devenv command this package added",
       )
-      .action(run((options) => alias(action, context, options, askConfirm)));
+      .action(() => run((options) => alias(action, context, options, askConfirm)));
   }
+  addRepoCommands(program, context, run);
+  addGithubCommands(program, context, run);
   return { program, exitCode: () => exitCode };
 }
 

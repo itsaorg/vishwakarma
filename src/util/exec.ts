@@ -5,9 +5,10 @@ import { spawnSync } from "node:child_process";
 import type { Exec } from "../types/index.js";
 
 /** Runs a program without a shell and captures its output. */
-export const exec: Exec = (file, args, cwd) => {
+export const exec: Exec = (file, args, cwd, input) => {
   const result = spawnSync(file, args, {
     cwd,
+    ...(input === undefined ? {} : { input }),
     encoding: "utf8",
     windowsHide: true,
     timeout: 15_000,
