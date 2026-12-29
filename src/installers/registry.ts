@@ -37,11 +37,11 @@ import type { Installer } from "../types/index.js";
 
 /** Every tool `vk` can install, in the order they run. */
 export const INSTALLERS: readonly Installer[] = [
+  node,
   git,
   gitFlow,
   gh,
   githubDesktop,
-  node,
   uv,
   python,
   rust,

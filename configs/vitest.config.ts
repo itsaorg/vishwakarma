@@ -40,6 +40,7 @@ export default defineConfig({
         "src/path/**": { lines: 90 },
         "src/provisioner/**": { lines: 90 },
         "src/handoff/**": { lines: 90 },
+        "src/ssh/**": { lines: 90 },
         "src/mode/**": { lines: 90 },
       },
     },

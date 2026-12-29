@@ -103,16 +103,9 @@ export function checkTools(context: CliContext): DoctorCheck[] {
       "git",
       ["flow", "version"],
       "warn",
-      "Install Git Flow AVH: https://github.com/petervanderdoes/gitflow-avh/wiki/Installation",
+      "Run: vk machine install git-flow",
     ),
-    tool(
-      "gh",
-      "GitHub CLI",
-      "gh",
-      ["--version"],
-      "warn",
-      "Install it from https://cli.github.com.",
-    ),
+    tool("gh", "GitHub CLI", "gh", ["--version"], "warn", "Run: vk machine install gh"),
     managers.length > 0
       ? ok("tool:package-manager", managers.join(", "))
       : bad(
@@ -163,12 +156,7 @@ export function checkGit(context: CliContext, root: string): DoctorCheck[] {
   checks.push(
     read("commit.gpgsign") === "true"
       ? ok("git:signing", "Commits are signed")
-      : bad(
-          "git:signing",
-          "warn",
-          "Commits are not signed.",
-          "Add an SSH signing key: https://docs.github.com/authentication/managing-commit-signature-verification",
-        ),
+      : bad("git:signing", "warn", "Commits are not signed.", "Run: vk machine ssh"),
   );
   if (existsSync(path.join(root, ".git"))) {
     const hooks = context.exec("git", ["rev-parse", "--git-path", "hooks/pre-commit"], root);
