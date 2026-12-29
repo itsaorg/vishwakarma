@@ -170,7 +170,8 @@ async function tryUpdate(part: ToolPart, context: InstallContext): Promise<Outco
   if (part.release && file && findPart(part, cli)?.startsWith(binFolder(cli.home))) {
     return fromRelease(part.release, file, context, "updated");
   }
-  if (part.uv) {
+  // Without uv, somebody installed it another way, such as the Python of the system.
+  if (part.uv && locate(cli, "uv")) {
     return fromUv(part.uv.update, context, "updated");
   }
   return { status: "manual", detail: `Update it from inside the app, or from ${part.page}.` };
