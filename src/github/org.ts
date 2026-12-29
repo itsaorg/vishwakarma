@@ -36,6 +36,16 @@ function readRulesets(repo: GithubRepo, name: string) {
   }
 }
 
+/** Whether classic branch protection covers any branch. Private repos on Free refuse the question. */
+function hasProtection(repo: GithubRepo, name: string): boolean {
+  try {
+    const url = `repos/${repo.owner}/${name}/branches?protected=true&per_page=100`;
+    return restList(repo, url, z.object({ name: z.string() })).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Says for each repo how its branches are guarded, and how they could be. */
 export function auditOwner(repo: GithubRepo) {
   const plan = readPlan(repo);
@@ -58,7 +68,10 @@ export function auditOwner(repo: GithubRepo) {
         return {
           name,
           private: isPrivate,
-          guarded: enforced && !!rulesets?.some(({ enforcement }) => enforcement === "active"),
+          guarded:
+            enforced &&
+            (!!rulesets?.some(({ enforcement }) => enforcement === "active") ||
+              hasProtection(repo, name)),
           use: enforced ? ("ruleset" as const) : ("workflow" as const),
         };
       }),

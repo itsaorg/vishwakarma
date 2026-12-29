@@ -202,7 +202,7 @@ export function orgAudit(context: CliContext): CommandResult {
       ...repos.map(
         ({ name, private: isPrivate, guarded, use }) =>
           `${guarded ? "✅" : "⚠️ "} ${name} (${isPrivate ? "private" : "public"}): ${
-            guarded ? "guarded by a ruleset" : `no active ruleset, use a ${use}`
+            guarded ? "guarded" : `not guarded, use a ${use}`
           }`,
       ),
     ],

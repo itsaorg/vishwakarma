@@ -454,8 +454,9 @@ describe("gh:org", () => {
       if (call === "GET users/acme") return { type: "Organization" };
       if (call === "GET orgs/acme") return { login: "acme", plan: { name: plan } };
       if (call.startsWith("GET users/acme/repos")) return [repo("app", false)];
-      if (call.startsWith("GET orgs/acme/repos")) return [repo("app", false), repo("secret", true)];
+      if (call.startsWith("GET orgs/acme/repos")) return [repo("old", false), repo("secret", true)];
       if (call.startsWith("GET repos/acme/app/rulesets")) return rulesets;
+      if (call.startsWith("GET repos/acme/old/branches")) return [{ name: "main" }];
       if (call === "GET repos/acme/app") return repo("app", isPrivate);
       return /^(?:POST|PUT) repos\/acme\/app\/rulesets/.test(call) ? {} : undefined;
     };
@@ -467,6 +468,7 @@ describe("gh:org", () => {
       plan: "free",
       repos: [
         { name: "app", guarded: true, use: "ruleset" },
+        { name: "old", guarded: true, use: "ruleset" },
         { name: "secret", guarded: false, use: "workflow" },
       ],
     });
