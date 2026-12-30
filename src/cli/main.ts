@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import process from "node:process";
+import { setTimeout as delay } from "node:timers/promises";
 import { findLocalInstall } from "../handoff/find-local.js";
 import { HANDOFF_ENV, runLocal } from "../handoff/run-local.js";
 import { exec } from "../util/exec.js";
@@ -30,6 +31,7 @@ process.exitCode = local
       shell,
       stdin: () => (process.stdin.isTTY ? "" : readFileSync(0, "utf8")),
       fetch: globalThis.fetch,
+      sleep: (ms) => delay(ms),
       home: homedir(),
       isRoot: process.getuid?.() === 0,
       stdout: (text) => process.stdout.write(text),

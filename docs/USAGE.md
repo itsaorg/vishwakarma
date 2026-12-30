@@ -7,6 +7,7 @@
 - [⚙️ devenv.json](#️-devenvjson)
 - [▶️ Tasks](#️-tasks)
 - [🪝 Hooks and guards](#-hooks-and-guards)
+- [🔧 Git commands](#-git-commands)
 - [🌿 Git Flow](#-git-flow)
 - [📋 The board](#-the-board)
 - [🐙 GitHub settings as code](#-github-settings-as-code)
@@ -155,9 +156,16 @@ vk check --json
 vk build --dry-run
 vk test
 vk dev
+vk run
+vk run db:seed --dry-run
+vk run db:seed -- --file demo.sql
+vk clean dist coverage
+vk clean dist --dry-run --json
 ```
 
-Each task runs its commands from `devenv.json` in order, in the root of the repo, and stops at the first one that fails.
+Each task runs its commands from `devenv.json` in order, in the root of the repo, and stops at the first one that fails. A task can have any name. `setup`, `check`, `build`, `test` and `dev` have a command of their own, and `vk run <task>` runs all of them. On its own, `vk run` lists the tasks. Arguments after `--` go to the last command of the task.
+
+`vk clean` deletes build output. It refuses a path outside the repo, a path with files that Git tracks, and a path that is not in `.gitignore`.
 
 ```mermaid
 flowchart LR
@@ -184,18 +192,52 @@ flowchart LR
     Q -- no --> R["Commands of the repo"]
 ```
 
+## 🔧 Git commands
+
+```bash
+vk git:setup
+vk git:commit --all --message "feat: add login"
+vk git:commit --file message.txt --dry-run
+vk git:pull
+vk git:switch feature/login
+vk git:sync:base
+vk git:upstream:set develop
+vk git:tag:version --dry-run
+vk git:tag:version --push --yes
+vk git:tag:verify v1.2.0
+```
+
+`git:pull` only moves a branch forward. `git:sync:base` merges `develop` into your branch, and leaves a conflict for you to solve. `git:tag:version` tags the version in `package.json` on `main`, and asks before it pushes, because a pushed tag usually starts a release. `git:tag:verify` reads `GITHUB_REF_NAME` when you pass no tag, so a release workflow can start with it.
+
+```mermaid
+flowchart LR
+    C["git:commit"] --> S["git:sync:base"]
+    S --> P["gf:feature:publish"]
+    P --> M["Merged on GitHub"]
+    M --> L["git:pull"]
+```
+
 ## 🌿 Git Flow
 
 ```bash
 vk gf:feature:start login
 vk gf:feature:start login --worktree --json
+vk gf:feature:start 12-add-login
+vk gf:feature:start add-login --issue 12
 vk gf:feature:publish --title "feat: add login" --body-file body.md
 vk gf:feature:publish --draft --dry-run
 vk gf:feature:finish --dry-run
+vk gf:feature:publish --label "good first issue" --assignee octocat
 vk gf:feature:finish login --yes --json
+vk gf:feature:finish --merge --allow-unapproved --yes
 vk gf:release:start 1.2.0
 vk gf:release:publish
 vk gf:release:finish --yes
+vk gf:release:backmerge --dry-run
+vk gf:release:backmerge --yes
+vk gf:support:start 1.x v1.2.0
+vk gf:support:publish --base main --allow-no-changeset
+vk gf:support:finish --dry-run
 ```
 
 `bugfix` works like `feature`, and `hotfix` works like `release` but starts from `main`. A worktree goes to `<folder of the repo>/../worktrees/<repo>/<branch>`, or under `gitFlow.worktrees`.
@@ -209,7 +251,17 @@ flowchart LR
     F -. "release and hotfix" .-> T["Tag, then merge back into develop"]
 ```
 
-`finish` never merges a pull request. On GitHub it stops with exit code `2` until the pull request is merged. In a repo without GitHub it makes the merge commit itself.
+| Step      | What it checks on GitHub                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `start`   | The issue is open. It comes from `--issue`, or from a name such as `12-add-login`. `--no-issue` skips this               |
+| `publish` | A repo with Changesets has a new one, unless you pass `--allow-no-changeset`. The pull request closes the issue          |
+| `finish`  | The pull request is merged. Then it closes the issue                                                                     |
+
+A release or hotfix also needs a version above the last tag. Before it is published, its changesets must be used up and `package.json` must have its version.
+
+`finish` merges a pull request only with `--merge`, always with a merge commit, and only when its checks passed and it has an approving review. `--allow-unapproved` is for people who work alone, and `--allow-no-checks` for repos without checks. When `develop` takes no direct push, `gf:release:backmerge` brings `main` back with a pull request.
+
+Without `--merge`, `finish` stops with exit code `2` until the pull request is merged. In a repo without GitHub it makes the merge commit itself.
 
 ## 📋 The board
 

@@ -44,7 +44,9 @@ describe("the docs", () => {
     const { command, rest } = resolve(line);
     expect(command.commands).toEqual([]);
     const known = [...command.options, ...createProgram(fakeContext()).program.options];
-    const flags = rest.filter((word) => word.startsWith("-"));
+    // What follows `--` belongs to the task, not to vk.
+    const own = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
+    const flags = own.filter((word) => word.startsWith("-"));
     expect(flags.filter((flag) => !known.some(({ long }) => long === flag))).toEqual([]);
   });
 

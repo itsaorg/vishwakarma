@@ -82,8 +82,8 @@ export function flowBranch(flow: FlowContext, type: FlowType, given: string): Fl
     type,
     name,
     branch,
-    base: type === "hotfix" ? branches.main : branches.develop,
-    target: versioned ? branches.main : branches.develop,
+    base: type === "hotfix" || type === "support" ? branches.main : branches.develop,
+    target: versioned || type === "support" ? branches.main : branches.develop,
   };
 }
 

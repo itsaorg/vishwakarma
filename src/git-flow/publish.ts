@@ -6,7 +6,10 @@ import path from "node:path";
 import { z } from "zod";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
-import type { CommandResult, FlowBranch, FlowContext } from "../types/index.js";
+import type { CommandResult, FlowBranch, FlowContext, PublishRequest } from "../types/index.js";
+import { readJson } from "../util/read-json.js";
+import { assertChangesets } from "./changeset.js";
+import { issueOf, readIssue } from "./issue.js";
 import { git, gitOk, gitRun } from "./repo.js";
 
 const pullsSchema = z.array(
@@ -17,6 +20,16 @@ const pullsSchema = z.array(
     mergeCommit: z.object({ oid: z.string() }).nullable(),
   }),
 );
+
+const labelsSchema = z.array(z.object({ name: z.string() }));
+
+/** The label for a branch type, such as `🌟 Git Flow: Feature`, when the repo has one. */
+function flowLabels({ root }: FlowContext, { type }: FlowBranch): string[] {
+  const labels = labelsSchema.safeParse(readJson(path.join(root, ".github", "labels.json")));
+  const suffix = `git flow: ${type}`;
+  const found = labels.data?.find(({ name }) => name.toLowerCase().endsWith(suffix));
+  return found ? [found.name] : [];
+}
 
 /** The newest pull request of a branch, or null. */
 export function findPull(
@@ -36,7 +49,7 @@ export function findPull(
 export function publishBranch(
   flow: FlowContext,
   item: FlowBranch,
-  request: { title?: string; bodyFile?: string; draft?: boolean },
+  request: PublishRequest,
 ): CommandResult {
   const { cli, root, options, hasRemote, hasGithub } = flow;
   const { branch, target } = item;
@@ -52,13 +65,30 @@ export function publishBranch(
   if (!subjects) {
     throw new CliError(`${branch} has no commits that ${target} does not have.`, ExitCode.blocked);
   }
-  const title = request.title ?? subjects.split("\n")[0] ?? branch;
-  const body = request.bodyFile
+  if (!request.allowNoChangeset) {
+    assertChangesets(flow, item, from);
+  }
+  const number = hasGithub ? issueOf(flow, item) : null;
+  const issue = number === null ? null : readIssue(flow, number);
+  const text = request.bodyFile
     ? readFileSync(path.resolve(cli.cwd, request.bodyFile), "utf8")
     : "";
+  const closes = `#${String(number)}`;
+  const linked =
+    !issue ||
+    new RegExp(`(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+${closes}\\b`, "i").test(text);
+  const body = linked ? text : `${text.trimEnd()}\n\nCloses ${closes}\n`.trimStart();
+  const title =
+    request.title ??
+    /^# (.+)$/m.exec(text)?.[1]?.trim() ??
+    issue?.title ??
+    subjects.split("\n")[0] ??
+    branch;
+  const labels = [...new Set([...flowLabels(flow, item), ...(request.label ?? [])])];
+  const assignees = [...new Set([...(issue?.assignees ?? []), ...(request.assignee ?? [])])];
   if (options.dryRun) {
     return {
-      data: { branch, target, title, url: null, dryRun: true },
+      data: { branch, target, title, issue: number, labels, assignees, url: null, dryRun: true },
       text: [
         `Would push ${branch}`,
         ...(hasGithub ? [`Would open a pull request to ${target}: ${title}`] : []),
@@ -73,7 +103,12 @@ export function publishBranch(
     if (!url) {
       const args = ["pr", "create", "--head", branch, "--base", target, "--title", title];
       const draft = request.draft ? ["--draft"] : [];
-      const made = cli.exec("gh", [...args, "--body-file", "-", ...draft], root, body);
+      const extra = [
+        ...labels.flatMap((label) => ["--label", label]),
+        ...assignees.flatMap((login) => ["--assignee", login]),
+      ];
+      const all = [...args, "--body-file", "-", ...draft, ...extra];
+      const made = cli.exec("gh", all, root, body);
       if (made.code !== 0) {
         throw new CliError(
           `${branch} was pushed, but gh made no pull request: ${made.stderr.trim()}`,
@@ -83,7 +118,7 @@ export function publishBranch(
     }
   }
   return {
-    data: { branch, target, title, url, dryRun: false },
+    data: { branch, target, title, issue: number, labels, assignees, url, dryRun: false },
     text: [`Pushed ${branch}`, ...(url ? [url] : [])],
   };
 }

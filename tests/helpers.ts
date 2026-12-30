@@ -46,6 +46,7 @@ export function fakeContext(
     shell: () => 0,
     stdin: () => "",
     fetch: () => Promise.reject(new Error("no network in tests")),
+    sleep: () => Promise.resolve(),
     home: tempTree(),
     isRoot: false,
     stdout: (text) => {

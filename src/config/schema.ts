@@ -39,15 +39,16 @@ export const devenvConfigSchema = z
       .describe('Runtime versions, for example { "node": "26", "python": "3.13" }.'),
     tools: z.array(id).default([]).describe("Installer ids this repo needs."),
     tasks: z
-      .strictObject({
+      .object({
         setup: commands.optional(),
         check: commands.optional(),
         build: commands.optional(),
         test: commands.optional(),
         dev: commands.optional(),
       })
+      .catchall(commands)
       .default({})
-      .describe("Commands for each task, run in order."),
+      .describe("Commands for each task, run in order. Run a task of your own with vk run."),
     hooks: z
       .strictObject({ "pre-commit": commands.optional(), "pre-push": commands.optional() })
       .default({})
@@ -63,6 +64,7 @@ export const devenvConfigSchema = z
             bugfix: branch.default("bugfix/"),
             hotfix: branch.default("hotfix/"),
             release: branch.default("release/"),
+            support: branch.default("support/"),
           })
           .prefault({}),
         tagPrefix: z.string().default("v"),
