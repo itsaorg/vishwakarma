@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Command } from "commander";
-import { changesetAdd, changesetStatus, changesetVersion } from "../commands/changeset.js";
+import {
+  changesetAdd,
+  changesetNotes,
+  changesetStatus,
+  changesetVersion,
+} from "../commands/changeset.js";
 import {
   depsChange,
   depsOutdated,
@@ -46,6 +51,11 @@ function addChangesetCommands(program: Command, context: CliContext, run: Runner
     .action((request: { allowPlain?: boolean }) =>
       run((options) => changesetVersion(request, context, options)),
     );
+  program
+    .command("changeset:notes")
+    .argument("[version]", "The version or tag. Without it: the one in package.json")
+    .description("Print the changelog text of one version, for its GitHub Release page")
+    .action((version?: string) => run((options) => changesetNotes(version, context, options)));
 }
 
 /** Adds the `npm:*` and `changeset:*` commands. */

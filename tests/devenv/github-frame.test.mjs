@@ -106,8 +106,9 @@ describe("board views", () => {
 });
 
 describe("gh:project:sync", () => {
-  const issue = (state, labels = [], pulls = []) => ({
+  const issue = (state, labels = [], pulls = [], branches = 0) => ({
     state,
+    linkedBranches: { totalCount: branches },
     labels: { nodes: labels.map((name) => ({ name })) },
     closedByPullRequestsReferences: { nodes: pulls.map((item) => ({ state: item })) },
   });
@@ -130,6 +131,22 @@ describe("gh:project:sync", () => {
     expect(nextStatus(issue("OPEN", ["🚦 status:blocked"]), undefined)).toBe("blocked");
     expect(nextStatus(issue("OPEN", [], ["MERGED", "OPEN"]), undefined)).toBe("in-review");
     expect(nextStatus(issue("OPEN", ["bug"]), undefined)).toBe("backlog");
+  });
+
+  it("moves a waiting card when its work starts, but not one that is further", () => {
+    for (const current of [undefined, "📋 Backlog", "🚦 Ready"]) {
+      expect(nextStatus(issue("OPEN", [], [], 1), current)).toBe("in-progress");
+      expect(nextStatus(issue("OPEN", [], ["OPEN"], 1), current)).toBe("in-review");
+    }
+    for (const current of ["🚧 In Progress", "👀 In Review", "🚫 Blocked"]) {
+      expect(nextStatus(issue("OPEN", [], ["OPEN"], 1), current)).toBeNull();
+    }
+  });
+
+  it("follows the blocked label", () => {
+    const blocked = issue("OPEN", ["🚦 status:blocked"], [], 1);
+    expect(nextStatus(blocked, "🚧 In Progress")).toBe("blocked");
+    expect(nextStatus(blocked, "🚫 Blocked")).toBeNull();
   });
 
   it("reads every page", () => {
