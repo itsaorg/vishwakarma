@@ -282,6 +282,8 @@ Without `--merge`, `finish` stops with exit code `2` until the pull request is m
 
 ```bash
 vk gh:issue:create --title "Add login" --body-file issue.md --label bug --milestone v1.1.0
+vk gh:issue:seed --dir issues --dry-run
+vk gh:issue:seed --dir issues --yes --json
 vk gh:milestone:ensure v1.1.0 --due 2027-01-31
 vk gh:milestone:ensure v1.1.0 --copy-from other-repo --yes
 vk gh:comment:create 12 --body-file comment.md
@@ -300,6 +302,24 @@ vk gh:run:logs 123456 --all
 vk gh:run:rerun 123456 --yes
 vk gh:release:status v1.2.0 --watch
 ```
+
+`gh:issue:seed` creates one issue for each `.md` file in a folder, in the order of the file names. A file starts with JSON between two `---` lines, and the text follows. Only `title` is needed. `fields` are the single select fields of the board:
+
+```markdown
+---
+{
+  "title": "Add login",
+  "labels": ["bug"],
+  "assignees": ["astitvsingh"],
+  "milestone": "v1.1.0",
+  "fields": { "Status": "🚦 Ready", "Size": "S" }
+}
+---
+
+People cannot sign in yet.
+```
+
+It checks every file, label, milestone and field before it creates the first issue. Run it again after a failure: an issue with the same title is used again, and only its empty board fields are filled in. The output says which issues it reused.
 
 `gh:issue:create` also prints a branch name for `gf:feature:start`. `gh:pr:checks` and `gh:run:watch` exit with `1` when something failed, so a script can wait for them.
 

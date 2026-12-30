@@ -101,7 +101,6 @@ Put product types under `src/`. Do not add a root `types/` directory. The publis
 | `npm run docker:try -- "machine install gh --yes"`      | Try real `vk` commands as root in a throwaway Linux container                                                  | No                                  |
 | `npm run gh:project:init`                               | Build or repair the itsaorg board from `.github/project.json`, with its views (`--dry-run`, `--yes`)           | Yes, GitHub Project                 |
 | `npm run gh:project:sync`                               | Link the org repos to the board, add their issues and pull requests, and move cards (`--dry-run`, `--yes`)     | Yes, GitHub Project                 |
-| `npm run gh:issue:seed`                                 | Create issues from a folder of files and put them on the board (`--dir`, `--dry-run`, `--yes`)                 | Yes, GitHub issues                  |
 
 `docs/` holds the guides I write by hand. No script rewrites it.
 
@@ -143,7 +142,7 @@ scripts/clean.mjs      clean:dist, clean:coverage and clean:modules
 scripts/layout/        layout:check
 scripts/schema/        schema:build
 scripts/docker/        docker:ci:linux and docker:try
-scripts/gh/            gh:project:init, gh:project:sync and gh:issue:seed
+scripts/gh/            gh:project:init and gh:project:sync
 ```
 
 `scripts/` holds only what `vk` does not have. Nothing in it goes to npm. `vk config validate` checks the config, and `vk run` lists its tasks. To change what `check` or a hook runs, edit `tasks` or `hooks` in it.

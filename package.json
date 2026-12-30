@@ -79,8 +79,7 @@
     "docker:ci:linux": "node scripts/docker/ci-linux.mjs",
     "docker:try": "node scripts/docker/try.mjs",
     "gh:project:init": "node scripts/gh/project/init.mjs",
-    "gh:project:sync": "node scripts/gh/project/sync.mjs",
-    "gh:issue:seed": "node scripts/gh/issue/seed.mjs"
+    "gh:project:sync": "node scripts/gh/project/sync.mjs"
   },
   "dependencies": {
     "@inquirer/prompts": "^10.0.3",

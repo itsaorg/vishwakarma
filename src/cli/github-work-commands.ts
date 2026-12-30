@@ -3,6 +3,7 @@
 
 import type { Command } from "commander";
 import { commentCreate, issueCreate, milestoneEnsure } from "../commands/issues.js";
+import { issueSeed } from "../commands/issue-seed.js";
 import {
   dependabotClose,
   dependabotList,
@@ -151,6 +152,13 @@ export function addGithubWorkCommands(program: Command, context: CliContext, run
     .description("Create an issue, and suggest the name of its branch")
     .action((request: IssueRequest) =>
       run((options) => issueCreate(request, context, options, askConfirm)),
+    );
+  program
+    .command("gh:issue:seed")
+    .requiredOption("--dir <folder>", "Folder with one Markdown file for each issue")
+    .description("Create issues from files, and put them on the board")
+    .action((request: { dir: string }) =>
+      run((options) => issueSeed(request, context, options, askConfirm)),
     );
   program
     .command("gh:comment:create")
