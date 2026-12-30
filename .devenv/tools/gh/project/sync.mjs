@@ -6,9 +6,13 @@
  * Puts every repo of the owner on the board, except the ones listed under
  * `repositories.exclude` in `.github/project.json` and archived repos.
  *
- * It links the repos, adds all their issues and open pull requests, and sets a
- * status: closed cards become Done, and an open card gets one only when it has
- * none. Nothing is ever removed, so a second run changes nothing.
+ * It links the repos, adds all their issues and open pull requests, and sets the
+ * status. Closed cards become Done. An open card gets a status when it has none,
+ * leaves Backlog or Ready when its branch or pull request exists, and becomes
+ * Blocked with the `🚦 status:blocked` label. Archived cards are left alone and
+ * nothing is ever removed, so a second run changes nothing.
+ *
+ * `.github/workflows/project-sync.yml` runs it every hour.
  *
  * HOW TO RUN:
  *   npm run gh:project:sync -- --dry-run
@@ -18,6 +22,7 @@
  */
 
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
   boxBanner,
@@ -38,8 +43,12 @@ const PAGE = "pageInfo { hasNextPage endCursor }";
 const PULL = "id state url";
 const ISSUE = `id state url
   labels(first: 50) { nodes { name } }
-  closedByPullRequestsReferences(first: 10) { nodes { state } }`;
+  closedByPullRequestsReferences(first: 10) { nodes { state } }
+  linkedBranches(first: 1) { totalCount }`;
 const BATCH = 25;
+const LABEL = "🚦 status:";
+/** GitHub's "Item added to project" workflow sets its own status a moment after a card is added. */
+const SETTLE_MS = 10_000;
 
 /**
  * Reads every page of a list.
@@ -86,20 +95,27 @@ export function nextStatus(content, current) {
   if (content.state !== "OPEN") {
     return current?.endsWith("Done") ? null : "done";
   }
-  if (current) {
-    return null;
-  }
   if (!content.labels) {
-    return "in-review";
+    return current ? null : "in-review";
   }
   const label = content.labels.nodes
     .map((/** @type {any} */ item) => item.name)
-    .find((/** @type {string} */ name) => name.startsWith("🚦 status:"));
-  if (label) {
-    return label.slice("🚦 status:".length);
+    .find((/** @type {string} */ name) => name.startsWith(LABEL))
+    ?.slice(LABEL.length);
+  if (label === "blocked") {
+    return current?.endsWith("Blocked") ? null : "blocked";
+  }
+  if (current && !/(Backlog|Ready)$/.test(current)) {
+    return null;
   }
   const pulls = content.closedByPullRequestsReferences?.nodes ?? [];
-  return pulls.some((/** @type {any} */ pull) => pull.state === "OPEN") ? "in-review" : "backlog";
+  if (pulls.some((/** @type {any} */ pull) => pull.state === "OPEN")) {
+    return "in-review";
+  }
+  if (content.linkedBranches?.totalCount > 0) {
+    return "in-progress";
+  }
+  return current ? null : (label ?? "backlog");
 }
 
 /**
@@ -156,8 +172,8 @@ function readPlan(login, project, exclude) {
     (after) =>
       graphql(
         `query ($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 {
-          items(first: 100, after: $after) { ${PAGE} nodes {
-            id content { ... on Issue { ${ISSUE} } ... on PullRequest { ${PULL} } }
+          items(first: 100, after: $after, archivedStates: [ARCHIVED, NOT_ARCHIVED]) { ${PAGE} nodes {
+            id isArchived content { ... on Issue { ${ISSUE} } ... on PullRequest { ${PULL} } }
             fieldValueByName(name: "Status") {
               ... on ProjectV2ItemFieldSingleSelectValue { name }
             }
@@ -188,6 +204,7 @@ function readPlan(login, project, exclude) {
       .map((content) => ({ content, status: nextStatus(content, undefined) })),
   );
   const stale = items
+    .filter((item) => !item.isArchived)
     .map((item) => ({
       itemId: item.id,
       content: item.content,
@@ -235,11 +252,15 @@ if (isMain) {
       }
       return option.id;
     });
-    mutateAll(
-      "linkProjectV2ToRepository",
-      plan.link.map((repo) => ({ projectId, repositoryId: repo.id })),
-    );
-    logOk(`${plan.link.length} repos linked`);
+    for (const repo of plan.link) {
+      try {
+        mutateAll("linkProjectV2ToRepository", [{ projectId, repositoryId: repo.id }]);
+        logOk(`Linked ${repo.name}`);
+      } catch (error) {
+        // A token that may not link repos can still keep the cards up to date.
+        logSkip(`${repo.name} is not linked: ${error instanceof Error ? error.message : error}`);
+      }
+    }
     const fresh = plan.cards.filter((card) => !card.itemId);
     const added = mutateAll(
       "addProjectV2ItemById",
@@ -249,6 +270,9 @@ if (isMain) {
     fresh.forEach((card, index) => {
       card.itemId = added[index].item.id;
     });
+    if (fresh.length > 0) {
+      await setTimeout(SETTLE_MS);
+    }
     mutateAll(
       "updateProjectV2ItemFieldValue",
       plan.cards.map((card, index) => ({
