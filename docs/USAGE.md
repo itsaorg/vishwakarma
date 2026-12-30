@@ -360,7 +360,7 @@ vk npm:release --yes
 vk npm:publish:worker --dry-run
 ```
 
-`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches, where it also updates `package-lock.json`. `npm:deps:outdated --strict` leaves out the majors that `.github/dependabot.yml` skips, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
+`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches, where it also updates `package-lock.json`. `npm:deps:outdated --strict` leaves out the updates that `.github/dependabot.yml` skips, wildcards such as `expo-*` included, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
 
 `changeset:add` writes the whole text for you: an emoji title, a table of contents, and a list for each of `--added`, `--changed`, `--fixed`, `--removed` and `--note`. `--diagram-file` adds a Mermaid diagram. Without options it asks for each part.
 
