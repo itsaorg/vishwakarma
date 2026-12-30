@@ -25,28 +25,29 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 
 ## ⌨️ Commands
 
-| Command                                                          | What it does                                                                                   |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `vk doctor`, `vk info`                                           | Check the machine and the repo                                                                 |
-| `vk machine install`, `update`                                   | Install or update tools with winget, Homebrew, apt and others                                  |
-| `vk machine ssh`                                                 | Create an SSH key, sign commits with it and add it to GitHub                                   |
-| `vk config init`, `validate`, `schema`, `migrate`                | Create, check or move `.vishwakarma/vk.json`                                                   |
-| `vk setup`, `check`, `build`, `test`, `dev`, `run <task>`        | Run the tasks of the repo, in any language                                                     |
-| `vk clean <paths>`                                               | Delete build output that Git ignores                                                           |
-| `vk hook install`, `run`                                         | Guard `main` and `develop`, and run the hooks of the repo                                      |
-| `vk gf:<type>:start`, `publish`, `finish`                        | Git Flow for `feature`, `bugfix`, `hotfix`, `release` and `support`, with a worktree if wanted |
-| `vk git:commit`, `git:pull`, `git:tag:version` and others        | Everyday Git steps with the checks of Git Flow                                                 |
-| `vk gh:pr:checks`, `gh:pr:review:merge`, `gh:pr:dependabot`      | Wait for checks, then review and merge                                                         |
-| `vk gh:run:watch`, `logs`, `rerun`, `gh:release:status`          | Follow workflow runs and releases                                                              |
-| `vk gh:issue:create`, `gh:comment:create`, `gh:milestone:ensure` | Write issues, comments and milestones                                                          |
-| `vk gh:repo:create`, `gh:repo:visibility`                        | Put a repo on GitHub, or change who can read it                                                |
-| `vk gh:issue:claim`, `gh:issue:move`                             | Claim and move cards on the board                                                              |
-| `vk gh:project:init`, `gh:project:inspect`, `gh:label:sync`      | Keep the board and the labels as code                                                          |
-| `vk gh:codeowners`, `gh:org:audit`, `gh:org:ruleset`             | Code owners and branch guards                                                                  |
-| `vk npm:deps:add`, `update`, `remove`, `outdated`                | Change and check the dependencies                                                              |
-| `vk changeset:add`, `status`, `version`                          | Write changesets and turn them into a version                                                  |
-| `vk npm:pack:smoke`, `npm:trust`, `npm:release`                  | Check the package and publish it from a workflow                                               |
-| `vk alias remove`                                                | Remove the `devenv` command that vk 0.2 could add                                              |
+| Command                                                                | What it does                                                                                   |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `vk doctor`, `vk info`                                                 | Check the machine and the repo                                                                 |
+| `vk machine install`, `update`                                         | Install or update tools with winget, Homebrew, apt and others                                  |
+| `vk machine ssh`                                                       | Create an SSH key, sign commits with it and add it to GitHub                                   |
+| `vk machine profile`                                                   | Show the hardware and the size of local models that fit                                        |
+| `vk config init`, `validate`, `schema`, `migrate`                      | Create, check or move `.vishwakarma/vk.json`                                                   |
+| `vk setup`, `check`, `build`, `test`, `dev`, `run <task>`              | Run the tasks of the repo, in any language                                                     |
+| `vk clean <paths>`                                                     | Delete build output that Git ignores                                                           |
+| `vk hook install`, `run`                                               | Guard `main` and `develop`, and run the hooks of the repo                                      |
+| `vk gf:<type>:start`, `publish`, `finish`                              | Git Flow for `feature`, `bugfix`, `hotfix`, `release` and `support`, with a worktree if wanted |
+| `vk git:commit`, `git:pull`, `git:tag:version` and others              | Everyday Git steps with the checks of Git Flow                                                 |
+| `vk gh:pr:checks`, `gh:pr:review:merge`, `gh:pr:dependabot`            | Wait for checks, then review and merge                                                         |
+| `vk gh:run:watch`, `logs`, `rerun`, `gh:release:status`                | Follow workflow runs and releases                                                              |
+| `vk gh:issue:create`, `gh:comment:create`, `gh:milestone:ensure`       | Write issues, comments and milestones                                                          |
+| `vk gh:repo:create`, `gh:repo:visibility`                              | Put a repo on GitHub, or change who can read it                                                |
+| `vk gh:issue:list`, `gh:issue:view`, `gh:issue:claim`, `gh:issue:move` | List, read, claim and move the cards of the board                                              |
+| `vk gh:project:init`, `gh:project:inspect`, `gh:label:sync`            | Keep the board and the labels as code                                                          |
+| `vk gh:codeowners`, `gh:org:audit`, `gh:org:ruleset`                   | Code owners and branch guards                                                                  |
+| `vk npm:deps:add`, `update`, `remove`, `outdated`                      | Change and check the dependencies                                                              |
+| `vk changeset:add`, `status`, `version`                                | Write changesets and turn them into a version                                                  |
+| `vk npm:pack:smoke`, `npm:trust`, `npm:release`                        | Check the package and publish it from a workflow                                               |
+| `vk alias remove`                                                      | Remove the `devenv` command that vk 0.2 could add                                              |
 
 The [usage guide](https://github.com/itsaorg/vishwakarma/blob/main/docs/USAGE.md) has examples for each of them.
 

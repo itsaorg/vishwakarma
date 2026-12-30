@@ -512,6 +512,45 @@ export interface ClaimRequest {
   role?: string | undefined;
 }
 
+/** One issue on the board, or one task without GitHub. */
+export interface Card {
+  /** `owner/name`, or null for a local task. */
+  repo: string | null;
+  number: number;
+  title: string;
+  url: string | null;
+  status: CardStatus;
+  /** For example `high`. */
+  priority: string | null;
+  size: string | null;
+  role: string | null;
+  agent: string | null;
+  labels: string[];
+  assignees: string[];
+}
+
+/** Everything about one card. */
+export interface CardDetails extends Card {
+  body: string;
+  /** The agent whose claim counts, or null when nobody has it. */
+  claimedBy: string | null;
+}
+
+/** Which cards to list. */
+export interface CardFilter {
+  status?: CardStatus;
+  role?: string;
+  agent?: string;
+  repo?: string;
+}
+
+/** The cards of the board. `cards` is null when nothing changed since the ETag. */
+export interface CardList {
+  cards: Card[] | null;
+  /** Pass it on to ask again without using up the rate limit. */
+  etag: string | null;
+}
+
 /** Where cards live: a GitHub Project, or `.agents/tasks.json` without GitHub. */
 export interface Board {
   /** Claims a card that is ready. Throws with exit code 2 when somebody else was first. */
@@ -519,6 +558,9 @@ export interface Board {
   /** Moves a card, when the state machine allows it. */
   move: (card: number, status: CardStatus) => void;
   status: (card: number) => CardStatus;
+  /** Lists the open cards, or the ones that are done. */
+  list: (done: boolean, since?: string) => CardList;
+  view: (card: number) => CardDetails;
 }
 
 /** Runs one command: reads the global options, prints the result and keeps the exit code. */

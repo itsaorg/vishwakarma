@@ -381,12 +381,18 @@ After the first real release, `npm:deprecate:reservation` marks the placeholders
 vk gh:project:inspect
 vk gh:project:init --dry-run
 vk gh:project:init --yes --json
+vk gh:issue:list
+vk gh:issue:list --status ready --role shilpi --json
+vk gh:issue:list --status done --repo app
+vk gh:issue:list --if-changed W1sib3Jnc --json
+vk gh:issue:view 12
+vk gh:issue:view 12 --repo app --json
 vk gh:issue:move 12 --status ready
 vk gh:issue:claim 12 --agent claude --role shilpi --json
 vk gh:issue:move 12 --status in-review --dry-run
 ```
 
-The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `claim` and `move`:
+The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `list`, `view`, `claim` and `move`:
 
 ```json
 { "tasks": [{ "id": 12, "title": "Add login", "status": "ready" }] }
@@ -404,6 +410,14 @@ stateDiagram-v2
     doing --> ready
     done --> ready
     ready --> backlog
+```
+
+`gh:issue:list` shows the open issues of every repo on the board, the most urgent first. `--status done` lists the closed ones instead.
+
+To watch the board, pass the `etag` of one list to the next with `--if-changed`. When nothing changed, the answer is `"changed": false` and costs nothing of your GitHub rate limit. `etag` is `null` when there is none, so leave the option out then:
+
+```json
+{ "ok": true, "changed": false, "etag": "W1sib3Jnc", "warnings": [] }
 ```
 
 `gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
