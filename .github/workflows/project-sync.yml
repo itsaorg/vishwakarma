@@ -8,7 +8,8 @@
 #    organization project. Use a fine-grained token for itsaorg with
 #    "Projects: read and write" for the organization, and read access to
 #    contents, issues and pull requests in all its repos.
-# ▶️ Example trigger: wait for the hour, or start it by hand.
+# ▶️ Example trigger: wait for the hour, change the board definition, or start it
+#    by hand.
 # =============================================================================
 
 # 🏷️ name: workflow display name in the GitHub Actions UI
@@ -23,6 +24,15 @@ on:
   # ⏰ schedule: every hour, away from the busy full hour (default branch only)
   schedule:
     - cron: "17 * * * *"
+  # 📤 push: a change to the sync or the board takes effect at once
+  push:
+    # 🌿 branches: only these branch names
+    branches: [main, develop]
+    # 📂 paths: only when one of these files changed
+    paths:
+      - .devenv/tools/gh/project/**
+      - .github/project.json
+      - .github/workflows/project-sync.yml
   # ▶️ workflow_dispatch: start a run by hand
   workflow_dispatch:
 
