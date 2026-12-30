@@ -1,7 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CliContext } from "../../src/types/index.js";
@@ -31,12 +31,20 @@ async function ready(kind: "local" | "remote" = "local") {
 describe("changeset:add", () => {
   it("writes a note named after the branch", async () => {
     const { root, vk } = await ready();
-    const args = ["changeset:add", "--bump", "minor", "--summary", "Add a login"];
+    const args = [
+      "changeset:add",
+      "--bump",
+      "minor",
+      "--summary",
+      "Add a login",
+      "--added",
+      "A form",
+    ];
     expect((await vk([...args, "--dry-run"])).data.file).toBe(".changeset/feature-one.md");
     expect(existsSync(path.join(root, ".changeset/feature-one.md"))).toBe(false);
     await vk(args);
     expect(readFileSync(path.join(root, ".changeset/feature-one.md"), "utf8")).toBe(
-      '---\n"@acme/app": minor\n---\n\nAdd a login\n',
+      '---\n"@acme/app": minor\n---\n\n✨ Add a login\n\n- [✨ Added](#-added)\n\n#### ✨ Added\n\n- ✨ A form\n',
     );
     const second = await vk([...args, "--package", "a", "--package", "b"]);
     expect(second.data).toMatchObject({
@@ -54,6 +62,9 @@ describe("changeset:add", () => {
     expect(await say("--bump", "huge", "--summary", "x")).toMatch(/patch, minor, major/);
     expect(await say("--bump", "patch")).toMatch(/either --summary or --body-file/);
     expect(await say("--bump", "patch", "--body-file", "lost.md")).toMatch(/lost\.md/);
+    expect(await say("--bump", "patch", "--summary", "x")).toMatch(/too plain.*--added/);
+    writeFileSync(path.join(root, ".git/note.md"), "🩹 Title\n\n- no emoji\n");
+    expect(await say("--bump", "patch", "--body-file", ".git/note.md")).toMatch(/every point/);
     git(root, "switch", "-q", "develop");
     expect(await say("--bump", "patch", "--summary", "x")).toMatch(/not on develop/);
     expect(ran).toEqual([]);
@@ -68,25 +79,41 @@ describe("changeset:status and changeset:version", () => {
   it("shows the notes, and uses them only on a release branch", async () => {
     const { root, vk, ran, watch, put } = await ready();
     expect((await vk(["changeset:status"], root, watch)).data.pending).toEqual([]);
+    const pretty = '---\n"@acme/app": patch\n---\n\n🩹 Fix\n\n- 🐛 One\n';
     put(".changeset/a.md", "x");
     put(".changeset/README.md", "x");
     expect((await vk(["changeset:status"], root, watch)).data.pending).toEqual(["a.md"]);
     expect(ran).toEqual([["status", "--verbose"]]);
     const version = ["changeset:version"];
+    expect((await vk(["changeset:status"], root, watch)).data.warnings).toHaveLength(1);
+    ran.pop();
     expect((await vk(version, root, watch)).data.error?.message).toMatch(/release, hotfix/);
     git(root, "add", ".");
     git(root, "commit", "-q", "-m", "note");
     git(root, "switch", "-q", "-c", "release/1.1.0");
+    const plain = await vk([...version, "--dry-run"], root, watch);
+    expect(plain.code).toBe(2);
+    expect(plain.data.error?.message).toMatch(/a\.md: the title needs an emoji.*list/);
+    const allowed = await vk([...version, "--dry-run", "--allow-plain"], root, watch);
+    expect(allowed.data.used).toEqual(["a.md"]);
+    put(".changeset/a.md", pretty);
+    git(root, "commit", "-q", "-a", "-m", "pretty");
     expect((await vk([...version, "--dry-run"], root, watch)).data.used).toEqual(["a.md"]);
     expect(ran).toHaveLength(1);
     const off = await vk(version, root, watch);
     expect(off.data.warnings).toEqual(["The branch is named 1.1.0, but the version is 1.0.0."]);
     const bump: Partial<CliContext> = {
-      run: () => (put("package.json", '{ "name": "@acme/app", "version": "1.1.0" }'), 0),
+      run: () => {
+        put("package.json", '{ "name": "@acme/app", "version": "1.1.0" }');
+        put("CHANGELOG.md", "# app\n\n## 1.1.0\n\n### Patch Changes\n");
+        return 0;
+      },
     };
     expect((await vk(version, root, bump)).data).toMatchObject({ version: "1.1.0", warnings: [] });
+    expect(readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toContain("### 🩹 Patch Changes");
     expect((await vk(version, root, bump)).data.error?.message).toMatch(/uncommitted/);
     git(root, "checkout", "-q", "package.json");
+    rmSync(path.join(root, "CHANGELOG.md"));
     put("package-lock.json", "{}");
     git(root, "add", ".");
     git(root, "commit", "-q", "-m", "lock");

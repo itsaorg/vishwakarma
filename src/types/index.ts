@@ -476,6 +476,20 @@ export interface ChangesetRequest {
   summary?: string;
   bodyFile?: string;
   package?: string[];
+  added?: string[];
+  changed?: string[];
+  fixed?: string[];
+  removed?: string[];
+  note?: string[];
+  /** File with a Mermaid diagram. */
+  diagramFile?: string;
+}
+
+/** One list of a changeset. */
+export interface NoteSection {
+  key: "added" | "changed" | "fixed" | "removed" | "note";
+  emoji: string;
+  title: string;
 }
 
 /** The states of a card, in board order. */

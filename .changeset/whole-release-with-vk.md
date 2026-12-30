@@ -4,20 +4,26 @@
 
 🩹 A whole release without help
 
-- [What is fixed](#what-is-fixed)
-- [How the guard decides now](#how-the-guard-decides-now)
+- [🐛 Fixed](#-fixed)
+- [🔒 Stricter guard](#-stricter-guard)
+- [🔁 How it works](#-how-it-works)
 
-#### What is fixed
+#### 🐛 Fixed
 
-- `vk gh:issue:move` puts an issue on the board when it is not there yet.
-- `vk changeset:version` also updates `package-lock.json`.
-- `vk gf:release:finish` no longer breaks tests that a pre-push hook runs, and says that a hook or origin stopped the push.
+- 📋 `vk gh:issue:move` puts an issue on the board when it is not there yet.
+- 🔢 `vk changeset:version` also updates `package-lock.json`.
+- 🧪 `vk gf:release:finish` no longer breaks the tests that a pre-push hook runs.
+- 💬 When its push fails, the message names both a hook and origin as the possible reason.
 
-#### How the guard decides now
+#### 🔒 Stricter guard
+
+- 🛡️ Only the exact commit that `vk` made may go to `main` or `develop`. Before, anything a hook started could push there.
+
+#### 🔁 How it works
 
 ```mermaid
 flowchart LR
     P["Push to develop"] --> Q{"Is it the commit that vk just made?"}
-    Q -- yes --> A["Allowed"]
-    Q -- no --> B["Blocked: open a pull request"]
+    Q -- yes --> A["✅ Allowed"]
+    Q -- no --> B["🚫 Blocked: open a pull request"]
 ```
