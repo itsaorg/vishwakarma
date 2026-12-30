@@ -324,7 +324,7 @@ vk npm:release --yes
 vk npm:publish:worker --dry-run
 ```
 
-`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches. `npm:deps:outdated --strict` leaves out the majors that `.github/dependabot.yml` skips, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
+`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches, where it also updates `package-lock.json`. `npm:deps:outdated --strict` leaves out the majors that `.github/dependabot.yml` skips, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
 
 ```mermaid
 flowchart LR
@@ -367,7 +367,7 @@ stateDiagram-v2
     ready --> backlog
 ```
 
-Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
+`gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
 
 ## 🐙 GitHub settings as code
 

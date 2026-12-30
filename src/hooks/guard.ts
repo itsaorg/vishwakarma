@@ -7,7 +7,10 @@ import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import type { CliContext, DevenvConfig, HookName } from "../types/index.js";
 
-/** Set while `vk` itself pushes a finished release, which is the one allowed way in. */
+/**
+ * Holds the commit that `vk` itself pushes when it finishes a branch, which is the one allowed
+ * way in. Everything a hook starts inherits it, so it must not open the way for other commits.
+ */
 export const FLOW_ENV = "VK_GIT_FLOW";
 
 const blocked = (message: string): CliError => new CliError(message, ExitCode.blocked);
@@ -31,11 +34,11 @@ function guardCommit(context: CliContext, root: string, branches: string[]): voi
 
 /** Refuses a push that changes or deletes a protected branch. Creating one is fine. */
 function guardPush(context: CliContext, branches: string[]): void {
-  if (context.env[FLOW_ENV]) {
-    return;
-  }
   for (const line of context.stdin().split("\n")) {
     const [, localSha, remoteRef = "", remoteSha] = line.trim().split(/\s+/);
+    if (localSha && localSha === context.env[FLOW_ENV]) {
+      continue;
+    }
     const branch = remoteRef.replace(/^refs\/heads\//, "");
     if (branches.includes(branch) && (isZero(localSha) || !isZero(remoteSha))) {
       throw blocked(`Do not push to ${branch} directly. Open a pull request instead.`);

@@ -75,7 +75,7 @@ describe("finish on GitHub", () => {
     writeFileSync(hook, '#!/bin/sh\n[ "$1" != refs/heads/develop ]\n', { mode: 0o755 });
     const refused = await vk(["gf:release:finish", "--yes"]);
     expect(refused).toMatchObject({ code: 2 });
-    expect(refused.data.error?.message).toMatch(/refused the merge into develop/);
+    expect(refused.data.error?.message).toMatch(/merge into develop was not pushed/);
     writeFileSync(hook, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     expect((await vk(["gf:release:finish", "--yes"])).code).toBe(0);
   });
