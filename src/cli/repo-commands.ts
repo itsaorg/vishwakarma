@@ -140,15 +140,23 @@ export function addRepoCommands(program: Command, context: CliContext, run: Runn
         run((options) => {
           const flow = openFlow(context, options);
           const item = flowBranch(flow, type, name);
-          const { worktree, issue } = start.opts<{ worktree: boolean; issue?: string | boolean }>();
+          const { worktree, issue, allowOutdated } = start.opts<{
+            worktree: boolean;
+            issue?: string | boolean;
+            allowOutdated?: boolean;
+          }>();
           return startBranch(
             flow,
             support ? { ...item, base: String(rest[0]) } : item,
             worktree,
             issue === true ? undefined : issue,
+            allowOutdated,
           );
         }),
       );
+    if (type === "release") {
+      start.option("--allow-outdated", "Start although dependencies are behind");
+    }
     const publish = program
       .command(`gf:${type}:publish`)
       .argument("[name]", "The checked-out branch when left out")
