@@ -9,14 +9,14 @@
 export { CliError } from "./cli/cli-error.js";
 export { ExitCode } from "./cli/exit-code.js";
 export { loadConfig, parseConfig } from "./config/load.js";
-export { buildJsonSchema, devenvConfigSchema, SCHEMA_URL } from "./config/schema.js";
+export { buildJsonSchema, vkConfigSchema, SCHEMA_URL } from "./config/schema.js";
 export { profileHardware } from "./hardware/profile.js";
 export { canRunOnCpu, modelTier } from "./hardware/tiers.js";
 export { detectMode, parseGithubRemote } from "./mode/detect.js";
 export type {
   CliContext,
   ConfigSource,
-  DevenvConfig,
+  VkConfig,
   Exec,
   ExecResult,
   Gpu,

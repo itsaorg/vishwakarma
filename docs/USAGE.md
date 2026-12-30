@@ -4,7 +4,7 @@
 - [🩺 Check a machine](#-check-a-machine)
 - [🖥️ Set up a machine](#️-set-up-a-machine)
 - [🔑 SSH key and signed commits](#-ssh-key-and-signed-commits)
-- [⚙️ devenv.json](#️-devenvjson)
+- [⚙️ vk.json](#️-vkjson)
 - [▶️ Tasks](#️-tasks)
 - [🪝 Hooks and guards](#-hooks-and-guards)
 - [🔧 Git commands](#-git-commands)
@@ -49,10 +49,14 @@ Exit codes are `0` for success, `1` for an error, and `2` when a policy or someb
 ```bash
 vk doctor
 vk doctor --json
+vk machine profile
+vk machine profile --json
 vk info --json
 ```
 
 `vk doctor` checks runtimes, tools, PATH, Git, GitHub sign-in and disk space. It exits with `1` when a check fails. Warnings do not change the exit code. The JSON also has the hardware profile, with the video memory tier for local models.
+
+`vk machine profile` prints only that profile, under the same `hardware` key. It runs no checks, so a missing tool or sign-in does not change its exit code.
 
 ```mermaid
 flowchart LR
@@ -72,7 +76,7 @@ vk machine update
 vk machine update gh --yes --json
 ```
 
-Without tool names, `install` takes the base set and the `tools` in `devenv.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv` and `python`.
+Without tool names, `install` takes the base set and the `tools` in `vk.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv` and `python`.
 
 ```mermaid
 flowchart LR
@@ -116,20 +120,22 @@ flowchart LR
 
 In a terminal, `ssh-keygen` asks you for a passphrase. With `--yes` the key gets none, and a warning says how to add one. A step only you can do is marked 👉 with the command to run, and `complete` is `false` in the JSON.
 
-## ⚙️ devenv.json
+## ⚙️ vk.json
 
 ```bash
 vk config init
 vk config init --dry-run
 vk config validate --json
 vk config schema
+vk config migrate --dry-run
+vk config migrate --yes
 ```
 
-The config is `.devenv/devenv.json`. A `"devenv"` key in `package.json` is the fallback.
+The config is `.vishwakarma/vk.json`. A `"vishwakarma"` key in `package.json` is the fallback.
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json",
+  "$schema": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/vk.schema.json",
   "name": "shop",
   "runtimes": { "node": "26", "python": "3.13" },
   "tools": ["docker-desktop"],
@@ -145,10 +151,14 @@ The config is `.devenv/devenv.json`. A `"devenv"` key in `package.json` is the f
 
 ```mermaid
 flowchart LR
-    D[".devenv/devenv.json"] --> C["Config"]
-    P["package.json, devenv key"] -. "only when there is no devenv.json" .-> C
+    D[".vishwakarma/vk.json"] --> C["Config"]
+    P["package.json, vishwakarma key"] -. "only when there is no vk.json" .-> C
     C --> V["Checked against the schema"]
 ```
+
+vk 0.2 kept its config in `.devenv/devenv.json`, or in a `"devenv"` key in `package.json`. This version still reads both and warns. `vk config migrate` moves the config to `.vishwakarma/vk.json`, points it at the new schema and removes the old file or key. It stops when the old and new configs differ.
+
+Verified downloads now go to `~/.vishwakarma/bin`. Tools in `~/.devenv/bin` keep working, and `vk machine update` moves them.
 
 ## ▶️ Tasks
 
@@ -165,7 +175,7 @@ vk clean dist coverage
 vk clean dist --dry-run --json
 ```
 
-Each task runs its commands from `devenv.json` in order, in the root of the repo, and stops at the first one that fails. A task can have any name. `setup`, `check`, `build`, `test` and `dev` have a command of their own, and `vk run <task>` runs all of them. On its own, `vk run` lists the tasks. Arguments after `--` go to the last command of the task.
+Each task runs its commands from `vk.json` in order, in the root of the repo, and stops at the first one that fails. A task can have any name. `setup`, `check`, `build`, `test` and `dev` have a command of their own, and `vk run <task>` runs all of them. On its own, `vk run` lists the tasks. Arguments after `--` go to the last command of the task.
 
 `vk clean` deletes build output. It refuses a path outside the repo, a path with files that Git tracks, and a path that is not in `.gitignore`.
 
@@ -183,9 +193,12 @@ vk hook install
 vk hook install --dry-run
 vk hook install --yes --json
 vk hook run pre-commit
+vk hook run commit-msg .git/COMMIT_EDITMSG
 ```
 
-The hooks refuse a direct commit or push to `main` and `develop`, then run the commands under `hooks` in `devenv.json`. In a Node repo with Husky they go into `.husky`, elsewhere into `.git/hooks`.
+The hooks refuse a direct commit or push to `main` and `develop`, then run the commands under `hooks` in `vk.json`. In a Node repo with Husky they go into `.husky`, elsewhere into `.git/hooks`.
+
+`commit-msg` is written when `hooks` has commands for it. Each of them gets the file with the message as its last argument, so `"commit-msg": ["npx commitlint --edit"]` checks the message.
 
 ```mermaid
 flowchart LR
@@ -269,6 +282,8 @@ Without `--merge`, `finish` stops with exit code `2` until the pull request is m
 
 ```bash
 vk gh:issue:create --title "Add login" --body-file issue.md --label bug --milestone v1.1.0
+vk gh:issue:seed --dir issues --dry-run
+vk gh:issue:seed --dir issues --yes --json
 vk gh:milestone:ensure v1.1.0 --due 2027-01-31
 vk gh:milestone:ensure v1.1.0 --copy-from other-repo --yes
 vk gh:comment:create 12 --body-file comment.md
@@ -287,6 +302,24 @@ vk gh:run:logs 123456 --all
 vk gh:run:rerun 123456 --yes
 vk gh:release:status v1.2.0 --watch
 ```
+
+`gh:issue:seed` creates one issue for each `.md` file in a folder, in the order of the file names. A file starts with JSON between two `---` lines, and the text follows. Only `title` is needed. `fields` are the single select fields of the board:
+
+```markdown
+---
+{
+  "title": "Add login",
+  "labels": ["bug"],
+  "assignees": ["astitvsingh"],
+  "milestone": "v1.1.0",
+  "fields": { "Status": "🚦 Ready", "Size": "S" }
+}
+---
+
+People cannot sign in yet.
+```
+
+It checks every file, label, milestone and field before it creates the first issue. Run it again after a failure: an issue with the same title is used again, and only its empty board fields are filled in. The output says which issues it reused.
 
 `gh:issue:create` also prints a branch name for `gf:feature:start`. `gh:pr:checks` and `gh:run:watch` exit with `1` when something failed, so a script can wait for them.
 
@@ -321,6 +354,7 @@ vk npm:pack:smoke
 vk npm:list-published-versions
 vk npm:resolve-publish-dist-tag 1.0.1
 vk npm:publish:local --dry-run
+vk npm:deprecate:reservation --dry-run
 vk npm:trust --dry-run
 vk npm:release --yes
 vk npm:publish:worker --dry-run
@@ -359,18 +393,26 @@ flowchart LR
 
 `npm:release` runs the `build` task and publishes the version in `package.json`, unless npm already has it. A fix for an old line gets a tag such as `line-v1`, so `latest` stays on the highest version. Nothing is published without `--yes` or your answer.
 
+After the first real release, `npm:deprecate:reservation` marks the placeholders `0.0.0` and `0.0.0-stage` as deprecated. It refuses a version that is still `latest`.
+
 ## 📋 The board
 
 ```bash
 vk gh:project:inspect
 vk gh:project:init --dry-run
 vk gh:project:init --yes --json
+vk gh:issue:list
+vk gh:issue:list --status ready --role shilpi --json
+vk gh:issue:list --status done --repo app
+vk gh:issue:list --if-changed W1sib3Jnc --json
+vk gh:issue:view 12
+vk gh:issue:view 12 --repo app --json
 vk gh:issue:move 12 --status ready
 vk gh:issue:claim 12 --agent claude --role shilpi --json
 vk gh:issue:move 12 --status in-review --dry-run
 ```
 
-The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `claim` and `move`:
+The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `list`, `view`, `claim` and `move`:
 
 ```json
 { "tasks": [{ "id": 12, "title": "Add login", "status": "ready" }] }
@@ -388,6 +430,14 @@ stateDiagram-v2
     doing --> ready
     done --> ready
     ready --> backlog
+```
+
+`gh:issue:list` shows the open issues of every repo on the board, the most urgent first. `--status done` lists the closed ones instead.
+
+To watch the board, pass the `etag` of one list to the next with `--if-changed`. When nothing changed, the answer is `"changed": false` and costs nothing of your GitHub rate limit. `etag` is `null` when there is none, so leave the option out then:
+
+```json
+{ "ok": true, "changed": false, "etag": "W1sib3Jnc", "warnings": [] }
 ```
 
 `gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
@@ -421,12 +471,11 @@ These commands use your own `gh` sign-in. `gh:project:init` also needs the `proj
 ## 🔁 Global and pinned copies
 
 ```bash
-vk alias install --dry-run
-vk alias install --yes
+vk alias remove --dry-run
 vk alias remove --yes
 ```
 
-A global `vk` looks for `@itsaorg/vishwakarma` in the repo and hands off to it, so each repo runs the version it pins. `vk alias install` adds the name `devenv`, unless another `devenv` such as the one from devenv.sh is on PATH.
+A global `vk` looks for `@itsaorg/vishwakarma` in the repo and hands off to it, so each repo runs the version it pins. vk 0.2 could also add a command named `devenv`. `vk alias remove` deletes it, and leaves any other `devenv` alone.
 
 ```mermaid
 flowchart LR

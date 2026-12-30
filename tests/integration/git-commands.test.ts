@@ -121,6 +121,10 @@ describe("git commands", () => {
 
   it("uses the commit template when there is one", async () => {
     const { root, vk } = setup("local");
+    expect(await vk(["git:setup"], tempTree())).toMatchObject({
+      code: 0,
+      data: { template: null },
+    });
     expect((await vk(["git:setup"])).data.template).toBeNull();
     const file = ".github/COMMIT_TEMPLATE/commit.txt";
     const tree = tempTree({ [file]: "x" });

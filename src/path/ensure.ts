@@ -2,13 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import path from "node:path";
+import { OLD_FOLDER, VK_FOLDER } from "../config/files.js";
 import type { CliContext, PathChange } from "../types/index.js";
 import { addToProfile, profileFile } from "./shell-profile.js";
 import { addToUserPath } from "./windows-user-path.js";
 
 /** The folder verified downloads go to. */
 export function binFolder(home: string): string {
-  return path.join(home, ".devenv", "bin");
+  return path.join(home, VK_FOLDER, "bin");
+}
+
+/** The folder vk 0.2 put verified downloads in. */
+export function oldBinFolder(home: string): string {
+  return path.join(home, OLD_FOLDER, "bin");
 }
 
 /** Puts a folder on the user's PATH for every shell this package supports. Safe to repeat. */

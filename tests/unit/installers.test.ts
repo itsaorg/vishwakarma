@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { isXaiGrok } from "../../src/installers/ai-agents/is-xai-grok.js";
@@ -314,9 +314,19 @@ describe.skipIf(onWindows)("Docker Compose from GitHub Releases", () => {
   it("installs and updates the checked file", async () => {
     const { run, cli, context } = install([asset]);
     expect((await run())[0]).toMatchObject({ status: "installed" });
-    expect(readFileSync(path.join(cli.home, ".devenv/bin/docker-compose"), "utf8")).toBe(body);
+    expect(readFileSync(path.join(cli.home, ".vishwakarma/bin/docker-compose"), "utf8")).toBe(body);
     const again = await runInstallers([getInstaller("docker-compose")], "update", context);
     expect(again[0]?.status).toBe("updated");
+  });
+
+  it("moves the copy of vk 0.2 to the new folder with an update", async () => {
+    const { run, cli } = install([asset], "update");
+    const old = path.join(cli.home, ".devenv/bin/docker-compose");
+    mkdirSync(path.dirname(old), { recursive: true });
+    writeFileSync(old, "old", { mode: 0o755 });
+    expect((await run())[0]?.status).toBe("updated");
+    expect(existsSync(old)).toBe(false);
+    expect(readFileSync(path.join(cli.home, ".vishwakarma/bin/docker-compose"), "utf8")).toBe(body);
   });
 
   it.each([
@@ -326,7 +336,7 @@ describe.skipIf(onWindows)("Docker Compose from GitHub Releases", () => {
   ])("refuses a file %s", async (_name, assets, message) => {
     const { run, cli } = install(assets);
     expect((await run())[0]?.parts[0]?.detail).toMatch(message);
-    expect(existsSync(path.join(cli.home, ".devenv/bin/docker-compose"))).toBe(false);
+    expect(existsSync(path.join(cli.home, ".vishwakarma/bin/docker-compose"))).toBe(false);
   });
 
   it("falls back to the page on an unknown processor", async () => {

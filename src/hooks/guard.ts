@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
-import type { CliContext, DevenvConfig, HookName } from "../types/index.js";
+import type { CliContext, VkConfig, HookName } from "../types/index.js";
 
 /**
  * Holds the commit that `vk` itself pushes when it finishes a branch, which is the one allowed
@@ -46,17 +46,17 @@ function guardPush(context: CliContext, branches: string[]): void {
   }
 }
 
-/** Runs the guard of a hook. */
+/** Runs the guard of a hook. `commit-msg` has none. */
 export function guard(
   hook: HookName,
   context: CliContext,
   root: string,
-  config: DevenvConfig | null,
+  config: VkConfig | null,
 ): void {
   const { main = "main", develop = "develop" } = config?.gitFlow.branches ?? {};
   if (hook === "pre-commit") {
     guardCommit(context, root, [main, develop]);
-  } else {
+  } else if (hook === "pre-push") {
     guardPush(context, [main, develop]);
   }
 }

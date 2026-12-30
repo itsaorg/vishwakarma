@@ -65,13 +65,13 @@ describe("other checks", () => {
   });
 
   it("asks for the PATH entry only once the folder exists", () => {
-    expect(states(checkPath(fakeContext()))["path:devenv-bin"]).toBe("ok");
-    const home = tempTree({ ".devenv/bin/tool": "" });
+    expect(states(checkPath(fakeContext()))["path:vk-bin"]).toBe("ok");
+    const home = tempTree({ ".vishwakarma/bin/tool": "" });
     const check = checkPath(fakeContext({ home }))[0];
     expect(check?.state).toBe("warn");
-    expect(check?.fix).toContain('export PATH="$HOME/.devenv/bin:$PATH"');
-    const PATH = path.join(home, ".devenv", "bin");
-    expect(states(checkPath(fakeContext({ home, env: { PATH } })))["path:devenv-bin"]).toBe("ok");
+    expect(check?.fix).toContain('export PATH="$HOME/.vishwakarma/bin:$PATH"');
+    const PATH = path.join(home, ".vishwakarma", "bin");
+    expect(states(checkPath(fakeContext({ home, env: { PATH } })))["path:vk-bin"]).toBe("ok");
   });
 
   it("checks Git identity, signing and hooks", () => {
@@ -124,5 +124,27 @@ describe("vk doctor", () => {
     await runCli(["doctor"], context);
     expect(context.out()).toMatch(/❌ tool:git: .*\n {3}Fix: /);
     expect(context.out()).toMatch(/\d+ failed, \d+ warnings\.\n$/);
+  });
+});
+
+describe("vk machine profile", () => {
+  it("prints the hardware of vk doctor, and exits with 0 where vk doctor finds problems", async () => {
+    const context = fakeContext();
+    expect(await runCli(["machine", "profile", "--json"], context)).toBe(0);
+    const result = JSON.parse(context.out()) as { ok: boolean; hardware: object };
+    expect(result.ok).toBe(true);
+    expect(result).not.toHaveProperty("checks");
+    const doctor = fakeContext({ home: context.home });
+    expect(await runCli(["doctor", "--json"], doctor)).toBe(1);
+    const { hardware } = JSON.parse(doctor.out()) as { hardware: object };
+    expect(Object.keys(result.hardware)).toEqual(Object.keys(hardware));
+  });
+
+  it("prints a readable report", async () => {
+    const context = fakeContext();
+    await runCli(["machine", "profile"], context);
+    expect(context.out()).toMatch(
+      /^CPU .*\nRAM [\s\S]*Models .*\nDisk .* free\)[\s\S]*Store {4}ollama: /,
+    );
   });
 });

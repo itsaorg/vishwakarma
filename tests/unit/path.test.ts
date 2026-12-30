@@ -32,8 +32,8 @@ describe("PATH entries", () => {
   const env = { UserProfile: "C:\\Users\\Zoë" };
 
   it("knows a Windows folder in any spelling", () => {
-    const value = 'C:\\A;"C:\\Program Files\\B\\";%USERPROFILE%\\.devenv\\bin;;%NOPE%\\x';
-    for (const folder of ["c:/a/", "C:\\Program Files\\B", "C:\\Users\\Zoë\\.devenv\\bin"]) {
+    const value = 'C:\\A;"C:\\Program Files\\B\\";%USERPROFILE%\\.vishwakarma\\bin;;%NOPE%\\x';
+    for (const folder of ["c:/a/", "C:\\Program Files\\B", "C:\\Users\\Zoë\\.vishwakarma\\bin"]) {
       expect(hasEntry(value, folder, "win32", env)).toBe(true);
       expect(addEntry(value, folder, "win32", env)).toBe(value);
     }
@@ -50,9 +50,11 @@ describe("PATH entries", () => {
 
 describe("shell profile", () => {
   it("writes $HOME for a folder in the home folder", () => {
-    expect(shellFolder("/home/me/.devenv/bin", "/home/me", "linux")).toBe("$HOME/.devenv/bin");
-    expect(shellFolder("C:\\Users\\me\\.devenv\\bin", "C:\\Users\\me", "win32")).toBe(
-      "$HOME/.devenv/bin",
+    expect(shellFolder("/home/me/.vishwakarma/bin", "/home/me", "linux")).toBe(
+      "$HOME/.vishwakarma/bin",
+    );
+    expect(shellFolder("C:\\Users\\me\\.vishwakarma\\bin", "C:\\Users\\me", "win32")).toBe(
+      "$HOME/.vishwakarma/bin",
     );
     expect(shellFolder("D:\\tools\\$x", "C:\\Users\\me", "win32")).toBe("/d/tools/\\$x");
     expect(shellFolder("/opt/x", "/home/me", "linux")).toBe("/opt/x");
@@ -60,7 +62,7 @@ describe("shell profile", () => {
 
   it("adds one line once, and starts it on a new line", () => {
     const home = tempTree({ ".bashrc": "alias a=b" });
-    const folder = path.join(home, ".devenv", "bin");
+    const folder = path.join(home, ".vishwakarma", "bin");
     const file = profileFile(home, process.platform === "darwin" ? "linux" : process.platform);
     const platform = process.platform === "darwin" ? "linux" : process.platform;
     expect(addToProfile(folder, home, platform, true)).toBe(true);
@@ -68,7 +70,7 @@ describe("shell profile", () => {
     expect(addToProfile(folder, home, platform, false)).toBe(true);
     expect(addToProfile(folder, home, platform, false)).toBe(false);
     expect(readFileSync(file, "utf8")).toBe(
-      'alias a=b\nexport PATH="$HOME/.devenv/bin:$PATH" # added by vishwakarma\n',
+      'alias a=b\nexport PATH="$HOME/.vishwakarma/bin:$PATH" # added by vishwakarma\n',
     );
   });
 

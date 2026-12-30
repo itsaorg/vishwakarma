@@ -81,10 +81,10 @@ export function setup(kind: "local" | "remote" | "github", config: object = {}):
   const slashes = (text: string): string => text.replaceAll("\\", "/");
   writeFileSync(file, readFileSync(file, "utf8").replaceAll(slashes(from), slashes(top)));
   if (Object.keys(config).length > 0) {
-    writeFileSync(path.join(root, ".git", "info", "exclude"), ".devenv/devenv.json\n");
-    mkdirSync(path.join(root, ".devenv"), { recursive: true });
+    writeFileSync(path.join(root, ".git", "info", "exclude"), ".vishwakarma/vk.json\n");
+    mkdirSync(path.join(root, ".vishwakarma"), { recursive: true });
     writeFileSync(
-      path.join(root, ".devenv/devenv.json"),
+      path.join(root, ".vishwakarma/vk.json"),
       JSON.stringify({ name: "app", ...config }),
     );
   }

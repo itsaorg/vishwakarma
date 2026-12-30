@@ -5,6 +5,10 @@ import { z } from "zod";
 
 /** Public address of the JSON Schema that editors use. */
 export const SCHEMA_URL =
+  "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/vk.schema.json";
+
+/** The address vk 0.2 used. */
+export const OLD_SCHEMA_URL =
   "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json";
 
 const id = z
@@ -23,8 +27,8 @@ const owner = z
   );
 const branch = z.string().regex(/^[^\s~^:?*[\\]+$/, "This is not a valid branch name.");
 
-/** The shape of `.devenv/devenv.json` and of the `devenv` key in `package.json`. */
-export const devenvConfigSchema = z
+/** The shape of `.vishwakarma/vk.json` and of the `vishwakarma` key in `package.json`. */
+export const vkConfigSchema = z
   .strictObject({
     $schema: z.string().optional(),
     name: z.string().trim().min(1).describe("Name of the repo."),
@@ -50,7 +54,13 @@ export const devenvConfigSchema = z
       .default({})
       .describe("Commands for each task, run in order. Run a task of your own with vk run."),
     hooks: z
-      .strictObject({ "pre-commit": commands.optional(), "pre-push": commands.optional() })
+      .strictObject({
+        "pre-commit": commands.optional(),
+        "commit-msg": commands
+          .optional()
+          .describe("Each command gets the file with the commit message as its last argument."),
+        "pre-push": commands.optional(),
+      })
       .default({})
       .describe("Commands for each Git hook, run in order."),
     gitFlow: z
@@ -93,10 +103,10 @@ export const devenvConfigSchema = z
       .describe("How this repo uses GitHub."),
     agents: z.array(id).default([]).describe("Agents that work in this repo."),
   })
-  .meta({ title: "devenv.json", description: "Repo config for @itsaorg/vishwakarma." });
+  .meta({ title: "vk.json", description: "Repo config for @itsaorg/vishwakarma." });
 
 /** Builds the JSON Schema for editors. Fields with a default are optional in it. */
 export function buildJsonSchema(): Record<string, unknown> {
-  const schema = z.toJSONSchema(devenvConfigSchema, { io: "input", target: "draft-7" });
+  const schema = z.toJSONSchema(vkConfigSchema, { io: "input", target: "draft-7" });
   return { $id: SCHEMA_URL, ...schema };
 }

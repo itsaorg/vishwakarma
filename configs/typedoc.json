@@ -1,5 +1,0 @@
-{
-  "name": "@itsaorg/vishwakarma",
-  "entryPoints": ["../src/index.ts"],
-  "out": "../docs"
-}

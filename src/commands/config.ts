@@ -4,7 +4,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
+import { configFile } from "../config/files.js";
 import { loadConfig, parseConfig } from "../config/load.js";
+import { applyMigration, planMigration } from "../config/migrate.js";
 import { starterConfig } from "../config/starter.js";
 import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
@@ -23,7 +25,7 @@ export function validateConfig(context: CliContext): CommandResult {
   };
 }
 
-/** `vk config init`: writes a first `.devenv/devenv.json` and never replaces one. */
+/** `vk config init`: writes a first `.vishwakarma/vk.json` and never replaces one. */
 export async function initConfig(
   context: CliContext,
   options: GlobalOptions,
@@ -45,7 +47,7 @@ export async function initConfig(
     throw new CliError("Pass --yes to write the config without a prompt, or --dry-run to see it.");
   }
 
-  const file = path.join(root, ".devenv", "devenv.json");
+  const file = configFile(root);
   parseConfig(draft, file);
   const content = `${JSON.stringify(draft, null, 2)}\n`;
   if (!options.dryRun) {
@@ -55,5 +57,43 @@ export async function initConfig(
   return {
     data: { created: !options.dryRun, dryRun: options.dryRun, file, config: draft },
     text: options.dryRun ? [`Would write ${file}:`, content.trimEnd()] : [`Wrote ${file}.`],
+  };
+}
+
+/** `vk config migrate`: moves the config of vk 0.2 to `.vishwakarma/vk.json`. */
+export async function migrateConfig(
+  context: CliContext,
+  options: GlobalOptions,
+  confirm: (message: string) => Promise<boolean>,
+): Promise<CommandResult> {
+  const plan = planMigration(findRepoRoot(context.cwd));
+  if (!plan) {
+    return {
+      data: { migrated: false },
+      text: ["This repo has no config in the old place. Nothing was changed."],
+    };
+  }
+  const steps = [
+    ...(plan.content === null ? [] : [`Write ${plan.target}`]),
+    ...(plan.oldFile ? [`Delete ${plan.oldFile}`] : []),
+    ...(plan.manifest ? [`Remove the "devenv" key from ${plan.manifest}`] : []),
+  ];
+  const data = { target: plan.target, steps, dryRun: options.dryRun };
+  const list = steps.map((step) => `  ${step}`);
+  if (options.dryRun) {
+    return { data: { ...data, migrated: false }, text: ["Would do this:", ...list] };
+  }
+  if (!options.yes) {
+    if (!context.interactive || options.json) {
+      throw new CliError("Pass --yes to move the config without a prompt, or --dry-run.");
+    }
+    if (!(await confirm(`${steps.join(". ")}. Go on?`))) {
+      return { data: { ...data, migrated: false }, text: ["Nothing was changed."] };
+    }
+  }
+  applyMigration(plan);
+  return {
+    data: { ...data, migrated: true },
+    text: ["Done:", ...list, "Commit the change, and update docs that name the old file."],
   };
 }

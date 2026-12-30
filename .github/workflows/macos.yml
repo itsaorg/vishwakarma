@@ -1,9 +1,9 @@
 # =============================================================================
-# 🍎 macos — the same gate on a Mac, which does not block a merge or a release
+# 🍎 macos — the same gate on a Mac, for releases
 # =============================================================================
-# 📌 Purpose: GitHub's Mac runners can take long to start, so this runs after a
-#    merge and reports on its own. `ci.yml` holds the required checks.
-# ▶️ Example trigger: merge a PR into `develop`, or start it by hand.
+# 📌 Purpose: GitHub's Mac runners can take long to start, so this runs only for
+#    a release/* pull request into `main`. `ci.yml` covers every other change.
+# ▶️ Example trigger: open a release PR, or start it by hand.
 # =============================================================================
 
 # 🏷️ name: workflow display name in the GitHub Actions UI
@@ -15,10 +15,9 @@ permissions:
 
 # 🔔 on: events that start this workflow
 on:
-  # 📤 push: run when commits land on these branch tips
-  push:
-    # 🌿 branches: only these branch names
-    branches: [main, develop]
+  # 🔀 pull_request: only into main; the job below keeps only release/* branches
+  pull_request:
+    branches: [main]
   # ▶️ workflow_dispatch: start a run by hand
   workflow_dispatch:
 
@@ -26,13 +25,15 @@ on:
 jobs:
   # 🍎 macos: the full gate on a Mac
   macos:
+    # 🏷️ if: a release, or a run by hand
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
     runs-on: macos-latest
     steps:
       # ⬇️ checkout: clone this repo into the runner workspace
       - uses: actions/checkout@v7
       # 🧰 setup: Node from .nvmrc + npm clean-install
       - uses: ./.github/actions/setup
-      # ✅ check: full CI gate via package.scripts → .devenv
+      # ✅ check: full CI gate via package.scripts
       - run: npm run check
       # 🚀 smoke: the built CLI starts on a Mac
       - run: npm run vk -- config validate --json

@@ -2,21 +2,32 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { z } from "zod";
-import type { devenvConfigSchema } from "../config/schema.js";
+import type { vkConfigSchema } from "../config/schema.js";
 
-/** A validated `devenv.json`, with defaults filled in. */
-export type DevenvConfig = z.infer<typeof devenvConfigSchema>;
+/** A validated `vk.json`, with defaults filled in. */
+export type VkConfig = z.infer<typeof vkConfigSchema>;
 
-/** Where a config was read from. */
-export type ConfigSource = "devenv.json" | "package.json";
+/** Where a config was read from. `devenv.json` is the name vk 0.2 used. */
+export type ConfigSource = "vk.json" | "package.json" | "devenv.json";
 
 /** The result of looking for a config. */
 export interface LoadedConfig {
   /** The config, or null when the repo has none. */
-  config: DevenvConfig | null;
+  config: VkConfig | null;
   source: ConfigSource | null;
   file: string | null;
   warnings: string[];
+}
+
+/** What `vk config migrate` changes. */
+export interface MigrationPlan {
+  target: string;
+  /** The text of the new file, or null when it is there already. */
+  content: string | null;
+  /** The old file to delete. */
+  oldFile: string | null;
+  /** The `package.json` that still has the old key. */
+  manifest: string | null;
 }
 
 /** How a repo relates to GitHub. `unknown` means GitHub could not be asked. */
@@ -102,9 +113,9 @@ export interface LocalInstall {
   version: string;
 }
 
-/** What `vk alias` did, or would do, with the `devenv` command. */
+/** What `vk alias remove` did, or would do, with the old `devenv` command. */
 export interface AliasResult {
-  status: "installed" | "removed" | "unchanged" | "skipped";
+  status: "removed" | "unchanged";
   directory: string | null;
   files: string[];
   reason: string;
@@ -311,7 +322,7 @@ export interface SshStep {
 export type TaskName = "setup" | "check" | "build" | "test" | "dev";
 
 /** The Git hooks `vk` manages. */
-export type HookName = "pre-commit" | "pre-push";
+export type HookName = "pre-commit" | "commit-msg" | "pre-push";
 
 /** What happened to one hook file. */
 export interface HookFile {
@@ -321,7 +332,7 @@ export interface HookFile {
 }
 
 /** The branch types of Git Flow. */
-export type FlowType = keyof DevenvConfig["gitFlow"]["prefixes"];
+export type FlowType = keyof VkConfig["gitFlow"]["prefixes"];
 
 /** One branch of Git Flow and where it goes. */
 export interface FlowBranch {
@@ -338,7 +349,7 @@ export interface FlowBranch {
 export interface FlowContext {
   cli: CliContext;
   options: GlobalOptions;
-  config: DevenvConfig["gitFlow"];
+  config: VkConfig["gitFlow"];
   /** The checkout the command runs in. */
   root: string;
   /** The main checkout, which owns the linked worktrees. */
@@ -431,7 +442,7 @@ export interface GhRunner {
 export interface GithubRepo extends GhRunner {
   owner: string;
   repo: string;
-  config: DevenvConfig | null;
+  config: VkConfig | null;
 }
 
 /** What `vk gh:issue:create` was asked for. */
@@ -501,6 +512,45 @@ export interface ClaimRequest {
   role?: string | undefined;
 }
 
+/** One issue on the board, or one task without GitHub. */
+export interface Card {
+  /** `owner/name`, or null for a local task. */
+  repo: string | null;
+  number: number;
+  title: string;
+  url: string | null;
+  status: CardStatus;
+  /** For example `high`. */
+  priority: string | null;
+  size: string | null;
+  role: string | null;
+  agent: string | null;
+  labels: string[];
+  assignees: string[];
+}
+
+/** Everything about one card. */
+export interface CardDetails extends Card {
+  body: string;
+  /** The agent whose claim counts, or null when nobody has it. */
+  claimedBy: string | null;
+}
+
+/** Which cards to list. */
+export interface CardFilter {
+  status?: CardStatus;
+  role?: string;
+  agent?: string;
+  repo?: string;
+}
+
+/** The cards of the board. `cards` is null when nothing changed since the ETag. */
+export interface CardList {
+  cards: Card[] | null;
+  /** Pass it on to ask again without using up the rate limit. */
+  etag: string | null;
+}
+
 /** Where cards live: a GitHub Project, or `.agents/tasks.json` without GitHub. */
 export interface Board {
   /** Claims a card that is ready. Throws with exit code 2 when somebody else was first. */
@@ -508,6 +558,9 @@ export interface Board {
   /** Moves a card, when the state machine allows it. */
   move: (card: number, status: CardStatus) => void;
   status: (card: number) => CardStatus;
+  /** Lists the open cards, or the ones that are done. */
+  list: (done: boolean, since?: string) => CardList;
+  view: (card: number) => CardDetails;
 }
 
 /** Runs one command: reads the global options, prints the result and keeps the exit code. */

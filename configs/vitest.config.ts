@@ -21,14 +21,14 @@ export default defineConfig({
   root,
   test: {
     pool: "vmForks",
+    globalSetup: "tests/global-setup.ts",
     // Tests with real Git repos start many processes, which is slow on Windows.
     testTimeout: 60_000,
     include: [
       "tests/unit/**/*.test.ts",
       "tests/integration/**/*.test.ts",
       "tests/consumer/**/*.test.ts",
-      "tests/devenv/**/*.test.ts",
-      "tests/devenv/**/*.test.mjs",
+      "tests/scripts/**/*.test.mjs",
     ],
     coverage: {
       provider: "v8",
