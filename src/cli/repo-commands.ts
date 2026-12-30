@@ -97,7 +97,7 @@ export function addRepoCommands(program: Command, context: CliContext, run: Runn
 
   program
     .command("run")
-    .argument("[task]", "A name from tasks in devenv.json. Without it: list them")
+    .argument("[task]", "A name from tasks in vk.json. Without it: list them")
     .argument("[args...]", "Arguments for the last command, after --")
     .description("Run any task of this repo")
     .action((name: string | undefined, args: string[]) =>

@@ -3,7 +3,7 @@
 
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { binFolder } from "../path/ensure.js";
+import { binFolder, oldBinFolder } from "../path/ensure.js";
 import { availableManagers } from "../provisioner/plan.js";
 import type { CliContext, PackageManagerId, ToolPart } from "../types/index.js";
 import { findCommand, pathFolders } from "../util/find-command.js";
@@ -15,6 +15,7 @@ function lateFolders({ env, home, platform }: CliContext): string[] {
     path.join(home, ".cargo", "bin"),
     path.join(home, ".grok", "bin"),
     binFolder(home),
+    oldBinFolder(home),
     ...(platform === "win32" && env.LOCALAPPDATA
       ? [path.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Links")]
       : []),

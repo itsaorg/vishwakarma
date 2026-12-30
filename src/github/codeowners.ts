@@ -9,7 +9,7 @@ import { loadConfig } from "../config/load.js";
 import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
 
-const HEADER = "# Written by vk gh:codeowners from github.codeowners in devenv.json.";
+const HEADER = "# Written by vk gh:codeowners from github.codeowners in vk.json.";
 
 /** `vk gh:codeowners`: writes `.github/CODEOWNERS` from the config. */
 export function codeowners(context: CliContext, options: GlobalOptions): CommandResult {
@@ -17,7 +17,7 @@ export function codeowners(context: CliContext, options: GlobalOptions): Command
   const { config, warnings } = loadConfig(root);
   const owners = Object.entries(config?.github.codeowners ?? {});
   if (owners.length === 0) {
-    throw new CliError('Add github.codeowners to devenv.json first, for example { "*": ["@me"] }.');
+    throw new CliError('Add github.codeowners to vk.json first, for example { "*": ["@me"] }.');
   }
   const file = path.join(root, ".github", "CODEOWNERS");
   const text = `${HEADER}\n${owners.map(([item, names]) => `${item} ${names.join(" ")}`).join("\n")}\n`;

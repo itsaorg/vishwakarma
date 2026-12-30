@@ -1,10 +1,11 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { CliError } from "../cli/cli-error.js";
-import { binFolder, ensureOnPath } from "../path/ensure.js";
+import { binFolder, ensureOnPath, oldBinFolder } from "../path/ensure.js";
 import { assertSpace } from "../provisioner/disk.js";
 import { downloadVerified } from "../provisioner/download.js";
 import { fetchHttps } from "../provisioner/fetch-https.js";
@@ -79,6 +80,8 @@ async function fromRelease(
     freeBytes(folder),
   );
   ensureOnPath(folder, cli, false);
+  // The copy of vk 0.2 could come first on PATH and hide the new one.
+  rmSync(path.join(oldBinFolder(cli.home), path.basename(target)), { force: true });
   return { status: done, detail: target };
 }
 
@@ -167,7 +170,9 @@ async function tryUpdate(part: ToolPart, context: InstallContext): Promise<Outco
     return execute([locate(cli, command) ?? command, ...args], context, "updated");
   }
   const file = part.release?.file(cli.platform, arch);
-  if (part.release && file && findPart(part, cli)?.startsWith(binFolder(cli.home))) {
+  const folders = [binFolder(cli.home), oldBinFolder(cli.home)];
+  const found = findPart(part, cli);
+  if (part.release && file && folders.some((folder) => found?.startsWith(folder))) {
     return fromRelease(part.release, file, context, "updated");
   }
   // Without uv, somebody installed it another way, such as the Python of the system.

@@ -29,7 +29,7 @@ export function listTasks(context: CliContext): CommandResult {
   const names = Object.keys(tasks);
   return {
     data: { tasks },
-    text: names.length > 0 ? names : ["This repo has no tasks. Add them to .devenv/devenv.json."],
+    text: names.length > 0 ? names : ["This repo has no tasks. Add them to .vishwakarma/vk.json."],
     warnings,
   };
 }
@@ -46,7 +46,7 @@ export function task(
   const tasks = config?.tasks ?? {};
   const known = Object.hasOwn(tasks, name) ? (tasks[name] ?? []) : [];
   if (known.length === 0) {
-    throw new CliError(`This repo has no ${name} task. Add tasks.${name} to .devenv/devenv.json.`);
+    throw new CliError(`This repo has no ${name} task. Add tasks.${name} to .vishwakarma/vk.json.`);
   }
   const extra = args.map((arg) => ` ${quoteArg(arg, context.platform)}`).join("");
   const commands = [...known.slice(0, -1), `${known.at(-1) ?? ""}${extra}`];

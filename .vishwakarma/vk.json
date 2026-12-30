@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json",
+  "$schema": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/vk.schema.json",
   "name": "vishwakarma",
   "runtimes": {
     "node": "26"

@@ -3,14 +3,16 @@
 
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { configFile, oldConfigFile } from "../config/files.js";
 
-/** Finds the nearest folder with `.git` or a `devenv.json`, or falls back to the start folder. */
+/** Finds the nearest folder with `.git` or a config, or falls back to the start folder. */
 export function findRepoRoot(start: string): string {
   let dir = path.resolve(start);
   for (;;) {
     if (
       existsSync(path.join(dir, ".git")) ||
-      existsSync(path.join(dir, ".devenv", "devenv.json"))
+      existsSync(configFile(dir)) ||
+      existsSync(oldConfigFile(dir))
     ) {
       return dir;
     }
