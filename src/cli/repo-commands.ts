@@ -7,6 +7,7 @@ import {
   gitCommit,
   gitPull,
   gitSetup,
+  gitSetupOutside,
   gitSwitch,
   gitSyncBase,
   gitTagVerify,
@@ -42,7 +43,9 @@ function addGitCommands(program: Command, context: CliContext, run: Runner): voi
   program
     .command("git:setup")
     .description("Use the commit template of this repo")
-    .action(() => run((options) => gitSetup(openFlow(context, options))));
+    .action(() =>
+      run((options) => gitSetupOutside(context) ?? gitSetup(openFlow(context, options))),
+    );
   program
     .command("git:commit")
     .option("-a, --all", "Stage every change first", false)
@@ -115,13 +118,16 @@ export function addRepoCommands(program: Command, context: CliContext, run: Runn
   const hook = program.command("hook").description("Guard main and develop, and run repo hooks");
   hook
     .command("install")
-    .description("Write the pre-commit and pre-push hooks")
+    .description("Write the hooks that guard main and develop and run the hooks in vk.json")
     .action(() => run((options) => hookInstall(context, options, askConfirm)));
   hook
     .command("run")
-    .argument("<name>", "pre-commit or pre-push")
+    .argument("<name>", "pre-commit, commit-msg or pre-push")
+    .argument("[file]", "The file with the commit message, for commit-msg")
     .description("Run one hook, as Git does")
-    .action((name: string) => run((options) => hookRun(name, context, options)));
+    .action((name: string, file?: string) =>
+      run((options) => hookRun(name, file, context, options)),
+    );
 
   for (const type of FLOWS) {
     const support = type === "support";

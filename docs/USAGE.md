@@ -189,9 +189,12 @@ vk hook install
 vk hook install --dry-run
 vk hook install --yes --json
 vk hook run pre-commit
+vk hook run commit-msg .git/COMMIT_EDITMSG
 ```
 
 The hooks refuse a direct commit or push to `main` and `develop`, then run the commands under `hooks` in `vk.json`. In a Node repo with Husky they go into `.husky`, elsewhere into `.git/hooks`.
+
+`commit-msg` is written when `hooks` has commands for it. Each of them gets the file with the message as its last argument, so `"commit-msg": ["npx commitlint --edit"]` checks the message.
 
 ```mermaid
 flowchart LR
@@ -327,6 +330,7 @@ vk npm:pack:smoke
 vk npm:list-published-versions
 vk npm:resolve-publish-dist-tag 1.0.1
 vk npm:publish:local --dry-run
+vk npm:deprecate:reservation --dry-run
 vk npm:trust --dry-run
 vk npm:release --yes
 vk npm:publish:worker --dry-run
@@ -364,6 +368,8 @@ flowchart LR
 ```
 
 `npm:release` runs the `build` task and publishes the version in `package.json`, unless npm already has it. A fix for an old line gets a tag such as `line-v1`, so `latest` stays on the highest version. Nothing is published without `--yes` or your answer.
+
+After the first real release, `npm:deprecate:reservation` marks the placeholders `0.0.0` and `0.0.0-stage` as deprecated. It refuses a version that is still `latest`.
 
 ## 📋 The board
 

@@ -105,6 +105,14 @@
             "minLength": 1
           }
         },
+        "commit-msg": {
+          "description": "Each command gets the file with the commit message as its last argument.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "pre-push": {
           "type": "array",
           "items": {

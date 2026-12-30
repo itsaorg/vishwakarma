@@ -11,6 +11,12 @@ import { keyFiles } from "../../src/ssh/setup.js";
 import type { CliContext, GlobalOptions, SshStep } from "../../src/types/index.js";
 import { fakeContext, tempTree } from "../helpers.js";
 
+// A full disk on the machine that runs the tests must not count.
+vi.mock("../../src/provisioner/disk.js", async (original) => ({
+  ...(await original<typeof import("../../src/provisioner/disk.js")>()),
+  freeBytes: () => 500 * 1024 ** 3,
+}));
+
 const options: GlobalOptions = { yes: false, json: false, dryRun: false, verbose: false };
 const yes = { ...options, yes: true };
 const dry = { ...options, dryRun: true };
