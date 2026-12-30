@@ -33,6 +33,20 @@ function describe(hardware: HardwareProfile): string[] {
   ];
 }
 
+/** `vk machine profile`: only the hardware, so nothing else can make it fail. */
+export function machineProfile(context: CliContext): CommandResult {
+  const hardware = profileHardware(context);
+  const { disks, modelStores } = hardware;
+  return {
+    data: { hardware },
+    text: [
+      ...describe(hardware),
+      ...disks.map(({ mount, freeBytes }) => `Disk     ${mount} (${gb(freeBytes)} free)`),
+      ...modelStores.map(({ id, folder }) => `Store    ${id}: ${folder}`),
+    ],
+  };
+}
+
 /** `vk doctor`: checks the machine and the repo, and gives a fix for each problem. */
 export function doctor(context: CliContext): CommandResult {
   const root = findRepoRoot(context.cwd);

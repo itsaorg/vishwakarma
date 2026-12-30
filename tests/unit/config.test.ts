@@ -9,7 +9,7 @@ import { buildJsonSchema } from "../../src/config/schema.js";
 import { starterConfig } from "../../src/config/starter.js";
 import { tempTree } from "../helpers.js";
 
-const FILE = ".devenv/devenv.json";
+const FILE = ".vishwakarma/vk.json";
 
 describe("loadConfig", () => {
   it("returns nothing when the repo has no config", () => {
@@ -17,11 +17,11 @@ describe("loadConfig", () => {
     expect(loadConfig(tempTree({ "package.json": { name: "x" } })).source).toBeNull();
   });
 
-  it("reads devenv.json, with a byte order mark, and fills in defaults", () => {
+  it("reads vk.json, with a byte order mark, and fills in defaults", () => {
     const root = tempTree({ [FILE]: `\uFEFF{ "name": "demo" }` });
     const loaded = loadConfig(root);
-    expect(loaded.source).toBe("devenv.json");
-    expect(loaded.file).toBe(path.join(root, ".devenv", "devenv.json"));
+    expect(loaded.source).toBe("vk.json");
+    expect(loaded.file).toBe(path.join(root, ".vishwakarma", "vk.json"));
     expect(loaded.config?.gitFlow).toEqual({
       branches: { main: "main", develop: "develop" },
       prefixes: {
@@ -36,17 +36,17 @@ describe("loadConfig", () => {
     expect(loaded.config?.github.mode).toBe("auto");
   });
 
-  it("falls back to the devenv key in package.json", () => {
-    const loaded = loadConfig(tempTree({ "package.json": { devenv: { name: "demo" } } }));
+  it("falls back to the vishwakarma key in package.json", () => {
+    const loaded = loadConfig(tempTree({ "package.json": { vishwakarma: { name: "demo" } } }));
     expect(loaded.source).toBe("package.json");
     expect(loaded.config?.name).toBe("demo");
   });
 
-  it("prefers devenv.json and warns only when the two disagree", () => {
+  it("prefers vk.json and warns only when the two disagree", () => {
     const tree = (fallback: unknown): string =>
       tempTree({
         [FILE]: { $schema: "x", name: "demo" },
-        "package.json": { devenv: fallback },
+        "package.json": { vishwakarma: fallback },
       });
     expect(loadConfig(tree({ name: "demo", tools: [] })).warnings).toEqual([]);
     const other = loadConfig(tree({ name: "other" }));
@@ -55,8 +55,20 @@ describe("loadConfig", () => {
     expect(loadConfig(tree({ nope: true })).warnings).toHaveLength(1);
   });
 
+  it("reads the names of vk 0.2 with a warning, and ignores them next to a new config", () => {
+    const old = { ".devenv/devenv.json": { name: "old" } };
+    const fromFile = loadConfig(tempTree(old));
+    expect(fromFile).toMatchObject({ source: "devenv.json", config: { name: "old" } });
+    expect(fromFile.warnings[0]).toMatch(/vk config migrate/);
+    const fromKey = loadConfig(tempTree({ "package.json": { devenv: { name: "key" } } }));
+    expect(fromKey).toMatchObject({ source: "package.json", config: { name: "key" } });
+    expect(fromKey.warnings[0]).toMatch(/"devenv" key.*vk config migrate/);
+    const both = loadConfig(tempTree({ ...old, [FILE]: { name: "new" } }));
+    expect(both).toMatchObject({ source: "vk.json", config: { name: "new" }, warnings: [] });
+  });
+
   it("names the file when it is not JSON or cannot be read", () => {
-    expect(() => loadConfig(tempTree({ [FILE]: "{" }))).toThrow(/devenv\.json is not valid JSON/);
+    expect(() => loadConfig(tempTree({ [FILE]: "{" }))).toThrow(/vk\.json is not valid JSON/);
     const root = tempTree();
     mkdirSync(path.join(root, "package.json"));
     expect(() => loadConfig(root)).toThrow(/Could not read/);
@@ -104,7 +116,7 @@ describe("starterConfig", () => {
 
 describe("published JSON Schema", () => {
   it("matches the zod schema (run npm run schema:build after a change)", () => {
-    const file = new URL("../../schema/devenv.schema.json", import.meta.url);
+    const file = new URL("../../schema/vk.schema.json", import.meta.url);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(
       JSON.parse(JSON.stringify(buildJsonSchema())),
     );

@@ -1,7 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import type { DevenvConfig, Exec, ModeResult } from "../types/index.js";
+import type { VkConfig, Exec, ModeResult } from "../types/index.js";
 
 /**
  * Reads the owner and repo from a GitHub remote. Returns null for any other host.
@@ -16,7 +16,7 @@ export function parseGithubRemote(url: string): { owner: string; repo: string } 
 }
 
 /** Works out whether a repo is local only, personal or in an organization. */
-export function detectMode(root: string, config: DevenvConfig | null, exec: Exec): ModeResult {
+export function detectMode(root: string, config: VkConfig | null, exec: Exec): ModeResult {
   const origin = exec("git", ["remote", "get-url", "origin"], root);
   const remote = origin.code === 0 ? parseGithubRemote(origin.stdout) : null;
   const owner = config?.github.owner ?? remote?.owner ?? null;
@@ -48,7 +48,7 @@ export function detectMode(root: string, config: DevenvConfig | null, exec: Exec
     owner,
     repo,
     warnings: [
-      `Could not tell whether ${owner} is a user or an organization, because ${reason}. Set github.mode in devenv.json to skip this check.`,
+      `Could not tell whether ${owner} is a user or an organization, because ${reason}. Set github.mode in vk.json to skip this check.`,
     ],
   };
 }

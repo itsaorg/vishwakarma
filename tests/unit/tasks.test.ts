@@ -23,7 +23,7 @@ async function vk(args: string[], overrides: Partial<CliContext>) {
 
 describe("vk run", () => {
   const cwd = tempTree({
-    ".devenv/devenv.json": { name: "a", tasks: { check: ["c"], "db:seed": ["one", "two"] } },
+    ".vishwakarma/vk.json": { name: "a", tasks: { check: ["c"], "db:seed": ["one", "two"] } },
   });
 
   it("runs a task of any name, with arguments for its last command", async () => {

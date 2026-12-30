@@ -7,7 +7,7 @@ import { allowed, NOTHING, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { git, gitOk, gitRun } from "../git-flow/repo.js";
-import type { CommandResult, FlowContext } from "../types/index.js";
+import type { CliContext, CommandResult, FlowContext } from "../types/index.js";
 import { isRecord, readJson } from "../util/read-json.js";
 
 const TEMPLATE = ".github/COMMIT_TEMPLATE/commit.txt";
@@ -39,6 +39,14 @@ function packageTag(flow: FlowContext): string {
     throw new CliError("package.json has no version.");
   }
   return flow.config.tagPrefix + version;
+}
+
+/** `vk git:setup` without a git repo, such as in a Docker build: there is nothing to set up. */
+export function gitSetupOutside(context: CliContext): CommandResult | null {
+  const inside = context.exec("git", ["rev-parse", "--git-dir"], context.cwd).code === 0;
+  return inside
+    ? null
+    : { data: { template: null }, text: ["This is not a git repo, so nothing was set up."] };
 }
 
 /** `vk git:setup` */

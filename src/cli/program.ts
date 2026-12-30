@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Command, CommanderError } from "commander";
-import { alias } from "../commands/alias.js";
-import { initConfig, validateConfig } from "../commands/config.js";
-import { doctor } from "../commands/doctor.js";
+import { removeOldAlias } from "../commands/alias.js";
+import { initConfig, migrateConfig, validateConfig } from "../commands/config.js";
+import { doctor, machineProfile } from "../commands/doctor.js";
 import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
 import { machineSsh } from "../commands/machine-ssh.js";
@@ -79,7 +79,7 @@ export function createProgram(context: CliContext): {
   for (const action of ["install", "update"] as const) {
     machineCommand
       .command(action)
-      .argument("[tools...]", "Tool ids. Without any: the base set and the tools in devenv.json")
+      .argument("[tools...]", "Tool ids. Without any: the base set and the tools in vk.json")
       .option("--profile <name>", "base, or full for every tool", "base")
       .description(
         action === "install" ? "Install the tools that are missing" : "Update installed tools",
@@ -88,6 +88,10 @@ export function createProgram(context: CliContext): {
         run((options) => machine(action, { ids, profile }, context, options, askConfirm)),
       );
   }
+  machineCommand
+    .command("profile")
+    .description("Show the CPU, RAM, GPUs, free disk space and the size of local models that fit")
+    .action(() => run(() => machineProfile(context)));
   machineCommand
     .command("ssh")
     .description("Create an SSH key, sign commits with it and add it to GitHub")
@@ -99,33 +103,32 @@ export function createProgram(context: CliContext): {
       ),
     );
 
-  const config = program.command("config").description("Create or check devenv.json");
+  const config = program.command("config").description("Create, check or move vk.json");
   config
     .command("init")
-    .description("Write a first .devenv/devenv.json")
+    .description("Write a first .vishwakarma/vk.json")
     .action(() => run((options) => initConfig(context, options, askText)));
+  config
+    .command("migrate")
+    .description("Move the config of vk 0.2 to .vishwakarma/vk.json")
+    .action(() => run((options) => migrateConfig(context, options, askConfirm)));
   config
     .command("validate")
     .description("Check the config of this repo")
     .action(() => run(() => validateConfig(context)));
   config
     .command("schema")
-    .description("Print the JSON Schema of devenv.json")
+    .description("Print the JSON Schema of vk.json")
     .action(() => {
       context.stdout(`${JSON.stringify(buildJsonSchema(), null, 2)}\n`);
     });
 
-  const aliasCommand = program.command("alias").description("Manage the optional devenv command");
-  for (const action of ["install", "remove"] as const) {
-    aliasCommand
-      .command(action)
-      .description(
-        action === "install"
-          ? "Add devenv next to vk, unless another devenv is on PATH"
-          : "Remove the devenv command this package added",
-      )
-      .action(() => run((options) => alias(action, context, options, askConfirm)));
-  }
+  program
+    .command("alias")
+    .description("Clean up the devenv command of vk 0.2")
+    .command("remove")
+    .description("Remove the devenv command vk 0.2 could add")
+    .action(() => run((options) => removeOldAlias(context, options, askConfirm)));
   addRepoCommands(program, context, run);
   addGithubCommands(program, context, run);
   addGithubWorkCommands(program, context, run);

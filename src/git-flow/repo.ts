@@ -6,7 +6,7 @@ import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { loadConfig } from "../config/load.js";
-import { devenvConfigSchema } from "../config/schema.js";
+import { vkConfigSchema } from "../config/schema.js";
 import { parseGithubRemote } from "../mode/detect.js";
 import type {
   CliContext,
@@ -47,7 +47,7 @@ export function openFlow(cli: CliContext, options: GlobalOptions): FlowContext {
   const flow: FlowContext = {
     cli,
     options,
-    config: (config ?? devenvConfigSchema.parse({ name: "repo" })).gitFlow,
+    config: (config ?? vkConfigSchema.parse({ name: "repo" })).gitFlow,
     root,
     main: root,
     hasRemote: false,

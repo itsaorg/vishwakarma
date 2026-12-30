@@ -1,5 +1,5 @@
 {
-  "$id": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json",
+  "$id": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/vk.schema.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
@@ -99,6 +99,14 @@
       "type": "object",
       "properties": {
         "pre-commit": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "commit-msg": {
+          "description": "Each command gets the file with the commit message as its last argument.",
           "type": "array",
           "items": {
             "type": "string",
@@ -232,6 +240,6 @@
   },
   "required": ["name"],
   "additionalProperties": false,
-  "title": "devenv.json",
+  "title": "vk.json",
   "description": "Repo config for @itsaorg/vishwakarma."
 }

@@ -9,7 +9,7 @@ import { binFolder } from "../path/ensure.js";
 import { profileFile, shellFolder } from "../path/shell-profile.js";
 import { MIN_FREE_BYTES } from "../provisioner/disk.js";
 import { availableManagers } from "../provisioner/plan.js";
-import type { CliContext, DevenvConfig, DoctorCheck, HardwareProfile } from "../types/index.js";
+import type { CliContext, VkConfig, DoctorCheck, HardwareProfile } from "../types/index.js";
 import { findCommand, pathFolders } from "../util/find-command.js";
 import { isRecord, readJson } from "../util/read-json.js";
 
@@ -45,7 +45,7 @@ function versionOf(context: CliContext, command: string, args = ["--version"]): 
 /** Node.js for `vk` itself, then every runtime the repo asks for. */
 export function checkRuntimes(
   context: CliContext,
-  config: DevenvConfig | null,
+  config: VkConfig | null,
   node = process.versions.node,
 ): DoctorCheck[] {
   const wantedNode = config?.runtimes.node ?? "26";
@@ -131,8 +131,8 @@ export function checkPath(context: CliContext): DoctorCheck[] {
       : `Add this line to ${profileFile(home, platform)}: ${line}`;
   return [
     !existsSync(folder) || hasEntry(value, folder, platform, env)
-      ? ok("path:devenv-bin", existsSync(folder) ? `${folder} is on PATH` : "Not needed yet")
-      : bad("path:devenv-bin", "warn", `${folder} is not on PATH.`, fix),
+      ? ok("path:vk-bin", existsSync(folder) ? `${folder} is on PATH` : "Not needed yet")
+      : bad("path:vk-bin", "warn", `${folder} is not on PATH.`, fix),
     findCommand(env, platform, "vk")
       ? ok("path:vk", "vk is on PATH")
       : bad(

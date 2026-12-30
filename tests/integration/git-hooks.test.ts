@@ -62,6 +62,25 @@ describe("hooks in a real repo", () => {
     expect((await vk(["hook", "run", "post-merge"])).code).toBe(1);
   });
 
+  it("gives the message file to every commit-msg command, and installs that hook on request", async () => {
+    const { root, vk } = setup("local", { hooks: { "commit-msg": ["lint --edit", "spell"] } });
+    const ran: string[] = [];
+    const shell = (command: string): number => ran.push(command) && 0;
+    const run = (...file: string[]) => vk(["hook", "run", "commit-msg", ...file], root, { shell });
+    expect((await run(".git/COMMIT_EDITMSG")).code).toBe(0);
+    expect(ran).toHaveLength(2);
+    expect(ran[0]).toMatch(/^lint --edit .*COMMIT_EDITMSG/);
+    expect(ran[1]).toMatch(/^spell .*COMMIT_EDITMSG/);
+    expect((await run()).data.error?.message).toMatch(/Pass the file/);
+    await vk(["hook", "install", "--yes"]);
+    expect(readFileSync(path.join(root, ".git/hooks/commit-msg"), "utf8")).toContain(
+      'vk hook run commit-msg "$1"',
+    );
+    const plain = setup("local");
+    expect((await plain.vk(["hook", "install", "--yes"])).data.hooks).toHaveLength(2);
+    expect((await plain.vk(["hook", "run", "commit-msg"])).code).toBe(0);
+  });
+
   it("guards pushes that change or delete a protected branch", async () => {
     const { vk } = setup("local");
     const [a, zero] = ["1".repeat(40), "0".repeat(40)];

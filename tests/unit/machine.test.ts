@@ -11,6 +11,12 @@ import { keyFiles } from "../../src/ssh/setup.js";
 import type { CliContext, GlobalOptions, SshStep } from "../../src/types/index.js";
 import { fakeContext, tempTree } from "../helpers.js";
 
+// A full disk on the machine that runs the tests must not count.
+vi.mock("../../src/provisioner/disk.js", async (original) => ({
+  ...(await original<typeof import("../../src/provisioner/disk.js")>()),
+  freeBytes: () => 500 * 1024 ** 3,
+}));
+
 const options: GlobalOptions = { yes: false, json: false, dryRun: false, verbose: false };
 const yes = { ...options, yes: true };
 const dry = { ...options, dryRun: true };
@@ -47,7 +53,7 @@ describe("vk machine install and update", () => {
 
   it("takes the base set and the tools of the repo", async () => {
     const { context } = windows({
-      cwd: tempTree({ ".devenv/devenv.json": { name: "a", tools: ["postman"] } }),
+      cwd: tempTree({ ".vishwakarma/vk.json": { name: "a", tools: ["postman"] } }),
     });
     const { data } = await machine("install", { ids: [], profile: "base" }, context, dry, never);
     const ids = (data.results as { id: string }[]).map(({ id }) => id);

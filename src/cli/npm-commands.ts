@@ -11,6 +11,7 @@ import {
 import {
   depsChange,
   depsOutdated,
+  deprecate,
   packSmoke,
   publish,
   publishedList,
@@ -113,6 +114,13 @@ export function addNpmCommands(program: Command, context: CliContext, run: Runne
     .command("npm:publish:local")
     .description("Reserve the name on npm with an empty version 0.0.0")
     .action(() => run((options) => reserve(context, options, askConfirm)));
+  program
+    .command("npm:deprecate:reservation")
+    .argument("[versions...]", "0.0.0 and 0.0.0-stage when left out")
+    .description("Mark the placeholder versions on npm as deprecated")
+    .action((versions: string[]) =>
+      run((options) => deprecate(versions, context, options, askConfirm)),
+    );
   program
     .command("npm:trust")
     .option("--workflow <file>", "The workflow that publishes", "release.yml")
