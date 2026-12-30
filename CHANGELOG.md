@@ -1,8 +1,70 @@
 # @itsaorg/vishwakarma
 
+## 0.2.1
+
+### 🩹 Patch Changes
+
+- e5fae11: 🎨 Prettified changesets and changelog
+
+  - [✨ Added](#-added)
+  - [🔧 Changed](#-changed)
+  - [🐛 Fixed](#-fixed)
+  - [📌 Good to know](#-good-to-know)
+  - [🔁 How it works](#-how-it-works)
+
+  #### ✨ Added
+  - 📝 `vk changeset:add` writes an emoji title, a table of contents and a list for each of `--added`, `--changed`, `--fixed`, `--removed` and `--note`.
+  - 💬 Without options it asks for each part, one point at a time.
+  - 🗺️ `--diagram-file` adds a Mermaid diagram.
+
+  #### 🔧 Changed
+  - 📖 `vk changeset:version` gives the headings of the changelog an emoji.
+  - 🚫 A plain changeset is refused by `changeset:add`, shown by `changeset:status`, and stops `changeset:version`. `--allow-plain` goes on.
+
+  #### 🐛 Fixed
+  - 🔗 The tables of contents in the changelog lead to their own section. Before, every one led to the first section of that name.
+
+  #### 📌 Good to know
+  - ⚠️ A script that passes only `--bump` and `--summary` now also needs at least one point.
+
+  #### 🔁 How it works
+
+  ```mermaid
+  flowchart LR
+      A["📝 vk changeset:add"] --> N["Emoji title, contents and lists"]
+      N --> C{"Pretty enough?"}
+      C -- no --> F["🚫 Stops and says what is missing"]
+      C -- yes --> V["🏷️ vk changeset:version"]
+      V --> L["📖 CHANGELOG.md with emojis and working links"]
+  ```
+
+- 2b3e244: 🩹 A whole release without help
+
+  - [🐛 Fixed](#-fixed-1)
+  - [🔒 Stricter guard](#-stricter-guard)
+  - [🔁 How it works](#-how-it-works-1)
+
+  #### 🐛 Fixed
+  - 📋 `vk gh:issue:move` puts an issue on the board when it is not there yet.
+  - 🔢 `vk changeset:version` also updates `package-lock.json`.
+  - 🧪 `vk gf:release:finish` no longer breaks the tests that a pre-push hook runs.
+  - 💬 When its push fails, the message names both a hook and origin as the possible reason.
+
+  #### 🔒 Stricter guard
+  - 🛡️ Only the exact commit that `vk` made may go to `main` or `develop`. Before, anything a hook started could push there.
+
+  #### 🔁 How it works
+
+  ```mermaid
+  flowchart LR
+      P["Push to develop"] --> Q{"Is it the commit that vk just made?"}
+      Q -- yes --> A["✅ Allowed"]
+      Q -- no --> B["🚫 Blocked: open a pull request"]
+  ```
+
 ## 0.2.0
 
-### Minor Changes
+### ✨ Minor Changes
 
 - fff365a: 🐙 GitHub commands for pull requests, runs and issues
 
@@ -31,9 +93,9 @@
 
 - 1333641: 🌿 Named tasks, git commands and a full Git Flow
 
-  - [What is new](#what-is-new)
+  - [What is new](#what-is-new-1)
   - [How it fits together](#how-it-fits-together)
-  - [What to know](#what-to-know)
+  - [What to know](#what-to-know-1)
 
   #### What is new
   - `vk run <task>` runs a task of any name from `devenv.json`, and `vk clean` deletes build output.
@@ -58,9 +120,9 @@
 
 - 2d5567d: 📦 npm and changeset commands
 
-  - [What is new](#what-is-new)
+  - [What is new](#what-is-new-2)
   - [From a name to a release](#from-a-name-to-a-release)
-  - [What to know](#what-to-know)
+  - [What to know](#what-to-know-2)
 
   #### What is new
   - `vk npm:deps:add | remove | update | outdated`.
@@ -83,11 +145,11 @@
 
 ## 0.1.0
 
-### Minor Changes
+### ✨ Minor Changes
 
 - 6932825: ✨ CLI core, local hand-off, config loader and modes
 
-  - [What is new](#what-is-new)
+  - [What is new](#what-is-new-3)
   - [How a command runs](#how-a-command-runs)
 
   #### What is new
@@ -107,7 +169,7 @@
 
 - ab16d26: 🩺 Provisioner, PATH handling, hardware profile and vk doctor
 
-  - [What is new](#what-is-new)
+  - [What is new](#what-is-new-4)
   - [How a tool is provisioned](#how-a-tool-is-provisioned)
 
   #### What is new
@@ -129,8 +191,8 @@
 - 29fac38: 🛠️ First release of vk
 
   - [What is in it](#what-is-in-it)
-  - [How it fits together](#how-it-fits-together)
-  - [What to know](#what-to-know)
+  - [How it fits together](#how-it-fits-together-1)
+  - [What to know](#what-to-know-3)
 
   #### What is in it
   - Machine setup, repo tasks and hooks, Git Flow with worktrees, and GitHub boards, labels and rulesets, in one command.
@@ -155,7 +217,7 @@
 
 - 8d26008: 🧰 Installer registry with 31 tools
 
-  - [What is new](#what-is-new)
+  - [What is new](#what-is-new-5)
   - [How a tool is installed](#how-a-tool-is-installed)
 
   #### What is new
@@ -179,7 +241,7 @@
 
 - ba8cfbb: 🖥️ Set up a machine with vk machine install, update and ssh
 
-  - [What is new](#what-is-new)
+  - [What is new](#what-is-new-6)
   - [What vk machine ssh does](#what-vk-machine-ssh-does)
 
   #### What is new
@@ -199,7 +261,7 @@
 
 - 64211b3: 🌿 Repo tasks, hooks, Git Flow with worktrees, and GitHub commands
 
-  - [What is new](#what-is-new)
+  - [What is new](#what-is-new-7)
   - [How a claim is settled](#how-a-claim-is-settled)
 
   #### What is new
@@ -219,7 +281,7 @@
       E -- no --> B["Remove it, exit code 2"]
   ```
 
-### Patch Changes
+### 🩹 Patch Changes
 
 - c5902f5: 🔗 Finish keeps the folder you stand in, also behind a link
 
@@ -238,7 +300,7 @@
 
 - f0b1ab3: 🐍 Update no longer needs uv for a Python it did not install
 
-  - [What is fixed](#what-is-fixed)
+  - [What is fixed](#what-is-fixed-1)
 
   #### What is fixed
 
