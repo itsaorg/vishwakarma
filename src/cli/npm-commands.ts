@@ -1,0 +1,105 @@
+// Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
+// SPDX-License-Identifier: Apache-2.0
+
+import type { Command } from "commander";
+import { changesetAdd, changesetStatus, changesetVersion } from "../commands/changeset.js";
+import {
+  depsChange,
+  depsOutdated,
+  packSmoke,
+  publish,
+  publishedList,
+  publishTag,
+  reserve,
+  trust,
+} from "../commands/npm.js";
+import type { ChangesetRequest, CliContext, Runner } from "../types/index.js";
+import { collect } from "./collect.js";
+import { askConfirm } from "./prompts.js";
+
+/** Adds the commands for Changesets. */
+function addChangesetCommands(program: Command, context: CliContext, run: Runner): void {
+  program
+    .command("changeset:add")
+    .option("--bump <kind>", "patch, minor or major")
+    .option("--summary <text>", "What changed, for the changelog")
+    .option("--body-file <file>", "File with a longer text, in Markdown")
+    .option("--package <name>", "A package of a workspace. Can be repeated", collect)
+    .description("Write a changeset. Without options, Changesets asks")
+    .action((request: ChangesetRequest) =>
+      run((options) => changesetAdd(request, context, options)),
+    );
+  program
+    .command("changeset:status")
+    .description("Show the changesets and the version they lead to")
+    .action(() => run((options) => changesetStatus(context, options)));
+  program
+    .command("changeset:version")
+    .description("Turn the changesets into a version, on a release or hotfix branch")
+    .action(() => run((options) => changesetVersion(context, options)));
+}
+
+/** Adds the `npm:*` and `changeset:*` commands. */
+export function addNpmCommands(program: Command, context: CliContext, run: Runner): void {
+  program
+    .command("npm:deps:add")
+    .argument("<packages...>", "Such as zod or zod@^4")
+    .option("-D, --dev", "Only needed for development", false)
+    .description("Add dependencies")
+    .action((names: string[], request: { dev?: boolean }) =>
+      run((options) => depsChange("install", names, request, context, options)),
+    );
+  program
+    .command("npm:deps:remove")
+    .argument("<packages...>")
+    .description("Remove dependencies")
+    .action((names: string[]) =>
+      run((options) => depsChange("uninstall", names, {}, context, options)),
+    );
+  program
+    .command("npm:deps:update")
+    .argument("[packages...]", "All of them when left out")
+    .description("Update dependencies inside their major version")
+    .action((names: string[]) =>
+      run((options) => depsChange("update", names, {}, context, options)),
+    );
+  program
+    .command("npm:deps:outdated")
+    .option("--strict", "Exit with 1 for anything that dependabot.yml does not skip", false)
+    .description("List the dependencies that are behind")
+    .action((request: { strict?: boolean }) => run(() => depsOutdated(request, context)));
+  program
+    .command("npm:list-published-versions")
+    .argument("[package]", "This package when left out")
+    .description("List the versions on npm")
+    .action((name?: string) => run(() => publishedList(name, context)));
+  program
+    .command("npm:resolve-publish-dist-tag")
+    .argument("[version]", "The version in package.json when left out")
+    .description("Show which npm tag a version would get")
+    .action((version?: string) => run(() => publishTag(version, context)));
+  program
+    .command("npm:pack:smoke")
+    .description("Check the files of the package, without publishing it")
+    .action(() => run(() => packSmoke(context)));
+  program
+    .command("npm:publish:worker")
+    .description("Publish the version in package.json, if npm does not have it")
+    .action(() => run((options) => publish({ build: false }, context, options, askConfirm)));
+  program
+    .command("npm:release")
+    .description("Run the build task, then publish. For a release workflow")
+    .action(() => run((options) => publish({ build: true }, context, options, askConfirm)));
+  program
+    .command("npm:publish:local")
+    .description("Reserve the name on npm with an empty version 0.0.0")
+    .action(() => run((options) => reserve(context, options, askConfirm)));
+  program
+    .command("npm:trust")
+    .option("--workflow <file>", "The workflow that publishes", "release.yml")
+    .description("Let a GitHub workflow publish this package without a token")
+    .action((request: { workflow: string }) =>
+      run((options) => trust(request, context, options, askConfirm)),
+    );
+  addChangesetCommands(program, context, run);
+}

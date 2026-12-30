@@ -46,7 +46,7 @@
     },
     "tasks": {
       "default": {},
-      "description": "Commands for each task, run in order.",
+      "description": "Commands for each task, run in order. Run a task of your own with vk run.",
       "type": "object",
       "properties": {
         "setup": {
@@ -85,7 +85,13 @@
           }
         }
       },
-      "additionalProperties": false
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     },
     "hooks": {
       "default": {},
@@ -152,6 +158,11 @@
             },
             "release": {
               "default": "release/",
+              "type": "string",
+              "pattern": "^[^\\s~^:?*[\\\\]+$"
+            },
+            "support": {
+              "default": "support/",
               "type": "string",
               "pattern": "^[^\\s~^:?*[\\\\]+$"
             }

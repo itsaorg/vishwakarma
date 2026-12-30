@@ -67,8 +67,8 @@ describe("finish without GitHub", () => {
     expect(conflict.data.error?.message).toMatch(/does not merge/);
     expect(git(root, "rev-parse", "develop")).toBe(tip);
     expect(git(root, "worktree", "list").split("\n")).toHaveLength(1);
-    git(root, "tag", "v2.0.0");
     await vk(["gf:release:start", "2.0.0"]);
+    git(root, "tag", "v2.0.0");
     commit(root, "z");
     expect((await vk(["gf:release:finish", "--yes"])).data.error?.message).toMatch(
       /already exists/,

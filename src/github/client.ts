@@ -5,7 +5,7 @@ import { z } from "zod";
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
 import { parseGithubRemote } from "../mode/detect.js";
-import type { CliContext, GithubRepo } from "../types/index.js";
+import type { CliContext, GhRunner, GithubRepo } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
 
 /** Finds the GitHub repo of this checkout. */
@@ -21,7 +21,7 @@ export function openGithub(context: CliContext): GithubRepo {
 }
 
 /** Runs gh and returns its output. */
-export function gh(repo: GithubRepo, args: string[], input?: string): string {
+export function gh(repo: GhRunner, args: string[], input?: string): string {
   const result = repo.context.exec("gh", args, repo.root, input);
   if (result.code !== 0) {
     const why = result.code === null ? "gh is not installed" : result.stderr.trim();

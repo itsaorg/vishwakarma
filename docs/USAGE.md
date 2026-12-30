@@ -7,7 +7,10 @@
 - [⚙️ devenv.json](#️-devenvjson)
 - [▶️ Tasks](#️-tasks)
 - [🪝 Hooks and guards](#-hooks-and-guards)
+- [🔧 Git commands](#-git-commands)
 - [🌿 Git Flow](#-git-flow)
+- [🔀 Pull requests, runs and issues](#-pull-requests-runs-and-issues)
+- [📦 npm and changesets](#-npm-and-changesets)
 - [📋 The board](#-the-board)
 - [🐙 GitHub settings as code](#-github-settings-as-code)
 - [🔁 Global and pinned copies](#-global-and-pinned-copies)
@@ -155,9 +158,16 @@ vk check --json
 vk build --dry-run
 vk test
 vk dev
+vk run
+vk run db:seed --dry-run
+vk run db:seed -- --file demo.sql
+vk clean dist coverage
+vk clean dist --dry-run --json
 ```
 
-Each task runs its commands from `devenv.json` in order, in the root of the repo, and stops at the first one that fails.
+Each task runs its commands from `devenv.json` in order, in the root of the repo, and stops at the first one that fails. A task can have any name. `setup`, `check`, `build`, `test` and `dev` have a command of their own, and `vk run <task>` runs all of them. On its own, `vk run` lists the tasks. Arguments after `--` go to the last command of the task.
+
+`vk clean` deletes build output. It refuses a path outside the repo, a path with files that Git tracks, and a path that is not in `.gitignore`.
 
 ```mermaid
 flowchart LR
@@ -184,18 +194,52 @@ flowchart LR
     Q -- no --> R["Commands of the repo"]
 ```
 
+## 🔧 Git commands
+
+```bash
+vk git:setup
+vk git:commit --all --message "feat: add login"
+vk git:commit --file message.txt --dry-run
+vk git:pull
+vk git:switch feature/login
+vk git:sync:base
+vk git:upstream:set develop
+vk git:tag:version --dry-run
+vk git:tag:version --push --yes
+vk git:tag:verify v1.2.0
+```
+
+`git:pull` only moves a branch forward. `git:sync:base` merges `develop` into your branch, and leaves a conflict for you to solve. `git:tag:version` tags the version in `package.json` on `main`, and asks before it pushes, because a pushed tag usually starts a release. `git:tag:verify` reads `GITHUB_REF_NAME` when you pass no tag, so a release workflow can start with it.
+
+```mermaid
+flowchart LR
+    C["git:commit"] --> S["git:sync:base"]
+    S --> P["gf:feature:publish"]
+    P --> M["Merged on GitHub"]
+    M --> L["git:pull"]
+```
+
 ## 🌿 Git Flow
 
 ```bash
 vk gf:feature:start login
 vk gf:feature:start login --worktree --json
+vk gf:feature:start 12-add-login
+vk gf:feature:start add-login --issue 12
 vk gf:feature:publish --title "feat: add login" --body-file body.md
 vk gf:feature:publish --draft --dry-run
 vk gf:feature:finish --dry-run
+vk gf:feature:publish --label "good first issue" --assignee octocat
 vk gf:feature:finish login --yes --json
+vk gf:feature:finish --merge --allow-unapproved --yes
 vk gf:release:start 1.2.0
 vk gf:release:publish
 vk gf:release:finish --yes
+vk gf:release:backmerge --dry-run
+vk gf:release:backmerge --yes
+vk gf:support:start 1.x v1.2.0
+vk gf:support:publish --base main --allow-no-changeset
+vk gf:support:finish --dry-run
 ```
 
 `bugfix` works like `feature`, and `hotfix` works like `release` but starts from `main`. A worktree goes to `<folder of the repo>/../worktrees/<repo>/<branch>`, or under `gitFlow.worktrees`.
@@ -209,7 +253,88 @@ flowchart LR
     F -. "release and hotfix" .-> T["Tag, then merge back into develop"]
 ```
 
-`finish` never merges a pull request. On GitHub it stops with exit code `2` until the pull request is merged. In a repo without GitHub it makes the merge commit itself.
+| Step      | What it checks on GitHub                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `start`   | The issue is open. It comes from `--issue`, or from a name such as `12-add-login`. `--no-issue` skips this               |
+| `publish` | A repo with Changesets has a new one, unless you pass `--allow-no-changeset`. The pull request closes the issue          |
+| `finish`  | The pull request is merged. Then it closes the issue                                                                     |
+
+A release or hotfix also needs a version above the last tag. Before it is published, its changesets must be used up and `package.json` must have its version.
+
+`finish` merges a pull request only with `--merge`, always with a merge commit, and only when its checks passed and it has an approving review. `--allow-unapproved` is for people who work alone, and `--allow-no-checks` for repos without checks. When `develop` takes no direct push, `gf:release:backmerge` brings `main` back with a pull request.
+
+Without `--merge`, `finish` stops with exit code `2` until the pull request is merged. In a repo without GitHub it makes the merge commit itself.
+
+## 🔀 Pull requests, runs and issues
+
+```bash
+vk gh:issue:create --title "Add login" --body-file issue.md --label bug --milestone v1.1.0
+vk gh:milestone:ensure v1.1.0 --due 2027-01-31
+vk gh:milestone:ensure v1.1.0 --copy-from other-repo --yes
+vk gh:comment:create 12 --body-file comment.md
+vk gh:pr:checks 34 --watch
+vk gh:pr:edit 34 --title "feat: add login" --body-file pr.md
+vk gh:pr:assign 34 ana bo
+vk gh:pr:review:merge 34 --body-file review.md --dry-run
+vk gh:pr:review:merge 34 --body-file review.md --yes
+vk gh:pr:review:merge 34 --body-file review.md --no-merge
+vk gh:pr:dependabot list
+vk gh:pr:dependabot merge 35 --yes
+vk gh:pr:dependabot close 36 --comment-file why.md
+vk gh:run:watch ci.yml develop
+vk gh:run:logs ci.yml develop
+vk gh:run:logs 123456 --all
+vk gh:run:rerun 123456 --yes
+vk gh:release:status v1.2.0 --watch
+```
+
+`gh:issue:create` also prints a branch name for `gf:feature:start`. `gh:pr:checks` and `gh:run:watch` exit with `1` when something failed, so a script can wait for them.
+
+```mermaid
+flowchart LR
+    C["Checks are green"] --> R["Review"]
+    R --> O{"Your own pull request?"}
+    O -- no --> A["Approve"]
+    O -- yes --> N["Comment"]
+    A --> M["Merge commit"]
+    N --> M
+    M --> F["Close the issue, remove the branch"]
+```
+
+`gh:pr:review:merge` posts nothing while a check fails or still runs. `gh:pr:dependabot merge` takes only pull requests from Dependabot into `develop`. It asks for a rebase first when the branch is behind.
+
+## 📦 npm and changesets
+
+```bash
+vk npm:deps:add zod
+vk npm:deps:add vitest --dev
+vk npm:deps:update
+vk npm:deps:remove zod
+vk npm:deps:outdated --strict
+vk changeset:add --bump minor --summary "Add a login"
+vk changeset:add --bump patch --body-file note.md
+vk changeset:status
+vk changeset:version
+vk npm:pack:smoke
+vk npm:list-published-versions
+vk npm:resolve-publish-dist-tag 1.0.1
+vk npm:publish:local --dry-run
+vk npm:trust --dry-run
+vk npm:release --yes
+vk npm:publish:worker --dry-run
+```
+
+`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches. `npm:deps:outdated --strict` leaves out the majors that `.github/dependabot.yml` skips, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
+
+```mermaid
+flowchart LR
+    L["npm:publish:local, once"] --> T["npm:trust, once"]
+    T --> G["Tag a release"]
+    G --> R["Workflow runs npm:release --yes"]
+    R --> N["npm, with provenance"]
+```
+
+`npm:release` runs the `build` task and publishes the version in `package.json`, unless npm already has it. A fix for an old line gets a tag such as `line-v1`, so `latest` stays on the highest version. Nothing is published without `--yes` or your answer.
 
 ## 📋 The board
 
@@ -253,7 +378,11 @@ vk gh:label:sync --migrate --yes --json
 vk gh:org:audit --json
 vk gh:org:ruleset --dry-run
 vk gh:org:ruleset --yes
+vk gh:repo:create acme/app --private --dry-run
+vk gh:repo:visibility --public --dry-run
 ```
+
+`gh:repo:create` pushes `main` and `develop` and allows merge commits only. Both `gh:repo` commands need `--public` or `--private`, and `gh:repo:visibility` says what the change means before it asks.
 
 `gh:label:sync` reads `.github/labels.json`. Give a label `"aliases": ["old name"]`, and `--migrate` moves the issues over before it removes the old label. Labels that are not in the file are kept.
 

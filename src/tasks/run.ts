@@ -3,8 +3,9 @@
 
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
-import type { CliContext, CommandResult, GlobalOptions, TaskName } from "../types/index.js";
+import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
+import { quoteArg } from "./quote.js";
 
 /** Runs command lines in order, and stops at the first one that fails. */
 export function runCommands(commands: string[], root: string, context: CliContext): void {
@@ -21,14 +22,34 @@ export function runCommands(commands: string[], root: string, context: CliContex
   }
 }
 
-/** `vk setup`, `vk check` and the other tasks of the config. */
-export function task(name: TaskName, context: CliContext, options: GlobalOptions): CommandResult {
+/** `vk run` without a name: every task of the config. */
+export function listTasks(context: CliContext): CommandResult {
+  const { config, warnings } = loadConfig(findRepoRoot(context.cwd));
+  const tasks = config?.tasks ?? {};
+  const names = Object.keys(tasks);
+  return {
+    data: { tasks },
+    text: names.length > 0 ? names : ["This repo has no tasks. Add them to .devenv/devenv.json."],
+    warnings,
+  };
+}
+
+/** `vk setup`, `vk check` and `vk run <name>`. Extra arguments go to the last command. */
+export function task(
+  name: string,
+  context: CliContext,
+  options: GlobalOptions,
+  args: string[] = [],
+): CommandResult {
   const root = findRepoRoot(context.cwd);
   const { config, warnings } = loadConfig(root);
-  const commands = config?.tasks[name];
-  if (!commands?.length) {
+  const tasks = config?.tasks ?? {};
+  const known = Object.hasOwn(tasks, name) ? (tasks[name] ?? []) : [];
+  if (known.length === 0) {
     throw new CliError(`This repo has no ${name} task. Add tasks.${name} to .devenv/devenv.json.`);
   }
+  const extra = args.map((arg) => ` ${quoteArg(arg, context.platform)}`).join("");
+  const commands = [...known.slice(0, -1), `${known.at(-1) ?? ""}${extra}`];
   if (!options.dryRun) {
     runCommands(commands, root, context);
   }

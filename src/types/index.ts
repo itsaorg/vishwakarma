@@ -39,8 +39,14 @@ export interface ExecResult {
   stderr: string;
 }
 
-/** Runs a program without a shell. Tests pass a fake one. */
-export type Exec = (file: string, args: string[], cwd: string, input?: string) => ExecResult;
+/** Runs a program without a shell, for 15 seconds at most. Tests pass a fake one. */
+export type Exec = (
+  file: string,
+  args: string[],
+  cwd: string,
+  input?: string,
+  timeoutMs?: number,
+) => ExecResult;
 
 /** Runs a program a person can watch, and returns its exit code. Null means it did not start. */
 export type Run = (command: [string, ...string[]], cwd: string) => number | null;
@@ -70,6 +76,8 @@ export interface CliContext {
   /** What was piped in, or an empty string. */
   stdin: () => string;
   fetch: typeof fetch;
+  /** Waits between two looks at something that takes a while. */
+  sleep: (ms: number) => Promise<void>;
   /** The user's home folder. */
   home: string;
   /** True for root on Linux and macOS. */
@@ -300,7 +308,7 @@ export interface SshStep {
 }
 
 /** The tasks a config can define. */
-export type TaskName = keyof DevenvConfig["tasks"];
+export type TaskName = "setup" | "check" | "build" | "test" | "dev";
 
 /** The Git hooks `vk` manages. */
 export type HookName = "pre-commit" | "pre-push";
@@ -338,6 +346,37 @@ export interface FlowContext {
   hasRemote: boolean;
   /** Whether pull requests exist for this repo. */
   hasGithub: boolean;
+}
+
+/** What Git Flow needs to know about an issue. */
+export interface FlowIssue {
+  number: number;
+  title: string;
+  state: "OPEN" | "CLOSED";
+  assignees: string[];
+}
+
+/** What `vk gf:<type>:publish` was asked for. */
+export interface PublishRequest {
+  title?: string;
+  bodyFile?: string;
+  draft?: boolean;
+  label?: string[];
+  assignee?: string[];
+  /** Skips the check for a changeset. */
+  allowNoChangeset?: boolean;
+}
+
+/** The sum of all checks of a pull request. */
+export type CheckState = "none" | "pending" | "failed" | "green";
+
+/** Which rules a merge may skip. */
+export interface MergeRequest {
+  /** Merge an open pull request instead of stopping at it. */
+  merge?: boolean;
+  admin?: boolean;
+  allowUnapproved?: boolean;
+  allowNoChecks?: boolean;
 }
 
 /** One checkout of a repo. */
@@ -382,13 +421,61 @@ export interface BoardSpec {
   views: { name: string; layout: string; filter?: string | undefined }[];
 }
 
-/** The repo a GitHub command works on. */
-export interface GithubRepo {
+/** Where a program such as `gh` or `npm` runs. */
+export interface GhRunner {
   context: CliContext;
   root: string;
+}
+
+/** The repo a GitHub command works on. */
+export interface GithubRepo extends GhRunner {
   owner: string;
   repo: string;
   config: DevenvConfig | null;
+}
+
+/** What `vk gh:issue:create` was asked for. */
+export interface IssueRequest {
+  title: string;
+  bodyFile: string;
+  label?: string[];
+  assignee?: string[];
+  milestone?: string;
+}
+
+/** What `vk gh:milestone:ensure` was asked for. */
+export interface MilestoneRequest {
+  description?: string;
+  due?: string;
+  /** Another repo of the same owner that already has the milestone. */
+  copyFrom?: string;
+}
+
+/** The npm package of this repo. */
+export interface NpmPackage extends GhRunner {
+  name: string;
+  version: string;
+  /** The whole package.json. */
+  manifest: Record<string, unknown>;
+}
+
+/** A dependency that is behind. */
+export interface OutdatedPackage {
+  name: string;
+  current: string | null;
+  /** The highest version that package.json allows. */
+  wanted: string;
+  latest: string;
+  /** False when `.github/dependabot.yml` skips this update on purpose. */
+  debt: boolean;
+}
+
+/** What `vk changeset:add` was asked for. */
+export interface ChangesetRequest {
+  bump?: string;
+  summary?: string;
+  bodyFile?: string;
+  package?: string[];
 }
 
 /** The states of a card, in board order. */

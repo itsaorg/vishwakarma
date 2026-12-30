@@ -7,6 +7,7 @@ import {
   checkDisks,
   checkGit,
   checkGithubAuth,
+  checkNpmAuth,
   checkPath,
   checkRuntimes,
   checkTools,
@@ -43,6 +44,7 @@ export function doctor(context: CliContext): CommandResult {
     ...checkPath(context),
     ...checkGit(context, root),
     ...checkGithubAuth(context),
+    ...checkNpmAuth(context, root),
     ...checkDisks(hardware),
   ];
   const count = (state: string): number => checks.filter((check) => check.state === state).length;
