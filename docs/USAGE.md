@@ -49,10 +49,14 @@ Exit codes are `0` for success, `1` for an error, and `2` when a policy or someb
 ```bash
 vk doctor
 vk doctor --json
+vk machine profile
+vk machine profile --json
 vk info --json
 ```
 
 `vk doctor` checks runtimes, tools, PATH, Git, GitHub sign-in and disk space. It exits with `1` when a check fails. Warnings do not change the exit code. The JSON also has the hardware profile, with the video memory tier for local models.
+
+`vk machine profile` prints only that profile, under the same `hardware` key. It runs no checks, so a missing tool or sign-in does not change its exit code.
 
 ```mermaid
 flowchart LR

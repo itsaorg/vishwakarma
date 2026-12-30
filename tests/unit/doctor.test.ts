@@ -126,3 +126,25 @@ describe("vk doctor", () => {
     expect(context.out()).toMatch(/\d+ failed, \d+ warnings\.\n$/);
   });
 });
+
+describe("vk machine profile", () => {
+  it("prints the hardware of vk doctor, and exits with 0 where vk doctor finds problems", async () => {
+    const context = fakeContext();
+    expect(await runCli(["machine", "profile", "--json"], context)).toBe(0);
+    const result = JSON.parse(context.out()) as { ok: boolean; hardware: object };
+    expect(result.ok).toBe(true);
+    expect(result).not.toHaveProperty("checks");
+    const doctor = fakeContext({ home: context.home });
+    expect(await runCli(["doctor", "--json"], doctor)).toBe(1);
+    const { hardware } = JSON.parse(doctor.out()) as { hardware: object };
+    expect(Object.keys(result.hardware)).toEqual(Object.keys(hardware));
+  });
+
+  it("prints a readable report", async () => {
+    const context = fakeContext();
+    await runCli(["machine", "profile"], context);
+    expect(context.out()).toMatch(
+      /^CPU .*\nRAM [\s\S]*Models .*\nDisk .* free\)[\s\S]*Store {4}ollama: /,
+    );
+  });
+});
