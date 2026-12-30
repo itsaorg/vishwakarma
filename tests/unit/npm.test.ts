@@ -204,6 +204,38 @@ describe("publishing", () => {
     expect((await vk(args, { view: json("0.0.0") })).data.published).toBe(false);
   });
 
+  it("deprecates placeholders once there is a release", async () => {
+    const npm = (latest: string, old: string[] = []) => ({
+      exec: (file: string, list: string[]): ExecResult => {
+        const [verb, spec = "", field] = list;
+        const stdout =
+          verb === "whoami"
+            ? "ana"
+            : field === "dist-tags.latest"
+              ? latest
+              : field === "versions"
+                ? JSON.stringify(["0.0.0", "0.0.0-stage", "1.0.0"])
+                : old.some((version) => spec.endsWith(`@${version}`))
+                  ? "old"
+                  : "";
+        return { code: 0, stdout, stderr: "" };
+      },
+    });
+    const args = ["npm:deprecate:reservation"];
+    const done = await vk([...args, "--yes"], {}, pkg(), npm("1.0.0", ["0.0.0-stage"]));
+    expect(done.ran).toEqual([
+      "npm deprecate @acme/app@0.0.0 This version only reserved the name. Install 1.0.0 or later.",
+    ]);
+    const dry = await vk([...args, "--dry-run"], {}, pkg(), npm("1.0.0"));
+    expect([dry.ran, dry.data.versions]).toEqual([[], ["0.0.0", "0.0.0-stage"]]);
+    expect((await vk(args, {}, pkg(), npm("1.0.0"))).data.error?.message).toMatch(/--yes/);
+    expect((await vk([...args, "--yes"], {}, pkg(), npm("0.0.0"))).code).toBe(2);
+    const none = await vk([...args, "0.0.1"], {}, pkg(), npm("1.0.0"));
+    expect([none.code, none.data.versions]).toEqual([0, []]);
+    expect((await vk([...args, "latest"])).data.error?.message).toMatch(/not a version/);
+    expect((await vk(args, { view: MISSING })).data.error?.message).toMatch(/could not look/);
+  });
+
   it("trusts a workflow", async () => {
     const { ran } = await vk(["npm:trust", "--yes"], signedIn);
     expect(ran).toEqual([

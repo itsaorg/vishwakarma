@@ -4,7 +4,8 @@
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
 import { guard } from "../hooks/guard.js";
-import { HOOKS, installHooks } from "../hooks/install.js";
+import { hookCommand, HOOKS, installHooks } from "../hooks/install.js";
+import { quoteArg } from "../tasks/quote.js";
 import { runCommands } from "../tasks/run.js";
 import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
@@ -16,17 +17,20 @@ export async function hookInstall(
   confirm: (message: string) => Promise<boolean>,
 ): Promise<CommandResult> {
   const root = findRepoRoot(context.cwd);
-  const plan = installHooks(root, context, true);
+  const { config } = loadConfig(root);
+  // Two hooks also guard the branches. commit-msg only does something when the repo has commands.
+  const hooks = HOOKS.filter((hook) => hook !== "commit-msg" || config?.hooks[hook]?.length);
+  const plan = installHooks(hooks, root, context, true);
   const changes = plan.filter(({ status }) => status === "installed");
   if (changes.length > 0 && !options.dryRun) {
     if (!options.yes && (!context.interactive || options.json)) {
       throw new CliError("Pass --yes to write the hooks without a prompt, or --dry-run.");
     }
-    const list = changes.map(({ hook }) => hook).join(" and ");
+    const list = changes.map(({ hook }) => hook).join(", ");
     if (!options.yes && !(await confirm(`Write ${list}?`))) {
       return { data: { hooks: [] }, text: ["Nothing was changed."] };
     }
-    installHooks(root, context, false);
+    installHooks(hooks, root, context, false);
   }
   const kept = plan.filter(({ status }) => status === "kept");
   return {
@@ -36,13 +40,18 @@ export async function hookInstall(
     ),
     warnings: kept.map(
       ({ hook, file }) =>
-        `${file} is not from vk and was kept. Add this to it: vk hook run ${hook}`,
+        `${file} is not from vk and was kept. Add this to it: ${hookCommand(hook)}`,
     ),
   };
 }
 
 /** `vk hook run <name>`: the guard first, then the commands of the config. */
-export function hookRun(name: string, context: CliContext, options: GlobalOptions): CommandResult {
+export function hookRun(
+  name: string,
+  file: string | undefined,
+  context: CliContext,
+  options: GlobalOptions,
+): CommandResult {
   const hook = HOOKS.find((item) => item === name);
   if (!hook) {
     throw new CliError(`"${name}" is not a hook vk runs. Use ${HOOKS.join(" or ")}.`);
@@ -50,7 +59,13 @@ export function hookRun(name: string, context: CliContext, options: GlobalOption
   const root = findRepoRoot(context.cwd);
   const { config, warnings } = loadConfig(root);
   guard(hook, context, root, config);
-  const commands = config?.hooks[hook] ?? [];
+  const given = config?.hooks[hook] ?? [];
+  const isMessage = hook === "commit-msg";
+  if (isMessage && given.length > 0 && file === undefined) {
+    throw new CliError("Pass the file with the commit message, as Git does.");
+  }
+  const extra = isMessage && file !== undefined ? ` ${quoteArg(file, context.platform)}` : "";
+  const commands = given.map((command) => `${command}${extra}`);
   if (!options.dryRun) {
     runCommands(commands, root, context);
   }

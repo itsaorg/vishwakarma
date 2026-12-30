@@ -8,6 +8,8 @@ import { ExitCode } from "../cli/exit-code.js";
 import { gh, graphql, rest, restList } from "../github/client.js";
 import { findProject, readBoardSpec } from "../github/project.js";
 import type { Board, CardStatus, GithubRepo } from "../types/index.js";
+import { plain } from "./card.js";
+import { listGithubCards } from "./github-list.js";
 import { assertClaimable, assertMove, isHeld, parseStatus, STATUSES } from "./status.js";
 
 const fieldSchema = z.object({
@@ -53,6 +55,50 @@ const QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   } }
 }`;
 
+const optionValue = z.object({ name: z.string().optional() }).nullable();
+const detailsSchema = z.object({
+  repository: z.object({
+    issue: z
+      .object({
+        title: z.string(),
+        url: z.string(),
+        body: z.string(),
+        labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
+        assignees: z.object({ nodes: z.array(z.object({ login: z.string() })) }),
+        projectItems: z.object({
+          nodes: z.array(
+            z.object({
+              project: z.object({ number: z.int() }),
+              status: optionValue,
+              priority: optionValue,
+              size: optionValue,
+              role: optionValue,
+              agent: optionValue,
+            }),
+          ),
+        }),
+      })
+      .nullable(),
+  }),
+});
+
+const DETAILS = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $number) {
+    title url body
+    labels(first: 100) { nodes { name } }
+    assignees(first: 20) { nodes { login } }
+    projectItems(first: 20, includeArchived: true) { nodes {
+      project { number }
+      status: fieldValueByName(name: "Status") { ...option }
+      priority: fieldValueByName(name: "Priority") { ...option }
+      size: fieldValueByName(name: "Size") { ...option }
+      role: fieldValueByName(name: "Role") { ...option }
+      agent: fieldValueByName(name: "Agent") { ...option }
+    } }
+  } }
+}
+fragment option on ProjectV2ItemFieldSingleSelectValue { name }`;
+
 const commentSchema = z.object({
   id: z.int(),
   body: z.string(),
@@ -84,6 +130,15 @@ export function githubBoard(repo: GithubRepo): Board {
     return { id: added.addProjectV2ItemById.item.id, project, fieldValueByName: null };
   };
 
+  const missing = (card: number, hasIssue: boolean): CliError => {
+    const id = String(card);
+    return new CliError(
+      hasIssue
+        ? `Issue ${id} is not on the board. Put it there with: vk gh:issue:move ${id} --status ready`
+        : `There is no issue ${id}.`,
+    );
+  };
+
   /** Reads a card. With `add`, an issue that is not on the board yet gets there. */
   const read = (card: number, add = false) => {
     const variables = { owner: repo.owner, name: repo.repo, number: card };
@@ -94,12 +149,7 @@ export function githubBoard(repo: GithubRepo): Board {
     );
     const item = found ?? (add && issue?.id ? addItem(issue.id) : null);
     if (!issue || !item) {
-      const id = String(card);
-      throw new CliError(
-        issue
-          ? `Issue ${id} is not on the board. Put it there with: vk gh:issue:move ${id} --status ready`
-          : `There is no issue ${id}.`,
-      );
+      throw missing(card, issue !== null);
     }
     const status = parseStatus(item.fieldValueByName?.name ?? STATUSES.backlog.label);
     return { item, status, labels: issue.labels.nodes.map(({ name }) => name) };
@@ -181,6 +231,33 @@ export function githubBoard(repo: GithubRepo): Board {
 
   return {
     status: (card) => read(card).status,
+    list: (done, since) => listGithubCards(repo, done, since),
+    view: (card) => {
+      const variables = { owner: repo.owner, name: repo.repo, number: card };
+      const { issue } = graphql(repo, DETAILS, variables, detailsSchema).repository;
+      const wanted = repo.config?.github.project;
+      const item = issue?.projectItems.nodes.find(
+        ({ project }) => wanted === undefined || project.number === wanted,
+      );
+      if (!issue || !item) {
+        throw missing(card, issue !== null);
+      }
+      return {
+        repo: `${repo.owner}/${repo.repo}`,
+        number: card,
+        title: issue.title,
+        url: issue.url,
+        status: parseStatus(item.status?.name ?? STATUSES.backlog.label),
+        priority: plain(item.priority?.name),
+        size: item.size?.name ?? null,
+        role: plain(item.role?.name),
+        agent: plain(item.agent?.name),
+        labels: issue.labels.nodes.map(({ name }) => name),
+        assignees: issue.assignees.nodes.map(({ login }) => login),
+        body: issue.body,
+        claimedBy: activeClaim(card)?.agent ?? null,
+      };
+    },
     claim: (card, { agent, role }) => {
       const current = read(card);
       assertClaimable(current.status);

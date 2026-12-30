@@ -49,10 +49,14 @@ Exit codes are `0` for success, `1` for an error, and `2` when a policy or someb
 ```bash
 vk doctor
 vk doctor --json
+vk machine profile
+vk machine profile --json
 vk info --json
 ```
 
 `vk doctor` checks runtimes, tools, PATH, Git, GitHub sign-in and disk space. It exits with `1` when a check fails. Warnings do not change the exit code. The JSON also has the hardware profile, with the video memory tier for local models.
+
+`vk machine profile` prints only that profile, under the same `hardware` key. It runs no checks, so a missing tool or sign-in does not change its exit code.
 
 ```mermaid
 flowchart LR
@@ -189,9 +193,12 @@ vk hook install
 vk hook install --dry-run
 vk hook install --yes --json
 vk hook run pre-commit
+vk hook run commit-msg .git/COMMIT_EDITMSG
 ```
 
 The hooks refuse a direct commit or push to `main` and `develop`, then run the commands under `hooks` in `vk.json`. In a Node repo with Husky they go into `.husky`, elsewhere into `.git/hooks`.
+
+`commit-msg` is written when `hooks` has commands for it. Each of them gets the file with the message as its last argument, so `"commit-msg": ["npx commitlint --edit"]` checks the message.
 
 ```mermaid
 flowchart LR
@@ -347,6 +354,7 @@ vk npm:pack:smoke
 vk npm:list-published-versions
 vk npm:resolve-publish-dist-tag 1.0.1
 vk npm:publish:local --dry-run
+vk npm:deprecate:reservation --dry-run
 vk npm:trust --dry-run
 vk npm:release --yes
 vk npm:publish:worker --dry-run
@@ -385,18 +393,26 @@ flowchart LR
 
 `npm:release` runs the `build` task and publishes the version in `package.json`, unless npm already has it. A fix for an old line gets a tag such as `line-v1`, so `latest` stays on the highest version. Nothing is published without `--yes` or your answer.
 
+After the first real release, `npm:deprecate:reservation` marks the placeholders `0.0.0` and `0.0.0-stage` as deprecated. It refuses a version that is still `latest`.
+
 ## 📋 The board
 
 ```bash
 vk gh:project:inspect
 vk gh:project:init --dry-run
 vk gh:project:init --yes --json
+vk gh:issue:list
+vk gh:issue:list --status ready --role shilpi --json
+vk gh:issue:list --status done --repo app
+vk gh:issue:list --if-changed W1sib3Jnc --json
+vk gh:issue:view 12
+vk gh:issue:view 12 --repo app --json
 vk gh:issue:move 12 --status ready
 vk gh:issue:claim 12 --agent claude --role shilpi --json
 vk gh:issue:move 12 --status in-review --dry-run
 ```
 
-The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `claim` and `move`:
+The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `list`, `view`, `claim` and `move`:
 
 ```json
 { "tasks": [{ "id": 12, "title": "Add login", "status": "ready" }] }
@@ -414,6 +430,14 @@ stateDiagram-v2
     doing --> ready
     done --> ready
     ready --> backlog
+```
+
+`gh:issue:list` shows the open issues of every repo on the board, the most urgent first. `--status done` lists the closed ones instead.
+
+To watch the board, pass the `etag` of one list to the next with `--if-changed`. When nothing changed, the answer is `"changed": false` and costs nothing of your GitHub rate limit. `etag` is `null` when there is none, so leave the option out then:
+
+```json
+{ "ok": true, "changed": false, "etag": "W1sib3Jnc", "warnings": [] }
 ```
 
 `gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
