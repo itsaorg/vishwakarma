@@ -27,6 +27,7 @@ import type {
   PublishRequest,
   Runner,
 } from "../types/index.js";
+import { collect } from "./collect.js";
 import { askConfirm } from "./prompts.js";
 
 const TASKS = ["setup", "check", "build", "test", "dev"] as const;
@@ -35,9 +36,6 @@ const FLOWS = ["feature", "bugfix", "hotfix", "release", "support"] as const;
 /** Sends a support branch somewhere else than main. */
 const withTarget = (item: FlowBranch, { base }: { base?: string }): FlowBranch =>
   base ? { ...item, target: base } : item;
-
-/** Collects an option that can be given more than once. */
-const collect = (value: string, all: string[] = []): string[] => [...all, value];
 
 /** Adds the plain Git commands. */
 function addGitCommands(program: Command, context: CliContext, run: Runner): void {

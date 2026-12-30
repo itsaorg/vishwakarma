@@ -19,6 +19,7 @@ import type {
 import { ownVersion } from "../util/own-package.js";
 import { CliError } from "./cli-error.js";
 import { addGithubCommands } from "./github-commands.js";
+import { addGithubWorkCommands } from "./github-work-commands.js";
 import { addRepoCommands } from "./repo-commands.js";
 import { ExitCode } from "./exit-code.js";
 import { askConfirm, askText, pickCommand } from "./prompts.js";
@@ -126,6 +127,7 @@ export function createProgram(context: CliContext): {
   }
   addRepoCommands(program, context, run);
   addGithubCommands(program, context, run);
+  addGithubWorkCommands(program, context, run);
   return { program, exitCode: () => exitCode };
 }
 

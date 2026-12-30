@@ -6,7 +6,7 @@ import path from "node:path";
 import { z } from "zod";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
-import type { CheckState, GhRunner, MergeRequest } from "../types/index.js";
+import type { CheckState, GhRunner, GithubRepo, MergeRequest } from "../types/index.js";
 import { gh } from "./client.js";
 
 const pullSchema = z.object({
@@ -17,6 +17,7 @@ const pullSchema = z.object({
   isDraft: z.boolean(),
   headRefName: z.string(),
   headRefOid: z.string(),
+  isCrossRepository: z.boolean().optional(),
   baseRefName: z.string(),
   mergeStateStatus: z.string(),
   reviewDecision: z.string().nullable(),
@@ -67,6 +68,10 @@ export function checkState(pull: Pull): CheckState {
   return (["failed", "pending", "green"] as const).find((item) => states.includes(item)) ?? "none";
 }
 
+/** Whether a pull request must take in its base branch first. */
+export const isBehind = ({ mergeStateStatus }: Pull): boolean =>
+  ["BEHIND", "DIRTY"].includes(mergeStateStatus);
+
 /** Refuses to merge a pull request that is not ready for it. */
 export function assertMergeable(repo: GhRunner, pull: Pull, request: MergeRequest): void {
   const stop = (why: string): never => {
@@ -87,6 +92,9 @@ export function assertMergeable(repo: GhRunner, pull: Pull, request: MergeReques
   if (checks === "none" && expectsChecks && !request.allowNoChecks) {
     stop("has no checks yet. If none will come, pass --allow-no-checks.");
   }
+  if (pull.reviewDecision === "CHANGES_REQUESTED" && !request.admin) {
+    stop("has a review that asks for changes.");
+  }
   if (pull.reviewDecision !== "APPROVED" && !request.allowUnapproved) {
     stop("has no approving review. If you work alone, pass --allow-unapproved.");
   }
@@ -98,11 +106,25 @@ export function mergePull(repo: GhRunner, pull: Pull, admin = false): void {
   gh(repo, [...args, ...(admin ? ["--admin"] : [])]);
 }
 
-/** Waits until the checks of a pull request are done, and returns it with their result. */
-export async function waitForChecks(repo: GhRunner, id: string, minutes = 30): Promise<Pull> {
+/** Deletes a branch on GitHub. It may already be gone, because GitHub can do that itself. */
+export function deleteRemoteBranch(repo: GithubRepo, branch: string): void {
+  const path = `repos/${repo.owner}/${repo.repo}/git/refs/heads/${branch}`;
+  repo.context.exec("gh", ["api", "--method", "DELETE", path], repo.root);
+}
+
+/**
+ * Waits until the checks of a pull request are done, and returns it with their result. With
+ * `upToDate` it also waits until the branch has taken in its base.
+ */
+export async function waitForChecks(
+  repo: GhRunner,
+  id: string,
+  minutes = 30,
+  upToDate = false,
+): Promise<Pull> {
   for (let waited = 0; ; waited += POLL_MS) {
     const pull = viewPull(repo, id);
-    const checks = checkState(pull);
+    const checks = upToDate && isBehind(pull) ? "pending" : checkState(pull);
     if (
       checks === "green" ||
       checks === "failed" ||
