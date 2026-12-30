@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Command } from "commander";
+import { cardList, cardView } from "../commands/cards.js";
 import {
   boardInit,
   boardInspect,
@@ -39,6 +40,26 @@ export function addGithubCommands(program: Command, context: CliContext, run: Ru
     .description("Create and update the labels in .github/labels.json")
     .action(({ migrate }: { migrate: boolean }) =>
       run((options) => labelSync(migrate, context, options, askConfirm)),
+    );
+  program
+    .command("gh:issue:list")
+    .option("--status <status>", "backlog, ready, in-progress, in-review, blocked or done")
+    .option("--role <role>", "Only cards with this role, for example shilpi")
+    .option("--agent <id>", "Only cards with this agent, for example claude")
+    .option("--repo <name>", "Only cards of this repo")
+    .option(
+      "--if-changed <etag>",
+      "The etag of an earlier list. Asks for the cards only if they changed",
+    )
+    .description("List the open cards of every repo on the board")
+    .action((request: Parameters<typeof cardList>[0]) => run(() => cardList(request, context)));
+  program
+    .command("gh:issue:view")
+    .argument("<number>")
+    .option("--repo <name>", "Another repo of the same owner")
+    .description("Show one card, with its text and who claimed it")
+    .action((card: string, request: { repo?: string }) =>
+      run(() => cardView(card, request, context)),
     );
   program
     .command("gh:issue:claim")

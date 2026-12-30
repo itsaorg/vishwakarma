@@ -106,8 +106,8 @@ export async function labelSync(
   return { data, text: [`Made ${String(changes.length)} label changes.`] };
 }
 
-/** GitHub when the repo is there, `.agents/tasks.json` otherwise. */
-function openBoard(context: CliContext): Board {
+/** GitHub when the repo is there, `.agents/tasks.json` otherwise. `name` is another repo of the owner. */
+export function openBoard(context: CliContext, name?: string): Board {
   const root = findRepoRoot(context.cwd);
   const { config } = loadConfig(root);
   const remote = context.exec("git", ["remote", "get-url", "origin"], root);
@@ -115,11 +115,15 @@ function openBoard(context: CliContext): Board {
     config?.github.mode === "local-only" ||
     remote.code !== 0 ||
     parseGithubRemote(remote.stdout) === null;
-  return local ? localBoard(root) : githubBoard(openGithub(context));
+  if (local) {
+    return localBoard(root);
+  }
+  const repo = openGithub(context);
+  return githubBoard(name ? { ...repo, repo: name } : repo);
 }
 
 /** Reads a card number. */
-function cardNumber(text: string): number {
+export function cardNumber(text: string): number {
   if (!/^[1-9]\d{0,8}$/.test(text)) {
     throw new CliError(`"${text}" is not a card number.`);
   }

@@ -6,7 +6,8 @@ import path from "node:path";
 import { z } from "zod";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
-import type { Board } from "../types/index.js";
+import type { Board, Card } from "../types/index.js";
+import { plain } from "./card.js";
 import { assertClaimable, assertMove, isHeld, parseStatus } from "./status.js";
 
 const fileSchema = z.looseObject({
@@ -17,22 +18,47 @@ const fileSchema = z.looseObject({
       status: z.string().default("ready"),
       agent: z.string().nullable().default(null),
       role: z.string().nullable().default(null),
+      // No defaults here: a claim writes the file back, and must not add what nobody wrote.
+      priority: z.string().nullish(),
+      size: z.string().nullish(),
+      labels: z.array(z.string()).optional(),
+      assignees: z.array(z.string()).optional(),
+      body: z.string().optional(),
     }),
   ),
 });
 type Task = z.infer<typeof fileSchema>["tasks"][number];
 
+/** Gives a task the shape of a card on GitHub. */
+function toCard(task: Task): Card {
+  return {
+    repo: null,
+    number: task.id,
+    title: task.title,
+    url: null,
+    status: parseStatus(task.status),
+    priority: plain(task.priority),
+    size: task.size ?? null,
+    role: task.role,
+    agent: task.agent,
+    labels: task.labels ?? [],
+    assignees: task.assignees ?? [],
+  };
+}
+
 /** The board of a repo without GitHub: `.agents/tasks.json`, changed under a lock file. */
 export function localBoard(root: string): Board {
   const file = path.join(root, ".agents", "tasks.json");
   const lock = `${file}.lock`;
-  const read = (card: number) => {
-    let data: z.infer<typeof fileSchema>;
+  const load = (): z.infer<typeof fileSchema> => {
     try {
-      data = fileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+      return fileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
     } catch {
       throw new CliError(`${file} is missing or not valid.`);
     }
+  };
+  const read = (card: number) => {
+    const data = load();
     const task = data.tasks.find(({ id }) => id === card);
     if (!task) {
       throw new CliError(`There is no task ${String(card)} in ${file}.`);
@@ -61,6 +87,16 @@ export function localBoard(root: string): Board {
   };
   return {
     status: (card) => parseStatus(read(card).task.status),
+    list: (done) => ({
+      cards: load()
+        .tasks.map(toCard)
+        .filter(({ status }) => (status === "done") === done),
+      etag: null,
+    }),
+    view: (card) => {
+      const { task } = read(card);
+      return { ...toCard(task), body: task.body ?? "", claimedBy: task.agent };
+    },
     claim: (card, { agent, role }) => {
       change(card, (task) => {
         assertClaimable(parseStatus(task.status));
