@@ -76,6 +76,9 @@ describe("hooks in a real repo", () => {
     expect(await push(`(delete) ${zero} refs/heads/develop ${a}`)).toBe(2);
     expect(await push(`refs/heads/main ${a} refs/heads/main ${zero}`)).toBe(0);
     expect(await push(`refs/heads/x ${a} refs/heads/feature/x ${a}`)).toBe(0);
-    expect(await push(`x ${a} refs/heads/develop ${a}`, { VK_GIT_FLOW: "1" })).toBe(0);
+    expect(await push(`x ${a} refs/heads/develop ${a}`, { VK_GIT_FLOW: a })).toBe(0);
+    const other = `x ${"2".repeat(40)} refs/heads/develop ${a}`;
+    expect(await push(other, { VK_GIT_FLOW: a })).toBe(2);
+    expect(await push(`(delete) ${zero} refs/heads/develop ${a}`, { VK_GIT_FLOW: a })).toBe(2);
   });
 });

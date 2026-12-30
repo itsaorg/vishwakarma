@@ -308,6 +308,49 @@ describe("claims on GitHub", () => {
     expect(lost.data.error?.message).toMatch(/not on the board/);
   });
 
+  it("puts a new issue on the board when it is moved", async () => {
+    const options = Object.values(STATUSES).map(({ label }) => ({ id: label, name: label }));
+    const server =
+      (title: string, id?: string): Server =>
+      (call) => {
+        if (call.includes("repositoryOwner")) {
+          const fields = { nodes: [{ id: "Status", name: "Status", options }] };
+          const board = { id: "p", number: 1, title, url: "https://x/1", template: false };
+          const nodes = [{ ...board, views: { nodes: [] }, fields }];
+          return {
+            data: {
+              repositoryOwner: { __typename: "Organization", id: "O", projectsV2: { nodes } },
+            },
+          };
+        }
+        if (call.includes("addProjectV2ItemById")) {
+          return { data: { addProjectV2ItemById: { item: { id: "new" } } } };
+        }
+        if (call.startsWith("graphql mutation")) return { data: {} };
+        if (call.startsWith("graphql")) {
+          const issue = id ? { id, labels: { nodes: [] }, projectItems: { nodes: [] } } : null;
+          return { data: { repository: { issue } } };
+        }
+        return [];
+      };
+    const files = {
+      ".github/project.json": { title: "Work", template: false, fields: [], views: [] },
+    };
+    const args = ["gh:issue:move", "5", "--status", "ready"];
+    const moved = await vk(args, server("Work", "I"), files);
+    expect(moved.code).toBe(0);
+    expect(moved.writes.map((call) => call.split(" ").at(-1))).toEqual([
+      "addProjectV2ItemById",
+      "updateProjectV2ItemFieldValue",
+    ]);
+    expect((await vk(args, server("Other", "I"), files)).data.error?.message).toMatch(
+      /no board "Work"/,
+    );
+    expect((await vk(args, server("Work"), files)).data.error?.message).toMatch(/no issue 5/);
+    const claim = await vk(["gh:issue:claim", "5", "--agent", "agy"], server("Work", "I"), files);
+    expect([claim.code, claim.writes]).toEqual([1, []]);
+  });
+
   it("moves a card, and releases the claim when it goes back", async () => {
     const { server, state, add } = github(STATUSES["in-progress"].label);
     add("<!-- vk-claim agent=claude id=1 -->");

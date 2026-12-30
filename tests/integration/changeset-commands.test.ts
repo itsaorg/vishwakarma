@@ -87,6 +87,16 @@ describe("changeset:status and changeset:version", () => {
     expect((await vk(version, root, bump)).data).toMatchObject({ version: "1.1.0", warnings: [] });
     expect((await vk(version, root, bump)).data.error?.message).toMatch(/uncommitted/);
     git(root, "checkout", "-q", "package.json");
+    put("package-lock.json", "{}");
+    git(root, "add", ".");
+    git(root, "commit", "-q", "-m", "lock");
+    const seen: string[] = [];
+    const linux: Partial<CliContext> = {
+      platform: "linux",
+      run: (command) => (seen.push(command.join(" ")), 0),
+    };
+    await vk(version, root, linux);
+    expect(seen.at(-1)).toBe("npm install --package-lock-only --ignore-scripts");
     const failed = await vk(version, root, { run: () => 1 });
     expect(failed.data.error?.message).toMatch(/changeset version failed/);
   });

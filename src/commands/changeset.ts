@@ -7,7 +7,7 @@ import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { isChangeset } from "../git-flow/changeset.js";
 import { assertClean, git, openFlow } from "../git-flow/repo.js";
-import { openPackage } from "../npm/client.js";
+import { npmRun, openPackage } from "../npm/client.js";
 import type {
   ChangesetRequest,
   CliContext,
@@ -116,6 +116,10 @@ export function changesetVersion(context: CliContext, options: GlobalOptions): C
   const files = pending(flow.root);
   if (!options.dryRun) {
     changesets(flow, ["version"]);
+    if (existsSync(path.join(flow.root, "package-lock.json"))) {
+      // Changesets leaves the old version in the lockfile.
+      npmRun(context, flow.root, ["install", "--package-lock-only", "--ignore-scripts"]);
+    }
   }
   const { version } = openPackage(context);
   const type = branch.startsWith(flow.config.prefixes.release) ? "release" : "hotfix";
