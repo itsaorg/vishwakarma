@@ -93,6 +93,16 @@ function promised(value: unknown): string[] {
   return isRecord(value) ? Object.values(value).flatMap(promised) : [];
 }
 
+/** Tells whether `main` names a file of a dependency, as `expo-router/entry` does in Expo apps. */
+function mainIsElsewhere({ main, ...manifest }: NpmPackage["manifest"]): boolean {
+  const name = typeof main === "string" && /^(?:@[^/]+\/)?[^@./][^/]*/.exec(main)?.[0];
+  const groups = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+  return groups.some((group) => {
+    const found = manifest[group];
+    return typeof name === "string" && isRecord(found) && Object.hasOwn(found, name);
+  });
+}
+
 /** `vk npm:pack:smoke`: looks into the package without publishing it. */
 export function packSmoke(context: CliContext): CommandResult {
   const { root, manifest } = openPackage(context);
@@ -106,7 +116,8 @@ export function packSmoke(context: CliContext): CommandResult {
   const list = Array.isArray(raw) ? raw : Object.values(isRecord(raw) ? raw : {});
   const files = packSchema.parse(list).flatMap((item) => item.files.map((file) => file.path));
   const { main, types, bin, exports } = manifest;
-  const missing = [...new Set([main, types, bin, exports].flatMap(promised))].filter(
+  const own = [mainIsElsewhere(manifest) ? null : main, types, bin, exports];
+  const missing = [...new Set(own.flatMap(promised))].filter(
     (file) => !files.some((name) => name === file || name.startsWith(`${file}/`)),
   );
   const secret = files.filter(

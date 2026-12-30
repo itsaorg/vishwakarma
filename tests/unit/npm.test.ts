@@ -162,6 +162,17 @@ describe("npm:pack:smoke", () => {
     return vk(["npm:pack:smoke"], { pack: json(list) }, pkg(over));
   };
 
+  it.each([
+    [{ main: "expo-router/entry", dependencies: { "expo-router": "1" } }, 0],
+    [{ main: "@acme/kit/entry.js", peerDependencies: { "@acme/kit": "1" } }, 0],
+    [{ main: "expo-router/entry" }, 1],
+    [{ main: "./dist/index.js", dependencies: { dist: "1" } }, 1],
+    [{ main: "dist/index.js", dependencies: { "expo-router": "1" } }, 1],
+    [{ bin: "expo-router/entry", dependencies: { "expo-router": "1" } }, 1],
+  ])("accepts a main from a dependency: %o", async (manifest, code) => {
+    expect((await smoke(["package.json"], manifest)).code).toBe(code);
+  });
+
   it("finds what is missing and what must not be there", async () => {
     const manifest = {
       main: "./dist/index.js",
