@@ -47,7 +47,7 @@ describe("vk machine install and update", () => {
 
   it("takes the base set and the tools of the repo", async () => {
     const { context } = windows({
-      cwd: tempTree({ ".devenv/devenv.json": { name: "a", tools: ["postman"] } }),
+      cwd: tempTree({ ".vishwakarma/vk.json": { name: "a", tools: ["postman"] } }),
     });
     const { data } = await machine("install", { ids: [], profile: "base" }, context, dry, never);
     const ids = (data.results as { id: string }[]).map(({ id }) => id);

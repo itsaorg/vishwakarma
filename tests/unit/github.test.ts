@@ -11,7 +11,7 @@ import { vk, type Server } from "../fake-github.js";
 const none: Server = () => undefined;
 
 describe("tasks", () => {
-  const files = { ".devenv/devenv.json": { name: "a", tasks: { check: ["one", "two"] } } };
+  const files = { ".vishwakarma/vk.json": { name: "a", tasks: { check: ["one", "two"] } } };
 
   it("runs the commands of a task in order and stops at a failure", async () => {
     const ran: string[] = [];
@@ -34,7 +34,7 @@ describe("tasks", () => {
 
 describe("gh:codeowners", () => {
   const files = {
-    ".devenv/devenv.json": {
+    ".vishwakarma/vk.json": {
       name: "a",
       github: { codeowners: { "*": ["@acme/core"], "/docs/": ["@me", "me@example.com"] } },
     },
@@ -59,7 +59,7 @@ describe("gh:codeowners", () => {
   });
 
   it("refuses an owner that is not one", async () => {
-    const bad = { ".devenv/devenv.json": { name: "a", github: { codeowners: { "*": ["me"] } } } };
+    const bad = { ".vishwakarma/vk.json": { name: "a", github: { codeowners: { "*": ["me"] } } } };
     expect((await vk(["gh:codeowners"], none, bad)).data.error?.message).toMatch(/@org\/team/);
   });
 });
@@ -155,7 +155,7 @@ describe("the board state machine", () => {
 
 describe("claims in .agents/tasks.json", () => {
   const files = {
-    ".devenv/devenv.json": { name: "a", github: { mode: "local-only" } },
+    ".vishwakarma/vk.json": { name: "a", github: { mode: "local-only" } },
     ".agents/tasks.json": { note: "kept", tasks: [{ id: 1, title: "One", extra: true }] },
   };
   const read = (root: string) =>
@@ -303,7 +303,7 @@ describe("claims on GitHub", () => {
 
   it("refuses a card that is not ready, and one that is not on the board", async () => {
     expect((await vk(args, github(STATUSES.backlog.label).server)).code).toBe(2);
-    const wrong = { ".devenv/devenv.json": { name: "a", github: { project: 9 } } };
+    const wrong = { ".vishwakarma/vk.json": { name: "a", github: { project: 9 } } };
     const lost = await vk(args, github(STATUSES.ready.label).server, wrong);
     expect(lost.data.error?.message).toMatch(/not on the board/);
   });

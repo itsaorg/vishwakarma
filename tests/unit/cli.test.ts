@@ -1,13 +1,13 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CliError } from "../../src/cli/cli-error.js";
 import { runCli } from "../../src/cli/program.js";
-import { initConfig } from "../../src/commands/config.js";
-import { alias } from "../../src/commands/alias.js";
+import { initConfig, migrateConfig } from "../../src/commands/config.js";
+import { removeOldAlias } from "../../src/commands/alias.js";
 import type { GlobalOptions } from "../../src/types/index.js";
 import { fakeContext, fakeExec, tempTree } from "../helpers.js";
 
@@ -18,8 +18,8 @@ describe("runCli", () => {
   it("prints one JSON object on stdout and keeps warnings on stderr", async () => {
     const context = fakeContext({
       cwd: tempTree({
-        ".devenv/devenv.json": { name: "a" },
-        "package.json": { devenv: { name: "b" } },
+        ".vishwakarma/vk.json": { name: "a" },
+        "package.json": { vishwakarma: { name: "b" } },
       }),
     });
     expect(await runCli(["info", "--json", "--verbose"], context)).toBe(0);
@@ -72,7 +72,7 @@ describe("runCli", () => {
 describe("vk config init", () => {
   it("changes nothing with --dry-run, writes with --yes, and never replaces a config", async () => {
     const cwd = tempTree({ ".git/HEAD": "", "package.json": { name: "demo" } });
-    const file = path.join(cwd, ".devenv", "devenv.json");
+    const file = path.join(cwd, ".vishwakarma", "vk.json");
     expect(await runCli(["config", "init", "--dry-run"], fakeContext({ cwd }))).toBe(0);
     expect(existsSync(file)).toBe(false);
 
@@ -96,47 +96,86 @@ describe("vk config init", () => {
   });
 });
 
-describe("vk alias", () => {
+describe("vk config migrate", () => {
   const yes = { ...options, yes: true };
   const no = () => Promise.resolve(false);
+  const OLD = ".devenv/devenv.json";
+  const old = `{\n    "$schema": "https://raw.githubusercontent.com/itsaorg/vishwakarma/main/schema/devenv.schema.json",\n    "name": "demo"\n}\n`;
 
-  // A Windows path holds a colon, so a POSIX PATH can only be tested on a POSIX system.
-  const platforms =
-    process.platform === "win32" ? (["win32"] as const) : (["win32", "linux"] as const);
+  it("moves the file as it is, with the new schema, and keeps other files", async () => {
+    const cwd = tempTree({ ".git/HEAD": "", [OLD]: old, ".devenv/own.mjs": "" });
+    const context = fakeContext({ cwd });
+    await expect(migrateConfig(context, options, no)).rejects.toThrow(/--yes/);
+    const dry = await migrateConfig(context, { ...options, dryRun: true }, no);
+    expect(dry.text).toHaveLength(3);
+    const declined = await migrateConfig(fakeContext({ cwd, interactive: true }), options, no);
+    expect(declined.text).toEqual(["Nothing was changed."]);
+    expect(readFileSync(path.join(cwd, OLD), "utf8")).toBe(old);
 
-  it.each(platforms)("adds and removes devenv on %s", async (platform) => {
-    const bin = tempTree({ vk: "" });
-    const context = fakeContext({ platform, env: { Path: bin } });
-    const expected = platform === "win32" ? ["devenv", "devenv.cmd", "devenv.ps1"] : ["devenv"];
+    expect((await migrateConfig(context, yes, no)).data).toMatchObject({ migrated: true });
+    expect(readFileSync(path.join(cwd, ".vishwakarma/vk.json"), "utf8")).toBe(
+      old.replace("devenv.schema", "vk.schema"),
+    );
+    expect(readdirSync(path.join(cwd, ".devenv"))).toEqual(["own.mjs"]);
+    expect((await migrateConfig(context, yes, no)).data).toEqual({ migrated: false });
+  });
 
-    const dry = await alias("install", context, { ...options, dryRun: true }, no);
-    expect(dry.text).toHaveLength(expected.length + 1);
+  it("moves the key of package.json, and keeps the layout of that file", async () => {
+    const cwd = tempTree({ ".git/HEAD": "" });
+    const manifest = path.join(cwd, "package.json");
+    writeFileSync(manifest, '{\r\n\t"name": "x",\r\n\t"devenv": { "name": "demo" }\r\n}\r\n');
+    expect(await runCli(["config", "migrate", "--yes"], fakeContext({ cwd }))).toBe(0);
+    expect(readFileSync(manifest, "utf8")).toBe('{\r\n\t"name": "x"\r\n}\r\n');
+    const file = readFileSync(path.join(cwd, ".vishwakarma/vk.json"), "utf8");
+    expect(json(file)).toEqual({ name: "demo" });
+  });
+
+  it("only cleans up when the new file says the same, and removes the empty folder", async () => {
+    const cwd = tempTree({ [OLD]: old, ".vishwakarma/vk.json": { name: "demo" } });
+    const result = await migrateConfig(fakeContext({ cwd }), yes, no);
+    expect(result.data.steps).toHaveLength(1);
+    expect(existsSync(path.join(cwd, ".devenv"))).toBe(false);
+  });
+
+  it("stops when two configs differ", async () => {
+    const other = { name: "other" };
+    for (const tree of [
+      { [OLD]: old, "package.json": { devenv: other } },
+      { [OLD]: old, ".vishwakarma/vk.json": other },
+    ]) {
+      const cwd = tempTree(tree);
+      await expect(migrateConfig(fakeContext({ cwd }), yes, no)).rejects.toThrow(/Remove/);
+      expect(readFileSync(path.join(cwd, OLD), "utf8")).toBe(old);
+    }
+  });
+});
+
+describe("vk alias remove", () => {
+  const yes = { ...options, yes: true };
+  const no = () => Promise.resolve(false);
+  const ours = "#!/bin/sh\n# vishwakarma devenv alias\n";
+
+  it("removes the devenv command of vk 0.2, after a yes", async () => {
+    const tree = process.platform === "win32" ? { "devenv.cmd": ours } : {};
+    const bin = tempTree({ vk: "", devenv: ours, ...tree });
+    const env = { PATH: bin };
+    const context = fakeContext({ env });
+    await expect(removeOldAlias(context, options, no)).rejects.toThrow(/--yes/);
+    const declined = await removeOldAlias(fakeContext({ env, interactive: true }), options, no);
+    expect(declined.text).toEqual(["Nothing was changed."]);
+    const dry = await removeOldAlias(context, { ...options, dryRun: true }, no);
+    expect(dry.text[0]).toMatch(/Would remove/);
+    expect(existsSync(path.join(bin, "devenv"))).toBe(true);
+
+    expect((await removeOldAlias(context, yes, no)).data.status).toBe("removed");
     expect(readdirSync(bin)).toEqual(["vk"]);
-
-    expect((await alias("install", context, yes, no)).data.status).toBe("installed");
-    expect(readdirSync(bin).sort()).toEqual([...expected, "vk"]);
-    expect((await alias("install", context, yes, no)).data.status).toBe("unchanged");
-
-    expect((await alias("remove", context, yes, no)).data.status).toBe("removed");
-    expect(readdirSync(bin)).toEqual(["vk"]);
-    expect((await alias("remove", context, yes, no)).data.status).toBe("unchanged");
+    expect((await removeOldAlias(context, yes, no)).data.status).toBe("unchanged");
   });
 
   it("never touches another devenv", async () => {
-    const bin = tempTree({ vk: "", devenv: "nix" });
+    const bin = tempTree({ devenv: "nix" });
     const context = fakeContext({ env: { PATH: bin } });
-    const result = await alias("install", context, yes, no);
-    expect(result.data.status).toBe("skipped");
-    expect(result.text[0]).toMatch(/Another devenv/);
-    expect((await alias("remove", context, yes, no)).data.status).toBe("unchanged");
+    expect((await removeOldAlias(context, yes, no)).data.status).toBe("unchanged");
     expect(readFileSync(path.join(bin, "devenv"), "utf8")).toBe("nix");
-  });
-
-  it("asks first, and skips when there is no global vk", async () => {
-    const env = { PATH: tempTree({ vk: "" }) };
-    await expect(alias("install", fakeContext({ env }), options, no)).rejects.toThrow(/--yes/);
-    const declined = await alias("install", fakeContext({ env, interactive: true }), options, no);
-    expect(declined.text).toEqual(["Nothing was changed."]);
-    expect((await alias("install", fakeContext(), yes, no)).data.status).toBe("skipped");
   });
 });

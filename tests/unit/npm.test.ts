@@ -150,7 +150,7 @@ describe("npm:pack:smoke", () => {
 
 describe("publishing", () => {
   const signedIn = { whoami: { code: 0, stdout: "ana\n" } };
-  const files = { ...pkg(), ".devenv/devenv.json": { name: "a", tasks: { build: ["make"] } } };
+  const files = { ...pkg(), ".vishwakarma/vk.json": { name: "a", tasks: { build: ["make"] } } };
 
   it("builds and publishes a new version once", async () => {
     const answers = { ...signedIn, view: json(["1.0.0"]) };

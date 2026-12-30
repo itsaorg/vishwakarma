@@ -21,17 +21,17 @@ describe("public API", () => {
       "buildJsonSchema",
       "canRunOnCpu",
       "detectMode",
-      "devenvConfigSchema",
       "loadConfig",
       "modelTier",
       "parseConfig",
       "parseGithubRemote",
       "profileHardware",
+      "vkConfigSchema",
     ]);
     expect(Object.keys(pkg.exports)).toEqual(["."]);
   });
 
-  it("installs vishwakarma and vk, and leaves devenv to vk alias", () => {
+  it("installs vishwakarma and vk, and nothing named devenv", () => {
     expect(Object.keys(pkg.bin).sort()).toEqual(["vishwakarma", "vk"]);
   });
 

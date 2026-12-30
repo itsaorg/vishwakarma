@@ -6,7 +6,7 @@
 
 `vk` sets up a machine, runs a repo's tasks and hooks in any language, and drives Git Flow and GitHub Projects. I built it so that people and coding agents can use the same commands in every repo.
 
-![A global vk hands off to the copy a repo pins, which reads devenv.json and then drives the machine, tasks and hooks, Git Flow and GitHub](https://raw.githubusercontent.com/itsaorg/vishwakarma/main/docs/images/overview.svg)
+![A global vk hands off to the copy a repo pins, which reads vk.json and then drives the machine, tasks and hooks, Git Flow and GitHub](https://raw.githubusercontent.com/itsaorg/vishwakarma/main/docs/images/overview.svg)
 
 ## 🚀 Quick start
 
@@ -19,7 +19,7 @@ vk config init
 vk machine install --dry-run
 ```
 
-`vk doctor` checks the machine and gives a fix for each problem. `vk config init` writes a first `.devenv/devenv.json`. The last command shows what `vk machine install` would install.
+`vk doctor` checks the machine and gives a fix for each problem. `vk config init` writes a first `.vishwakarma/vk.json`. The last command shows what `vk machine install` would install.
 
 To pin a version, add the package to the repo with `npm install --save-dev @itsaorg/vishwakarma`. A global `vk` then hands off to that copy.
 
@@ -30,7 +30,7 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | `vk doctor`, `vk info`                                           | Check the machine and the repo                                                                 |
 | `vk machine install`, `update`                                   | Install or update tools with winget, Homebrew, apt and others                                  |
 | `vk machine ssh`                                                 | Create an SSH key, sign commits with it and add it to GitHub                                   |
-| `vk config init`, `validate`, `schema`                           | Create and check `devenv.json`                                                                 |
+| `vk config init`, `validate`, `schema`, `migrate`                | Create, check or move `.vishwakarma/vk.json`                                                   |
 | `vk setup`, `check`, `build`, `test`, `dev`, `run <task>`        | Run the tasks of the repo, in any language                                                     |
 | `vk clean <paths>`                                               | Delete build output that Git ignores                                                           |
 | `vk hook install`, `run`                                         | Guard `main` and `develop`, and run the hooks of the repo                                      |
@@ -46,7 +46,7 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | `vk npm:deps:add`, `update`, `remove`, `outdated`                | Change and check the dependencies                                                              |
 | `vk changeset:add`, `status`, `version`                          | Write changesets and turn them into a version                                                  |
 | `vk npm:pack:smoke`, `npm:trust`, `npm:release`                  | Check the package and publish it from a workflow                                               |
-| `vk alias install`, `remove`                                     | Add or remove a `devenv` command                                                               |
+| `vk alias remove`                                                | Remove the `devenv` command that vk 0.2 could add                                              |
 
 The [usage guide](https://github.com/itsaorg/vishwakarma/blob/main/docs/USAGE.md) has examples for each of them.
 

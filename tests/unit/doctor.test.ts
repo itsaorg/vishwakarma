@@ -65,13 +65,13 @@ describe("other checks", () => {
   });
 
   it("asks for the PATH entry only once the folder exists", () => {
-    expect(states(checkPath(fakeContext()))["path:devenv-bin"]).toBe("ok");
-    const home = tempTree({ ".devenv/bin/tool": "" });
+    expect(states(checkPath(fakeContext()))["path:vk-bin"]).toBe("ok");
+    const home = tempTree({ ".vishwakarma/bin/tool": "" });
     const check = checkPath(fakeContext({ home }))[0];
     expect(check?.state).toBe("warn");
-    expect(check?.fix).toContain('export PATH="$HOME/.devenv/bin:$PATH"');
-    const PATH = path.join(home, ".devenv", "bin");
-    expect(states(checkPath(fakeContext({ home, env: { PATH } })))["path:devenv-bin"]).toBe("ok");
+    expect(check?.fix).toContain('export PATH="$HOME/.vishwakarma/bin:$PATH"');
+    const PATH = path.join(home, ".vishwakarma", "bin");
+    expect(states(checkPath(fakeContext({ home, env: { PATH } })))["path:vk-bin"]).toBe("ok");
   });
 
   it("checks Git identity, signing and hooks", () => {

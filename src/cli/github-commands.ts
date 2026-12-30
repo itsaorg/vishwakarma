@@ -19,7 +19,7 @@ import { askConfirm } from "./prompts.js";
 export function addGithubCommands(program: Command, context: CliContext, run: Runner): void {
   program
     .command("gh:codeowners")
-    .description("Write .github/CODEOWNERS from devenv.json")
+    .description("Write .github/CODEOWNERS from vk.json")
     .action(() => run((options) => codeowners(context, options)));
   program
     .command("gh:project:init")

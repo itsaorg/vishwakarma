@@ -121,7 +121,7 @@
   },
   {
     "name": "🛡️ area:config",
-    "description": "Area: devenv.json loader, schema and modes",
+    "description": "Area: vk.json loader, schema and modes",
     "color": "006b75"
   },
   {
