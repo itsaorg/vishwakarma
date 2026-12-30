@@ -1,15 +1,102 @@
 # @itsaorg/vishwakarma
 
+## 0.3.0
+
+### ✨ Minor Changes
+
+- 37a8899: 🧩 Gaps found while moving a repo to vk
+
+  - [✨ Added](#-added)
+  - [🐛 Fixed](#-fixed)
+
+  #### ✨ Added
+  - 🏷️ `vk npm:deprecate:reservation` marks the placeholder versions `0.0.0` and `0.0.0-stage` on npm as deprecated. It refuses a version that is still `latest`.
+  - 💬 `hooks` takes `commit-msg`. Each command gets the file with the commit message as its last argument, and `vk hook install` writes that hook when it has commands.
+
+  #### 🐛 Fixed
+  - 🐶 `vk git:setup` no longer fails outside a git repo, so it can run in the `prepare` script of a Docker build.
+
+- 172f996: 📁 vk keeps its files in .vishwakarma
+
+  - [✨ Added](#-added-1)
+  - [🔧 Changed](#-changed)
+  - [🗑️ Removed](#️-removed)
+  - [📌 Good to know](#-good-to-know)
+  - [🔁 How it works](#-how-it-works)
+
+  #### ✨ Added
+  - 🚚 `vk config migrate` moves the config of vk 0.2 to the new place. It has `--dry-run`, and it stops when two configs differ.
+
+  #### 🔧 Changed
+  - 📁 The config is `.vishwakarma/vk.json`. The key in `package.json` is `vishwakarma`.
+  - 📐 The JSON Schema is `schema/vk.schema.json`.
+  - 📥 Verified downloads go to `~/.vishwakarma/bin`. `vk machine update` moves the ones in `~/.devenv/bin`.
+  - 🩺 The check `path:devenv-bin` of `vk doctor` is now `path:vk-bin`.
+  - 🧩 In the library, `devenvConfigSchema` is now `vkConfigSchema`, and the type `DevenvConfig` is now `VkConfig`.
+
+  #### 🗑️ Removed
+  - 🗑️ `vk alias install` is gone, so `vk` no longer adds a `devenv` command. `vk alias remove` stays, to clean up an old one.
+
+  #### 📌 Good to know
+  - ⚠️ A repo set up with vk 0.2 keeps working with a warning. Run `vk config migrate` in it and commit the change.
+  - 🔁 vk 0.2 cannot read the new file, so update the version a repo pins before you migrate it.
+
+  #### 🔁 How it works
+
+  ```mermaid
+  flowchart LR
+      O["📁 .devenv/devenv.json"] --> M["🚚 vk config migrate"]
+      K["📦 devenv key in package.json"] --> M
+      M --> N["✅ .vishwakarma/vk.json"]
+      O -. "until then: read, with a warning" .-> V["vk"]
+      N --> V
+  ```
+
+- 4090814: ✨ List and read board cards
+
+  - [✨ Added](#-added-2)
+  - [📌 Good to know](#-good-to-know-1)
+
+  #### ✨ Added
+  - ✨ `vk gh:issue:list` lists the open cards of every repo on the board, the most urgent first. Filter them with `--status`, `--role`, `--agent` and `--repo`
+  - ✨ `vk gh:issue:view` shows one card with its text and the agent that claimed it
+  - ✨ `--if-changed` asks again without using up the GitHub rate limit when nothing changed
+
+  #### 📌 Good to know
+  - 📌 Both commands also read `.agents/tasks.json` in a repo without GitHub
+
+- 17eac3c: ✨ Show the hardware profile on its own
+
+  - [✨ Added](#-added-3)
+  - [📌 Good to know](#-good-to-know-2)
+
+  #### ✨ Added
+  - ✨ `vk machine profile` prints CPU, RAM, GPUs, free disk space, model folders and the model tier
+
+  #### 📌 Good to know
+  - 📌 It runs no checks, so it exits with 0 where `vk doctor` finds a problem
+
+- 6270714: ✨ Create issues from files
+
+  - [✨ Added](#-added-4)
+  - [📌 Good to know](#-good-to-know-3)
+
+  #### ✨ Added
+  - ✨ `vk gh:issue:seed --dir <folder>` creates one issue for each Markdown file, with labels, people, a milestone and board fields
+
+  #### 📌 Good to know
+  - 📌 It checks everything before the first issue, and can run again after a failure without making doubles
+
 ## 0.2.2
 
 ### 🩹 Patch Changes
 
 - 0d068ae: 🚀 Prettified GitHub Release pages
 
-  - [✨ Added](#-added)
-  - [🔧 Changed](#-changed)
-  - [📌 Good to know](#-good-to-know)
-  - [🔁 How it works](#-how-it-works)
+  - [✨ Added](#-added-5)
+  - [🔧 Changed](#-changed-1)
+  - [📌 Good to know](#-good-to-know-4)
+  - [🔁 How it works](#-how-it-works-1)
 
   #### ✨ Added
   - 📖 `vk changeset:notes` prints the changelog text of one version, for its GitHub Release page.
@@ -35,11 +122,11 @@
 
 - e5fae11: 🎨 Prettified changesets and changelog
 
-  - [✨ Added](#-added-1)
-  - [🔧 Changed](#-changed-1)
-  - [🐛 Fixed](#-fixed)
-  - [📌 Good to know](#-good-to-know-1)
-  - [🔁 How it works](#-how-it-works-1)
+  - [✨ Added](#-added-6)
+  - [🔧 Changed](#-changed-2)
+  - [🐛 Fixed](#-fixed-1)
+  - [📌 Good to know](#-good-to-know-5)
+  - [🔁 How it works](#-how-it-works-2)
 
   #### ✨ Added
   - 📝 `vk changeset:add` writes an emoji title, a table of contents and a list for each of `--added`, `--changed`, `--fixed`, `--removed` and `--note`.
@@ -69,9 +156,9 @@
 
 - 2b3e244: 🩹 A whole release without help
 
-  - [🐛 Fixed](#-fixed-1)
+  - [🐛 Fixed](#-fixed-2)
   - [🔒 Stricter guard](#-stricter-guard)
-  - [🔁 How it works](#-how-it-works-2)
+  - [🔁 How it works](#-how-it-works-3)
 
   #### 🐛 Fixed
   - 📋 `vk gh:issue:move` puts an issue on the board when it is not there yet.
