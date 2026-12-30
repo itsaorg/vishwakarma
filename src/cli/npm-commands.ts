@@ -15,19 +15,25 @@ import {
 } from "../commands/npm.js";
 import type { ChangesetRequest, CliContext, Runner } from "../types/index.js";
 import { collect } from "./collect.js";
-import { askConfirm } from "./prompts.js";
+import { askConfirm, askText } from "./prompts.js";
 
 /** Adds the commands for Changesets. */
 function addChangesetCommands(program: Command, context: CliContext, run: Runner): void {
   program
     .command("changeset:add")
     .option("--bump <kind>", "patch, minor or major")
-    .option("--summary <text>", "What changed, for the changelog")
-    .option("--body-file <file>", "File with a longer text, in Markdown")
+    .option("--summary <text>", "The title, in one line")
+    .option("--added <text>", "Something new. Can be repeated", collect)
+    .option("--changed <text>", "Something that works differently. Can be repeated", collect)
+    .option("--fixed <text>", "Something that was broken. Can be repeated", collect)
+    .option("--removed <text>", "Something that is gone. Can be repeated", collect)
+    .option("--note <text>", "Something good to know. Can be repeated", collect)
+    .option("--diagram-file <file>", "File with a Mermaid diagram")
+    .option("--body-file <file>", "File with the whole text, instead of a summary and points")
     .option("--package <name>", "A package of a workspace. Can be repeated", collect)
-    .description("Write a changeset. Without options, Changesets asks")
+    .description("Write a prettified changeset. Without options, it asks")
     .action((request: ChangesetRequest) =>
-      run((options) => changesetAdd(request, context, options)),
+      run((options) => changesetAdd(request, context, options, askText)),
     );
   program
     .command("changeset:status")
@@ -35,8 +41,11 @@ function addChangesetCommands(program: Command, context: CliContext, run: Runner
     .action(() => run((options) => changesetStatus(context, options)));
   program
     .command("changeset:version")
+    .option("--allow-plain", "Also use changesets without emojis or lists")
     .description("Turn the changesets into a version, on a release or hotfix branch")
-    .action(() => run((options) => changesetVersion(context, options)));
+    .action((request: { allowPlain?: boolean }) =>
+      run((options) => changesetVersion(request, context, options)),
+    );
 }
 
 /** Adds the `npm:*` and `changeset:*` commands. */
