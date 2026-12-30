@@ -1,16 +1,45 @@
 # @itsaorg/vishwakarma
 
+## 0.2.2
+
+### 🩹 Patch Changes
+
+- 0d068ae: 🚀 Prettified GitHub Release pages
+
+  - [✨ Added](#-added)
+  - [🔧 Changed](#-changed)
+  - [📌 Good to know](#-good-to-know)
+  - [🔁 How it works](#-how-it-works)
+
+  #### ✨ Added
+  - 📖 `vk changeset:notes` prints the changelog text of one version, for its GitHub Release page.
+
+  #### 🔧 Changed
+  - 🚀 The release page of `vk` itself shows that text above the list of pull requests.
+
+  #### 📌 Good to know
+  - 🔗 The tables of contents stay out of it, because GitHub cannot link to a heading on a release page.
+
+  #### 🔁 How it works
+
+  ```mermaid
+  flowchart LR
+      C["📖 CHANGELOG.md"] --> N["vk changeset:notes"]
+      N --> P["🚀 GitHub Release page"]
+      G["Generated list of pull requests"] --> P
+  ```
+
 ## 0.2.1
 
 ### 🩹 Patch Changes
 
 - e5fae11: 🎨 Prettified changesets and changelog
 
-  - [✨ Added](#-added)
-  - [🔧 Changed](#-changed)
+  - [✨ Added](#-added-1)
+  - [🔧 Changed](#-changed-1)
   - [🐛 Fixed](#-fixed)
-  - [📌 Good to know](#-good-to-know)
-  - [🔁 How it works](#-how-it-works)
+  - [📌 Good to know](#-good-to-know-1)
+  - [🔁 How it works](#-how-it-works-1)
 
   #### ✨ Added
   - 📝 `vk changeset:add` writes an emoji title, a table of contents and a list for each of `--added`, `--changed`, `--fixed`, `--removed` and `--note`.
@@ -42,7 +71,7 @@
 
   - [🐛 Fixed](#-fixed-1)
   - [🔒 Stricter guard](#-stricter-guard)
-  - [🔁 How it works](#-how-it-works-1)
+  - [🔁 How it works](#-how-it-works-2)
 
   #### 🐛 Fixed
   - 📋 `vk gh:issue:move` puts an issue on the board when it is not there yet.
