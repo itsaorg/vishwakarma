@@ -4,13 +4,41 @@
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import type { CommandResult, FlowBranch, FlowContext } from "../types/index.js";
+import { compareVersions, maxVersion } from "../util/version.js";
+import { issueInName, issueNumber, readIssue, saveIssue } from "./issue.js";
 import { assertClean, git, gitOk, gitRun, worktreeFolder } from "./repo.js";
+
+/** Checks the issue of a new branch. `false` means that the branch has none on purpose. */
+function checkIssue(flow: FlowContext, name: string, given?: string | false): number | null {
+  if (given === false || !flow.hasGithub) {
+    return null;
+  }
+  const wanted = given === undefined ? issueInName(name) : issueNumber(given);
+  if (wanted !== null && readIssue(flow, wanted).state !== "OPEN") {
+    throw new CliError(
+      `Issue #${String(wanted)} is closed. Pass another one with --issue, or --no-issue.`,
+      ExitCode.blocked,
+    );
+  }
+  return wanted;
+}
+
+/** Refuses a version that is not above every released one. */
+function assertNewVersion(flow: FlowContext, version: string): void {
+  const { tagPrefix } = flow.config;
+  const tags = git(flow, ["tag", "--list", `${tagPrefix}*`]).split("\n");
+  const last = maxVersion(tags.map((tag) => tag.slice(tagPrefix.length)));
+  if (last && compareVersions(version, last) <= 0) {
+    throw new CliError(`${version} is not above ${last}, the last release.`, ExitCode.blocked);
+  }
+}
 
 /** `vk gf:<type>:start`: a new branch, in this checkout or in its own worktree. */
 export function startBranch(
   flow: FlowContext,
-  { branch, base }: FlowBranch,
+  { branch, base, name, type }: FlowBranch,
   worktree: boolean,
+  issueFlag?: string | false,
 ): CommandResult {
   const { root, options, hasRemote } = flow;
   const remoteBase = `refs/remotes/origin/${base}`;
@@ -26,8 +54,12 @@ export function startBranch(
   // The remote is what everybody shares, so it wins over a local branch that is behind.
   const from = gitOk(flow, ["show-ref", "--verify", "-q", remoteBase]) ? `origin/${base}` : base;
   if (!gitOk(flow, ["rev-parse", "--verify", "-q", `${from}^{commit}`])) {
-    throw new CliError(`There is no ${base} branch to start from.`);
+    throw new CliError(`There is no ${base} to start from.`);
   }
+  if (type === "release" || type === "hotfix") {
+    assertNewVersion(flow, name);
+  }
+  const issue = checkIssue(flow, name, issueFlag);
   const folder = worktree ? worktreeFolder(flow, branch) : root;
   if (!worktree) {
     assertClean(flow, root);
@@ -38,9 +70,12 @@ export function startBranch(
     } else {
       git(flow, ["switch", "--quiet", "--no-track", "-c", branch, from]);
     }
+    if (issue !== null || issueFlag === false) {
+      saveIssue(flow, branch, issue);
+    }
   }
   return {
-    data: { branch, base, path: folder, worktree, dryRun: options.dryRun },
+    data: { branch, base, issue, path: folder, worktree, dryRun: options.dryRun },
     text: [`${options.dryRun ? "Would start" : "Started"} ${branch} from ${from} in ${folder}`],
   };
 }

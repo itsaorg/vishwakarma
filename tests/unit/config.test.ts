@@ -29,6 +29,7 @@ describe("loadConfig", () => {
         bugfix: "bugfix/",
         hotfix: "hotfix/",
         release: "release/",
+        support: "support/",
       },
       tagPrefix: "v",
     });

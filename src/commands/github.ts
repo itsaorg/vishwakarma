@@ -4,6 +4,7 @@
 import { githubBoard } from "../board/github.js";
 import { localBoard } from "../board/local.js";
 import { assertClaimable, assertMove, parseStatus } from "../board/status.js";
+import { allowed, NOTHING, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
 import { openGithub } from "../github/client.js";
@@ -19,26 +20,6 @@ import type {
   GlobalOptions,
 } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
-
-type Confirm = (message: string) => Promise<boolean>;
-
-/** Asks before a change on GitHub, unless `--yes` is set. */
-async function allowed(
-  question: string,
-  context: CliContext,
-  options: GlobalOptions,
-  confirm: Confirm,
-): Promise<boolean> {
-  if (options.yes) {
-    return true;
-  }
-  if (!context.interactive || options.json) {
-    throw new CliError("Pass --yes to change this without a prompt, or --dry-run to see the plan.");
-  }
-  return confirm(question);
-}
-
-const NOTHING: CommandResult = { data: { changed: false }, text: ["Nothing was changed."] };
 
 /** Reads the board and works out what it misses. */
 function inspect(login: string | undefined, context: CliContext) {
