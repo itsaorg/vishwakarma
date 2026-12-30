@@ -9,7 +9,7 @@
 ## What maintainers cover
 
 - Questions about using this repository as a GitHub template
-- Bugs in the published package or the toolchain under `.devenv/`
+- Bugs in the published package or the scripts under `scripts/`
 - Clarifications to CONTRIBUTING and HOW-TO
 
 ## What maintainers do not cover
