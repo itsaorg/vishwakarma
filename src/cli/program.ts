@@ -4,7 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { removeOldAlias } from "../commands/alias.js";
 import { initConfig, migrateConfig, validateConfig } from "../commands/config.js";
-import { doctor } from "../commands/doctor.js";
+import { doctor, machineProfile } from "../commands/doctor.js";
 import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
 import { machineSsh } from "../commands/machine-ssh.js";
@@ -88,6 +88,10 @@ export function createProgram(context: CliContext): {
         run((options) => machine(action, { ids, profile }, context, options, askConfirm)),
       );
   }
+  machineCommand
+    .command("profile")
+    .description("Show the CPU, RAM, GPUs, free disk space and the size of local models that fit")
+    .action(() => run(() => machineProfile(context)));
   machineCommand
     .command("ssh")
     .description("Create an SSH key, sign commits with it and add it to GitHub")
