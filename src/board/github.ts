@@ -6,6 +6,7 @@ import { z } from "zod";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { gh, graphql, rest, restList } from "../github/client.js";
+import { findProject, readBoardSpec } from "../github/project.js";
 import type { Board, CardStatus, GithubRepo } from "../types/index.js";
 import { assertClaimable, assertMove, isHeld, parseStatus, STATUSES } from "./status.js";
 
@@ -18,6 +19,7 @@ const cardSchema = z.object({
   repository: z.object({
     issue: z
       .object({
+        id: z.string().optional(),
         labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
         projectItems: z.object({
           nodes: z.array(
@@ -39,6 +41,7 @@ const cardSchema = z.object({
 
 const QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) {
+    id
     labels(first: 100) { nodes { name } }
     projectItems(first: 20, includeArchived: false) { nodes {
       id
@@ -63,15 +66,40 @@ const RELEASE = "<!-- vk-release -->";
 export function githubBoard(repo: GithubRepo): Board {
   const base = `repos/${repo.owner}/${repo.repo}/issues`;
 
-  const read = (card: number) => {
+  /** Puts an issue on the board, in the first column. */
+  const addItem = (contentId: string) => {
+    const owner = repo.config?.github.owner ?? repo.owner;
+    const wanted = repo.config?.github.project;
+    const { title } = readBoardSpec(repo.root);
+    const { project } = findProject(repo, owner, title);
+    if (!project || (wanted !== undefined && project.number !== wanted)) {
+      throw new CliError(`${owner} has no board "${title}". Create it with: vk gh:project:init`);
+    }
+    const added = graphql(
+      repo,
+      "mutation($input: AddProjectV2ItemByIdInput!) { addProjectV2ItemById(input: $input) { item { id } } }",
+      { input: { projectId: project.id, contentId } },
+      z.object({ addProjectV2ItemById: z.object({ item: z.object({ id: z.string() }) }) }),
+    );
+    return { id: added.addProjectV2ItemById.item.id, project, fieldValueByName: null };
+  };
+
+  /** Reads a card. With `add`, an issue that is not on the board yet gets there. */
+  const read = (card: number, add = false) => {
     const variables = { owner: repo.owner, name: repo.repo, number: card };
     const { issue } = graphql(repo, QUERY, variables, cardSchema).repository;
     const wanted = repo.config?.github.project;
-    const item = issue?.projectItems.nodes.find(
+    const found = issue?.projectItems.nodes.find(
       ({ project }) => wanted === undefined || project.number === wanted,
     );
+    const item = found ?? (add && issue?.id ? addItem(issue.id) : null);
     if (!issue || !item) {
-      throw new CliError(`Issue ${String(card)} is not on the board.`);
+      const id = String(card);
+      throw new CliError(
+        issue
+          ? `Issue ${id} is not on the board. Put it there with: vk gh:issue:move ${id} --status ready`
+          : `There is no issue ${id}.`,
+      );
     }
     const status = parseStatus(item.fieldValueByName?.name ?? STATUSES.backlog.label);
     return { item, status, labels: issue.labels.nodes.map(({ name }) => name) };
@@ -183,7 +211,7 @@ export function githubBoard(repo: GithubRepo): Board {
       }
     },
     move: (card, status) => {
-      const current = read(card);
+      const current = read(card, true);
       assertMove(current.status, status);
       setStatus(card, current, status);
       if (!isHeld(status) && activeClaim(card)) {

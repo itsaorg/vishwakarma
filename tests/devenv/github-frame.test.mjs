@@ -6,7 +6,14 @@ import { describe, expect, it } from "vitest";
 import { CI_STEPS } from "../../.devenv/tools/docker/ci-linux.mjs";
 import { statusOption } from "../../.devenv/tools/gh/issue/move.mjs";
 import { parseIssueFile, resolveFieldValues } from "../../.devenv/tools/gh/issue/seed.mjs";
-import { mergeOptions, planBoard, readBoard } from "../../.devenv/tools/gh/project/init.mjs";
+import {
+  mergeOptions,
+  planBoard,
+  readBoard,
+  viewChanges,
+  viewInput,
+} from "../../.devenv/tools/gh/project/init.mjs";
+import { allPages, nextStatus, pickRepos } from "../../.devenv/tools/gh/project/sync.mjs";
 import { planRepo } from "../../.devenv/tools/gh/repo/create.mjs";
 import { defaultLabelsForGitFlowType } from "../../.devenv/tools/git-flow/utils/labels.mjs";
 
@@ -54,6 +61,83 @@ describe("planBoard", () => {
       { name: "a" },
       { name: "b", id: "1" },
     ]);
+  });
+});
+
+describe("board views", () => {
+  it("renames a view instead of creating it again", () => {
+    const view = { name: "New", was: "Old", layout: "TABLE_LAYOUT" };
+    const board = { fields: [], views: [view] };
+    const current = { id: "V", name: "Old", layout: "TABLE_LAYOUT" };
+    const plan = planBoard(board, { fields: { nodes: [] }, views: { nodes: [current] } });
+    expect(plan.views).toEqual([]);
+    expect(plan.adjust).toEqual([{ view, current, changes: { name: "New" } }]);
+  });
+
+  it("leaves alone what the definition does not mention", () => {
+    const current = {
+      name: "Board",
+      layout: "BOARD_LAYOUT",
+      filter: "is:open",
+      configuration: { visibleFields: { nodes: [{ name: "Title" }] } },
+    };
+    expect(viewChanges({ name: "Board", layout: "BOARD_LAYOUT" }, current)).toEqual({});
+    expect(
+      viewChanges(
+        { name: "Board", layout: "TABLE_LAYOUT", filter: "is:pr", fields: ["Title", "Size"] },
+        current,
+      ),
+    ).toEqual({ layout: "TABLE_LAYOUT", filter: "is:pr", fields: ["Title", "Size"] });
+  });
+
+  it("sends field ids and refuses an unknown field", () => {
+    const fields = [{ id: "F", name: "Title" }];
+    expect(viewInput({ filter: "x", fields: ["Title"] }, fields)).toEqual({
+      filter: "x",
+      configuration: { visibleFieldIds: ["F"] },
+    });
+    expect(() => viewInput({ fields: ["Nope"] }, fields)).toThrow(/no field "Nope"/);
+  });
+
+  it("has unique names", () => {
+    const names = readBoard().views.map((view) => view.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("gh:project:sync", () => {
+  const issue = (state, labels = [], pulls = []) => ({
+    state,
+    labels: { nodes: labels.map((name) => ({ name })) },
+    closedByPullRequestsReferences: { nodes: pulls.map((item) => ({ state: item })) },
+  });
+
+  it("skips excluded and archived repos", () => {
+    const repos = [{ name: "a" }, { name: "b" }, { name: "c", isArchived: true }];
+    expect(pickRepos(repos, ["b"])).toEqual({ wanted: [repos[0]], archived: [repos[2]] });
+    expect(readBoard().repositories.exclude).toEqual(["storage-base", "dbms-base"]);
+  });
+
+  it("moves closed cards to done, once", () => {
+    expect(nextStatus(issue("CLOSED"), "🚧 In Progress")).toBe("done");
+    expect(nextStatus({ state: "MERGED" }, undefined)).toBe("done");
+    expect(nextStatus(issue("CLOSED"), "✅ Done")).toBeNull();
+  });
+
+  it("fills in an empty status and keeps a chosen one", () => {
+    expect(nextStatus(issue("OPEN"), "🚦 Ready")).toBeNull();
+    expect(nextStatus({ state: "OPEN" }, undefined)).toBe("in-review");
+    expect(nextStatus(issue("OPEN", ["🚦 status:blocked"]), undefined)).toBe("blocked");
+    expect(nextStatus(issue("OPEN", [], ["MERGED", "OPEN"]), undefined)).toBe("in-review");
+    expect(nextStatus(issue("OPEN", ["bug"]), undefined)).toBe("backlog");
+  });
+
+  it("reads every page", () => {
+    const pages = [
+      { nodes: [1], pageInfo: { hasNextPage: true, endCursor: "x" } },
+      { nodes: [2], pageInfo: { hasNextPage: false, endCursor: "y" } },
+    ];
+    expect(allPages((after) => pages[after ? 1 : 0])).toEqual([1, 2]);
   });
 });
 

@@ -311,10 +311,11 @@ vk npm:deps:add vitest --dev
 vk npm:deps:update
 vk npm:deps:remove zod
 vk npm:deps:outdated --strict
-vk changeset:add --bump minor --summary "Add a login"
+vk changeset:add
+vk changeset:add --bump minor --summary "Add a login" --added "A form with a passkey" --fixed "The blank start page"
 vk changeset:add --bump patch --body-file note.md
 vk changeset:status
-vk changeset:version
+vk changeset:version --dry-run
 vk npm:pack:smoke
 vk npm:list-published-versions
 vk npm:resolve-publish-dist-tag 1.0.1
@@ -324,7 +325,26 @@ vk npm:release --yes
 vk npm:publish:worker --dry-run
 ```
 
-`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches. `npm:deps:outdated --strict` leaves out the majors that `.github/dependabot.yml` skips, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
+`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches, where it also updates `package-lock.json`. `npm:deps:outdated --strict` leaves out the majors that `.github/dependabot.yml` skips, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
+
+`changeset:add` writes the whole text for you: an emoji title, a table of contents, and a list for each of `--added`, `--changed`, `--fixed`, `--removed` and `--note`. `--diagram-file` adds a Mermaid diagram. Without options it asks for each part.
+
+```markdown
+✨ Add a login
+
+- [✨ Added](#-added)
+- [🐛 Fixed](#-fixed)
+
+#### ✨ Added
+
+- ✨ A form with a passkey
+
+#### 🐛 Fixed
+
+- 🐛 The blank start page
+```
+
+The changelog copies this text, so it looks the same there. `changeset:version` also gives the headings of the changelog an emoji and points every table of contents at its own section. It stops for a changeset without emojis or lists, unless you pass `--allow-plain`.
 
 ```mermaid
 flowchart LR
@@ -367,7 +387,7 @@ stateDiagram-v2
     ready --> backlog
 ```
 
-Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
+`gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
 
 ## 🐙 GitHub settings as code
 

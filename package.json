@@ -1,7 +1,7 @@
 {
   "name": "@itsaorg/vishwakarma",
   "description": "DevOps and environment engine CLI: provisions machines, runs repo tasks and hooks, and drives Git Flow and GitHub Projects.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "Astitv Singh",
     "url": "https://github.com/astitvsingh"
@@ -84,9 +84,9 @@
     "clean:all": "npm run clean:dist && npm run clean:coverage && npm run clean:docs && npm run clean:modules",
     "docify:typedoc": "npm run clean:docs && npm run typedoc:build",
     "typedoc:build": "node .devenv/deps/typedoc/build.mjs",
-    "changeset:add": "node .devenv/deps/changeset/add.mjs",
-    "changeset:status": "node .devenv/deps/changeset/status.mjs",
-    "changeset:version": "node .devenv/deps/changeset/version.mjs",
+    "changeset:add": "node dist/cli/main.js changeset:add",
+    "changeset:status": "node dist/cli/main.js changeset:status",
+    "changeset:version": "node dist/cli/main.js changeset:version",
     "npm:publish:local": "node .devenv/tools/npm/publish/local.mjs",
     "npm:publish:worker": "node .devenv/tools/npm/publish/worker.mjs",
     "npm:trust": "node .devenv/tools/npm/publish/trust.mjs",
@@ -117,6 +117,7 @@
     "gh:label:sync": "node .devenv/tools/gh/label/sync.mjs",
     "gh:repo:create": "node .devenv/tools/gh/repo/create.mjs",
     "gh:project:init": "node .devenv/tools/gh/project/init.mjs",
+    "gh:project:sync": "node .devenv/tools/gh/project/sync.mjs",
     "gh:issue:seed": "node .devenv/tools/gh/issue/seed.mjs",
     "gh:issue:move": "node .devenv/tools/gh/issue/move.mjs",
     "gh:pr:dependabot": "node .devenv/tools/gh/pr/dependabot.mjs",

@@ -62,12 +62,12 @@ function mergeInto(flow: FlowContext, target: string, source: string, message: s
     }
     const commit = git(flow, ["rev-parse", "HEAD"], folder);
     if (hasRemote) {
-      cli.env[FLOW_ENV] = "1";
+      cli.env[FLOW_ENV] = commit;
       try {
         gitRun(flow, ["push", "origin", `${commit}:refs/heads/${target}`]);
       } catch {
         throw new CliError(
-          `origin refused the merge into ${target}. ${
+          `The merge into ${target} was not pushed: a hook stopped it, or origin refused it. ${
             target === flow.config.branches.develop
               ? "Run vk gf:release:backmerge"
               : "Open a pull request for it"

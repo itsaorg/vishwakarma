@@ -1,13 +1,18 @@
 {
   "title": "itsaorg engineering",
-  "description": "The work queue for the itsaorg CLI packages.",
-  "readme": "This board is the queue. Pick a card in 🚦 Ready, claim it, and leave hand-off notes as issue comments (Done, State, Next, Blockers).",
+  "description": "The work queue for the itsaorg repos.",
+  "readme": "This board is the queue for every itsaorg repo except storage-base and dbms-base. Pick a card in 🚦 Ready, claim it, and leave hand-off notes as issue comments (Done, State, Next, Blockers).\n\n| View | What it is for |\n| :--- | :--- |\n| 🗂️ Kanban board | Every card by status |\n| 🗃️ All work | Every card in one list |\n| 🚦 Ready to claim | What to pick up next |\n| 👀 Waiting for review | Pull requests and issues in review |\n| 📥 Backlog to plan | Cards that need a priority and a size |\n| 📦 Open work by repo | What is open, with its repo |\n| 🧩 Blueprints | Open work in the blueprint repos |\n| 🤖 Agent workload | What each agent has open |\n| 🙋 My open cards | Open cards assigned to you |\n| 🏁 Shipped | What is done |\n\nThe board is kept as code in `.github/project.json` of itsaorg/vishwakarma. `npm run gh:project:init` updates the views, and `npm run gh:project:sync` adds new issues, pull requests and repos.",
   "template": true,
   "fields": [
     {
       "name": "Status",
       "type": "SINGLE_SELECT",
       "options": [
+        {
+          "name": "🚫 Blocked",
+          "color": "RED",
+          "description": "Waiting on something else"
+        },
         {
           "name": "📋 Backlog",
           "color": "GRAY",
@@ -27,11 +32,6 @@
           "name": "👀 In Review",
           "color": "PURPLE",
           "description": "Pull request is waiting for review"
-        },
-        {
-          "name": "🚫 Blocked",
-          "color": "RED",
-          "description": "Waiting on something else"
         },
         {
           "name": "✅ Done",
@@ -214,23 +214,84 @@
   ],
   "views": [
     {
-      "name": "🗺️ Board",
+      "name": "🗃️ All work",
+      "was": "View 1",
+      "layout": "TABLE_LAYOUT",
+      "fields": [
+        "Title",
+        "Repository",
+        "Status",
+        "Assignees",
+        "Priority",
+        "Size",
+        "Linked pull requests"
+      ]
+    },
+    {
+      "name": "🗂️ Kanban board",
+      "was": "🗺️ Board",
       "layout": "BOARD_LAYOUT"
     },
     {
-      "name": "🚦 Ready queue",
+      "name": "🚦 Ready to claim",
+      "was": "🚦 Ready queue",
       "layout": "TABLE_LAYOUT",
-      "filter": "status:\"🚦 Ready\""
+      "filter": "is:open status:\"🚦 Ready\"",
+      "fields": ["Title", "Repository", "Priority", "Size", "Runtime", "Role"]
     },
     {
-      "name": "👀 Review queue",
+      "name": "👀 Waiting for review",
+      "was": "👀 Review queue",
       "layout": "TABLE_LAYOUT",
-      "filter": "status:\"👀 In Review\""
+      "filter": "is:open status:\"👀 In Review\"",
+      "fields": [
+        "Title",
+        "Repository",
+        "Assignees",
+        "Reviewers",
+        "Linked pull requests",
+        "Priority"
+      ]
     },
     {
-      "name": "📦 vishwakarma",
+      "name": "📦 Open work by repo",
+      "was": "📦 vishwakarma",
       "layout": "TABLE_LAYOUT",
-      "filter": "package:vishwakarma"
+      "filter": "is:open",
+      "fields": ["Title", "Repository", "Status", "Assignees", "Priority", "Linked pull requests"]
+    },
+    {
+      "name": "📥 Backlog to plan",
+      "layout": "TABLE_LAYOUT",
+      "filter": "is:open status:\"📋 Backlog\"",
+      "fields": ["Title", "Repository", "Priority", "Size", "Labels", "Created"]
+    },
+    {
+      "name": "🧩 Blueprints",
+      "layout": "TABLE_LAYOUT",
+      "filter": "is:open repo:itsaorg/electron-blueprint,itsaorg/expo-blueprint,itsaorg/fastify-blueprint,itsaorg/hono-blueprint,itsaorg/nextjs-blueprint,itsaorg/telegram-bot-blueprint,itsaorg/tron-contracts-blueprint,itsaorg/ts-blueprint",
+      "fields": ["Title", "Repository", "Status", "Assignees", "Labels", "Updated"]
+    },
+    {
+      "name": "🤖 Agent workload",
+      "layout": "TABLE_LAYOUT",
+      "filter": "is:open has:agent",
+      "fields": ["Title", "Repository", "Agent", "Role", "Status", "Priority"]
+    },
+    {
+      "name": "🙋 My open cards",
+      "layout": "TABLE_LAYOUT",
+      "filter": "is:open assignee:@me",
+      "fields": ["Title", "Repository", "Status", "Priority", "Size", "Linked pull requests"]
+    },
+    {
+      "name": "🏁 Shipped",
+      "layout": "TABLE_LAYOUT",
+      "filter": "status:\"✅ Done\"",
+      "fields": ["Title", "Repository", "Linked pull requests", "Closed", "Labels"]
     }
-  ]
+  ],
+  "repositories": {
+    "exclude": ["storage-base", "dbms-base"]
+  }
 }
