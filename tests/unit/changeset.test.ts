@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from "vitest";
-import { anchor, prettifyChangelog } from "../../src/changeset/changelog.js";
+import { anchor, prettifyChangelog, releaseNotes } from "../../src/changeset/changelog.js";
 import { buildNote, noteProblems } from "../../src/changeset/note.js";
 import { changesetAdd } from "../../src/commands/changeset.js";
 import { fakeContext, tempTree } from "../helpers.js";
@@ -78,6 +78,14 @@ describe("the changelog", () => {
   it("makes anchors like GitHub", () => {
     expect(anchor("✨ Added")).toBe("-added");
     expect(anchor("What's `new`, now?")).toBe("whats-new-now");
+  });
+
+  it("gives the text of one version, without its table of contents", () => {
+    const code = "```md\n## 1.0.0\n- [A](#a)\n```";
+    const text = `# app\n\n## 1.1.0\n\n- x: ✨ A\n\n  - [B](#b)\n\n  #### B\n\n${code}\n\n## 1.0.0\n\nold\n`;
+    expect(releaseNotes(text, "1.1.0")).toBe(`- x: ✨ A\n\n  #### B\n\n${code}`);
+    expect(releaseNotes(text, "1.0.0")).toBe("old");
+    expect(releaseNotes(text, "1.1")).toBeNull();
   });
 
   it("gets emojis, and links that lead to their own section", () => {

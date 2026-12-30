@@ -3,7 +3,7 @@
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { prettifyChangelog } from "../changeset/changelog.js";
+import { prettifyChangelog, releaseNotes } from "../changeset/changelog.js";
 import { buildNote, noteProblems, SECTIONS } from "../changeset/note.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
@@ -197,4 +197,22 @@ export function changesetVersion(
         ? []
         : [`The branch is named ${wanted}, but the version is ${version}.`],
   };
+}
+
+/** `vk changeset:notes`: the changelog text of one version, for its GitHub Release page. */
+export function changesetNotes(
+  given: string | undefined,
+  context: CliContext,
+  options: GlobalOptions,
+): CommandResult {
+  const flow = openFlow(context, options);
+  const prefix = flow.config.tagPrefix;
+  const wanted = given ?? openPackage(context).version;
+  const version = wanted.startsWith(prefix) ? wanted.slice(prefix.length) : wanted;
+  const file = path.join(flow.root, "CHANGELOG.md");
+  const notes = existsSync(file) ? releaseNotes(readFileSync(file, "utf8"), version) : null;
+  if (!notes) {
+    throw new CliError(`CHANGELOG.md has no text for ${version}.`);
+  }
+  return { data: { version, notes }, text: [notes] };
 }
