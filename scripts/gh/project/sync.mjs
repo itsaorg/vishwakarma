@@ -12,7 +12,8 @@
  * Blocked with the `🚦 status:blocked` label. Archived cards are left alone and
  * nothing is ever removed, so a second run changes nothing.
  *
- * `.github/workflows/project-sync.yml` runs it every hour.
+ * `.github/workflows/project-sync.yml` runs it on every push to
+ * `develop` or `main`, and every hour.
  *
  * HOW TO RUN:
  *   npm run gh:project:sync -- --dry-run
