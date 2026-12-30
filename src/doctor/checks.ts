@@ -3,6 +3,7 @@
 
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { npmUser } from "../npm/client.js";
 import { hasEntry } from "../path/entries.js";
 import { binFolder } from "../path/ensure.js";
 import { profileFile, shellFolder } from "../path/shell-profile.js";
@@ -10,6 +11,7 @@ import { MIN_FREE_BYTES } from "../provisioner/disk.js";
 import { availableManagers } from "../provisioner/plan.js";
 import type { CliContext, DevenvConfig, DoctorCheck, HardwareProfile } from "../types/index.js";
 import { findCommand, pathFolders } from "../util/find-command.js";
+import { isRecord, readJson } from "../util/read-json.js";
 
 const ok = (id: string, detail: string): DoctorCheck => ({ id, state: "ok", detail, fix: null });
 const bad = (id: string, state: "warn" | "fail", detail: string, fix: string): DoctorCheck => ({
@@ -190,6 +192,25 @@ export function checkGithubAuth(context: CliContext): DoctorCheck[] {
           "gh is not signed in, or GitHub is not reachable.",
           "gh auth login",
         ),
+  ];
+}
+
+/** The npm sign-in, for a repo with a public package. */
+export function checkNpmAuth(context: CliContext, root: string): DoctorCheck[] {
+  const manifest = readJson(path.join(root, "package.json"));
+  if (!isRecord(manifest) || typeof manifest.name !== "string" || manifest.private === true) {
+    return [];
+  }
+  const user = npmUser(context, root);
+  return [
+    user === null
+      ? bad(
+          "npm:auth",
+          "warn",
+          "npm is missing or not signed in. Only publishing from this machine needs it.",
+          "npm login",
+        )
+      : ok("npm:auth", `npm is signed in as ${user}`),
   ];
 }
 

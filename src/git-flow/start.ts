@@ -1,8 +1,11 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
+import { outdated } from "../npm/outdated.js";
 import type { CommandResult, FlowBranch, FlowContext } from "../types/index.js";
 import { compareVersions, maxVersion } from "../util/version.js";
 import { issueInName, issueNumber, readIssue, saveIssue } from "./issue.js";
@@ -33,12 +36,27 @@ function assertNewVersion(flow: FlowContext, version: string): void {
   }
 }
 
+/** Refuses a release with dependencies that Dependabot would still update. */
+function assertUpToDate({ cli, root }: FlowContext): void {
+  if (!existsSync(path.join(root, "package-lock.json"))) {
+    return;
+  }
+  const debt = outdated(cli, root).filter((item) => item.debt);
+  if (debt.length > 0) {
+    throw new CliError(
+      `These dependencies are behind: ${debt.map(({ name }) => name).join(", ")}. Update them on their own branch first, or pass --allow-outdated.`,
+      ExitCode.blocked,
+    );
+  }
+}
+
 /** `vk gf:<type>:start`: a new branch, in this checkout or in its own worktree. */
 export function startBranch(
   flow: FlowContext,
   { branch, base, name, type }: FlowBranch,
   worktree: boolean,
   issueFlag?: string | false,
+  allowOutdated = false,
 ): CommandResult {
   const { root, options, hasRemote } = flow;
   const remoteBase = `refs/remotes/origin/${base}`;
@@ -58,6 +76,9 @@ export function startBranch(
   }
   if (type === "release" || type === "hotfix") {
     assertNewVersion(flow, name);
+  }
+  if (type === "release" && !allowOutdated) {
+    assertUpToDate(flow);
   }
   const issue = checkIssue(flow, name, issueFlag);
   const folder = worktree ? worktreeFolder(flow, branch) : root;

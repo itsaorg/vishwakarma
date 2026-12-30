@@ -39,8 +39,14 @@ export interface ExecResult {
   stderr: string;
 }
 
-/** Runs a program without a shell. Tests pass a fake one. */
-export type Exec = (file: string, args: string[], cwd: string, input?: string) => ExecResult;
+/** Runs a program without a shell, for 15 seconds at most. Tests pass a fake one. */
+export type Exec = (
+  file: string,
+  args: string[],
+  cwd: string,
+  input?: string,
+  timeoutMs?: number,
+) => ExecResult;
 
 /** Runs a program a person can watch, and returns its exit code. Null means it did not start. */
 export type Run = (command: [string, ...string[]], cwd: string) => number | null;
@@ -415,7 +421,7 @@ export interface BoardSpec {
   views: { name: string; layout: string; filter?: string | undefined }[];
 }
 
-/** Where `gh` runs. */
+/** Where a program such as `gh` or `npm` runs. */
 export interface GhRunner {
   context: CliContext;
   root: string;
@@ -443,6 +449,33 @@ export interface MilestoneRequest {
   due?: string;
   /** Another repo of the same owner that already has the milestone. */
   copyFrom?: string;
+}
+
+/** The npm package of this repo. */
+export interface NpmPackage extends GhRunner {
+  name: string;
+  version: string;
+  /** The whole package.json. */
+  manifest: Record<string, unknown>;
+}
+
+/** A dependency that is behind. */
+export interface OutdatedPackage {
+  name: string;
+  current: string | null;
+  /** The highest version that package.json allows. */
+  wanted: string;
+  latest: string;
+  /** False when `.github/dependabot.yml` skips this update on purpose. */
+  debt: boolean;
+}
+
+/** What `vk changeset:add` was asked for. */
+export interface ChangesetRequest {
+  bump?: string;
+  summary?: string;
+  bodyFile?: string;
+  package?: string[];
 }
 
 /** The states of a card, in board order. */

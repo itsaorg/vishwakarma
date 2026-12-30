@@ -28,7 +28,7 @@ export function assertChangesets(
     const args = ["diff", "--name-only", "--diff-filter=AMR", range, "--", ":/.changeset"];
     if (!git(flow, args).split("\n").some(isChangeset)) {
       throw new CliError(
-        `${branch} has no changeset. Add one, or pass --allow-no-changeset.`,
+        `${branch} has no changeset. Add one with vk changeset:add, or pass --allow-no-changeset.`,
         ExitCode.blocked,
       );
     }
@@ -37,7 +37,7 @@ export function assertChangesets(
   const left = git(flow, ["ls-tree", "--name-only", `${branch}:.changeset`]);
   if (left.split("\n").some(isChangeset)) {
     throw new CliError(
-      `${branch} still has changesets. Apply them with: changeset version`,
+      `${branch} still has changesets. Apply them with: vk changeset:version`,
       ExitCode.blocked,
     );
   }

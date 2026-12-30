@@ -43,6 +43,9 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | `vk gh:issue:claim`, `gh:issue:move`                             | Claim and move cards on the board                                                              |
 | `vk gh:project:init`, `gh:project:inspect`, `gh:label:sync`      | Keep the board and the labels as code                                                          |
 | `vk gh:codeowners`, `gh:org:audit`, `gh:org:ruleset`             | Code owners and branch guards                                                                  |
+| `vk npm:deps:add`, `update`, `remove`, `outdated`                | Change and check the dependencies                                                              |
+| `vk changeset:add`, `status`, `version`                          | Write changesets and turn them into a version                                                  |
+| `vk npm:pack:smoke`, `npm:trust`, `npm:release`                  | Check the package and publish it from a workflow                                               |
 | `vk alias install`, `remove`                                     | Add or remove a `devenv` command                                                               |
 
 The [usage guide](https://github.com/itsaorg/vishwakarma/blob/main/docs/USAGE.md) has examples for each of them.

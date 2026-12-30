@@ -10,6 +10,7 @@
 - [🔧 Git commands](#-git-commands)
 - [🌿 Git Flow](#-git-flow)
 - [🔀 Pull requests, runs and issues](#-pull-requests-runs-and-issues)
+- [📦 npm and changesets](#-npm-and-changesets)
 - [📋 The board](#-the-board)
 - [🐙 GitHub settings as code](#-github-settings-as-code)
 - [🔁 Global and pinned copies](#-global-and-pinned-copies)
@@ -301,6 +302,39 @@ flowchart LR
 ```
 
 `gh:pr:review:merge` posts nothing while a check fails or still runs. `gh:pr:dependabot merge` takes only pull requests from Dependabot into `develop`. It asks for a rebase first when the branch is behind.
+
+## 📦 npm and changesets
+
+```bash
+vk npm:deps:add zod
+vk npm:deps:add vitest --dev
+vk npm:deps:update
+vk npm:deps:remove zod
+vk npm:deps:outdated --strict
+vk changeset:add --bump minor --summary "Add a login"
+vk changeset:add --bump patch --body-file note.md
+vk changeset:status
+vk changeset:version
+vk npm:pack:smoke
+vk npm:list-published-versions
+vk npm:resolve-publish-dist-tag 1.0.1
+vk npm:publish:local --dry-run
+vk npm:trust --dry-run
+vk npm:release --yes
+vk npm:publish:worker --dry-run
+```
+
+`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches. `npm:deps:outdated --strict` leaves out the majors that `.github/dependabot.yml` skips, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
+
+```mermaid
+flowchart LR
+    L["npm:publish:local, once"] --> T["npm:trust, once"]
+    T --> G["Tag a release"]
+    G --> R["Workflow runs npm:release --yes"]
+    R --> N["npm, with provenance"]
+```
+
+`npm:release` runs the `build` task and publishes the version in `package.json`, unless npm already has it. A fix for an old line gets a tag such as `line-v1`, so `latest` stays on the highest version. Nothing is published without `--yes` or your answer.
 
 ## 📋 The board
 
