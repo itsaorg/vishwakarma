@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { vk, type Server } from "../fake-github.js";
 
 const LIST = "gh:issue:list";
-const files = { ".devenv/devenv.json": { name: "a", github: { project: 1 } } };
+const files = { ".vishwakarma/vk.json": { name: "a", github: { project: 1 } } };
 
 /** A card the way `--jq` of the list leaves it. */
 const item = (number: number, fields: Record<string, string> = {}, repo = "app") => ({
@@ -205,7 +205,7 @@ describe("cards in .agents/tasks.json", () => {
     { id: 3, title: "Three", status: "done" },
   ];
   const local = {
-    ".devenv/devenv.json": { name: "a", github: { mode: "local-only" } },
+    ".vishwakarma/vk.json": { name: "a", github: { mode: "local-only" } },
     ".agents/tasks.json": { tasks },
   };
 
