@@ -30,7 +30,7 @@ on:
     branches: [main, develop]
     # 📂 paths: only when one of these files changed
     paths:
-      - .devenv/tools/gh/project/**
+      - scripts/gh/**
       - .github/project.json
       - .github/workflows/project-sync.yml
   # ▶️ workflow_dispatch: start a run by hand
