@@ -118,7 +118,7 @@
     "gh:repo:create": "node .devenv/tools/gh/repo/create.mjs",
     "gh:project:init": "node .devenv/tools/gh/project/init.mjs",
     "gh:project:sync": "node .devenv/tools/gh/project/sync.mjs",
-    "gh:issue:seed": "node .devenv/tools/gh/issue/seed.mjs",
+    "gh:issue:seed": "node dist/cli/main.js gh:issue:seed",
     "gh:issue:move": "node .devenv/tools/gh/issue/move.mjs",
     "gh:pr:dependabot": "node .devenv/tools/gh/pr/dependabot.mjs",
     "gh:pr:edit": "node .devenv/tools/gh/pr/edit.mjs",

@@ -5,7 +5,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CI_STEPS } from "../../.devenv/tools/docker/ci-linux.mjs";
 import { statusOption } from "../../.devenv/tools/gh/issue/move.mjs";
-import { parseIssueFile, resolveFieldValues } from "../../.devenv/tools/gh/issue/seed.mjs";
 import {
   mergeOptions,
   planBoard,
@@ -155,25 +154,6 @@ describe("gh:project:sync", () => {
       { nodes: [2], pageInfo: { hasNextPage: false, endCursor: "y" } },
     ];
     expect(allPages((after) => pages[after ? 1 : 0])).toEqual([1, 2]);
-  });
-});
-
-describe("issue files", () => {
-  it("parses front matter and body", () => {
-    expect(parseIssueFile('---\r\n{ "title": "T" }\r\n---\r\n\r\nBody\r\n')).toEqual({
-      title: "T",
-      labels: [],
-      assignees: [],
-      fields: {},
-      body: "Body",
-    });
-    expect(() => parseIssueFile("Body")).toThrow(/front matter/);
-  });
-
-  it("refuses an unknown option", () => {
-    const fields = [{ id: "F", name: "Size", options: [{ id: "O", name: "S" }] }];
-    expect(resolveFieldValues({ Size: "S" }, fields)).toEqual([{ fieldId: "F", optionId: "O" }]);
-    expect(() => resolveFieldValues({ Size: "XXL" }, fields)).toThrow(/no option/);
   });
 });
 
