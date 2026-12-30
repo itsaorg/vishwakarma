@@ -1,5 +1,86 @@
 # @itsaorg/vishwakarma
 
+## 0.2.0
+
+### Minor Changes
+
+- fff365a: 🐙 GitHub commands for pull requests, runs and issues
+
+  - [What is new](#what-is-new)
+  - [How a review becomes a merge](#how-a-review-becomes-a-merge)
+  - [What to know](#what-to-know)
+
+  #### What is new
+  - `vk gh:pr:checks`, `gh:pr:edit`, `gh:pr:assign`, `gh:pr:review:merge` and `gh:pr:dependabot list | merge | close`.
+  - `vk gh:run:watch`, `gh:run:logs`, `gh:run:rerun` and `gh:release:status`.
+  - `vk gh:issue:create`, `gh:comment:create` and `gh:milestone:ensure`.
+  - `vk gh:repo:create` and `gh:repo:visibility`.
+
+  #### How a review becomes a merge
+
+  ```mermaid
+  flowchart LR
+      C["Checks are green"] --> R["Review"]
+      R --> M["Merge commit"]
+      M --> F["Issue closed, branch removed"]
+  ```
+
+  #### What to know
+  - Every command that changes something on GitHub asks first, or needs `--yes`. `--dry-run` shows the plan.
+  - GitHub does not let people approve their own pull request, so `gh:pr:review:merge` leaves a comment there.
+
+- 1333641: 🌿 Named tasks, git commands and a full Git Flow
+
+  - [What is new](#what-is-new)
+  - [How it fits together](#how-it-fits-together)
+  - [What to know](#what-to-know)
+
+  #### What is new
+  - `vk run <task>` runs a task of any name from `devenv.json`, and `vk clean` deletes build output.
+  - `vk git:commit`, `git:pull`, `git:switch`, `git:sync:base`, `git:upstream:set`, `git:tag:version`, `git:tag:verify` and `git:setup`.
+  - `vk gf:support:start | publish | finish` and `vk gf:release:backmerge`.
+  - `gf:*:finish --merge` merges a green and approved pull request with a merge commit.
+
+  #### How it fits together
+
+  ```mermaid
+  flowchart LR
+      I["Open issue"] --> S["start"]
+      S --> P["publish: changeset and linked issue"]
+      P --> F["finish --merge"]
+      F --> C["Issue closed, branch removed"]
+  ```
+
+  #### What to know
+  - `start` now stops when the issue in the branch name is closed or missing. Pass `--no-issue` to go on.
+  - `publish` now stops when a repo with Changesets gets a change without one. Pass `--allow-no-changeset` to go on.
+  - `publish` takes the title from the text or the issue before it takes it from the first commit.
+
+- 2d5567d: 📦 npm and changeset commands
+
+  - [What is new](#what-is-new)
+  - [From a name to a release](#from-a-name-to-a-release)
+  - [What to know](#what-to-know)
+
+  #### What is new
+  - `vk npm:deps:add | remove | update | outdated`.
+  - `vk changeset:add | status | version`.
+  - `vk npm:pack:smoke`, `npm:list-published-versions` and `npm:resolve-publish-dist-tag`.
+  - `vk npm:publish:local` reserves a name, `npm:trust` connects a workflow, and `npm:release` and `npm:publish:worker` publish.
+  - `vk doctor` checks the npm sign-in of a repo with a public package.
+
+  #### From a name to a release
+
+  ```mermaid
+  flowchart LR
+      L["npm:publish:local"] --> T["npm:trust"]
+      T --> R["npm:release in a workflow"]
+  ```
+
+  #### What to know
+  - `gf:release:start` now stops when dependencies are behind. Pass `--allow-outdated` to go on.
+  - Nothing is published without `--yes` or your answer.
+
 ## 0.1.0
 
 ### Minor Changes
