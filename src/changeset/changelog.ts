@@ -57,3 +57,29 @@ export function prettifyChangelog(text: string): string {
   });
   return lines.join("\n");
 }
+
+/**
+ * The text of one version, or nothing when the changelog lacks it. The tables of contents stay
+ * out, because the headings of a GitHub Release page cannot be linked to.
+ */
+export function releaseNotes(text: string, version: string): string | null {
+  const notes: string[] = [];
+  let fenced = false;
+  let inside = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      fenced = !fenced;
+    }
+    if (!fenced && /^## /.test(line)) {
+      inside = line.slice(3).trim() === version;
+    } else if (inside && (fenced || !LINK.test(line))) {
+      notes.push(line);
+    }
+  }
+  return (
+    notes
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim() || null
+  );
+}

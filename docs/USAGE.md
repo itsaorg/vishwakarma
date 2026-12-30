@@ -316,6 +316,7 @@ vk changeset:add --bump minor --summary "Add a login" --added "A form with a pas
 vk changeset:add --bump patch --body-file note.md
 vk changeset:status
 vk changeset:version --dry-run
+vk changeset:notes v1.2.0
 vk npm:pack:smoke
 vk npm:list-published-versions
 vk npm:resolve-publish-dist-tag 1.0.1
@@ -345,6 +346,8 @@ vk npm:publish:worker --dry-run
 ```
 
 The changelog copies this text, so it looks the same there. `changeset:version` also gives the headings of the changelog an emoji and points every table of contents at its own section. It stops for a changeset without emojis or lists, unless you pass `--allow-plain`.
+
+`changeset:notes` prints the changelog text of one version, without its tables of contents. The release workflow of this repo puts it on the GitHub Release page.
 
 ```mermaid
 flowchart LR

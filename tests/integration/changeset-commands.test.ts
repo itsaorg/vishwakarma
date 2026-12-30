@@ -129,6 +129,19 @@ describe("changeset:status and changeset:version", () => {
   });
 });
 
+describe("changeset:notes", () => {
+  it("prints the text of one version", async () => {
+    const { root, vk, put } = await ready();
+    const missing = await vk(["changeset:notes"]);
+    expect(missing.data.error?.message).toMatch(/no text for 1\.0\.0/);
+    put("CHANGELOG.md", "# app\n\n## 1.1.0\n\n- ✨ New\n\n## 1.0.0\n\n- 🐛 Old\n");
+    expect((await vk(["changeset:notes"])).data).toMatchObject({ version: "1.0.0" });
+    git(root, "checkout", "-q", "--detach");
+    expect((await vk(["changeset:notes", "v1.1.0"])).data.notes).toBe("- ✨ New");
+    expect((await vk(["changeset:notes", "2.0.0"])).code).toBe(1);
+  });
+});
+
 describe("gf:release:start", () => {
   it("refuses old dependencies", async () => {
     const { root, vk, put } = await ready();

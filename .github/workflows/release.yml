@@ -3,7 +3,7 @@
 # =============================================================================
 # 📌 Purpose: on `v*` tag push, `npm run check`, then `npm run npm:release`
 #    (tsc:build + npm:publish:worker with OIDC provenance), then
-#    `gh release create` with generated notes.
+#    `gh release create` with the changelog text above the generated notes.
 # 🔐 Trusted Publishing binds to THIS filename (`release.yml`).
 # ▶️ Example trigger: `git push origin v0.1.0` after git-flow release finish.
 # =============================================================================
@@ -56,5 +56,8 @@ jobs:
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             echo "GitHub Release ${GITHUB_REF_NAME} already exists — skipping create."
           else
-            gh release create "${GITHUB_REF_NAME}" --generate-notes --verify-tag
+            # 📖 changelog text of this version; without it, only the generated notes
+            notes="${RUNNER_TEMP}/notes.md"
+            npm run -s vk -- changeset:notes "${GITHUB_REF_NAME}" > "${notes}" || : > "${notes}"
+            gh release create "${GITHUB_REF_NAME}" --notes-file "${notes}" --generate-notes --verify-tag
           fi
