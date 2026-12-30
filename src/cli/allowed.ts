@@ -25,3 +25,28 @@ export async function allowed(
   }
   return confirm(question);
 }
+
+/** Shows the plan, asks, and then makes the change. Every command that others notice uses it. */
+export async function perform(
+  plan: string[],
+  data: Record<string, unknown>,
+  context: CliContext,
+  options: GlobalOptions,
+  confirm: Confirm,
+  change: () => Partial<CommandResult> | Promise<Partial<CommandResult>>,
+): Promise<CommandResult> {
+  if (options.dryRun) {
+    return { data: { ...data, plan, dryRun: true }, text: plan.map((line) => `Would ${line}`) };
+  }
+  const question = plan.join(", ");
+  const sentence = question.charAt(0).toUpperCase() + question.slice(1);
+  if (!(await allowed(`${sentence}?`, context, options, confirm))) {
+    return NOTHING;
+  }
+  const result = await change();
+  return {
+    ...result,
+    data: { ...data, ...result.data, dryRun: false },
+    text: result.text ?? [`Done: ${question}.`],
+  };
+}

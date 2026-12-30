@@ -428,6 +428,23 @@ export interface GithubRepo extends GhRunner {
   config: DevenvConfig | null;
 }
 
+/** What `vk gh:issue:create` was asked for. */
+export interface IssueRequest {
+  title: string;
+  bodyFile: string;
+  label?: string[];
+  assignee?: string[];
+  milestone?: string;
+}
+
+/** What `vk gh:milestone:ensure` was asked for. */
+export interface MilestoneRequest {
+  description?: string;
+  due?: string;
+  /** Another repo of the same owner that already has the milestone. */
+  copyFrom?: string;
+}
+
 /** The states of a card, in board order. */
 export type CardStatus = "backlog" | "ready" | "in-progress" | "in-review" | "blocked" | "done";
 

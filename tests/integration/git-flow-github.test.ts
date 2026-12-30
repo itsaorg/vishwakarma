@@ -4,55 +4,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { tempTree } from "../helpers.js";
-import { branches, commit, git, setup, type Setup } from "./git-repo.js";
+import { branches, commit, git, setup } from "./git-repo.js";
+import { reply, serve, URL } from "./serve-pull.js";
 
-const URL = "https://x/1";
-const reply = (value: unknown) => ({ code: 0, stdout: JSON.stringify(value) });
 const issue = (state: string, number = 12) =>
   reply({ number, title: "Add login", state, assignees: [{ login: "ana" }] });
-
-/** Makes gh show one pull request, and merge it on origin when asked to. */
-function serve(repo: Setup, branch: string, target: string, over: object = {}): void {
-  const { gh, origin } = repo;
-  const remote = origin ?? "";
-  const list = (state: string, oid: string | null) =>
-    reply([
-      {
-        url: URL,
-        state,
-        headRefOid: git(remote, "rev-parse", branch),
-        mergeCommit: oid ? { oid } : null,
-      },
-    ]);
-  gh["pr list"] = list("OPEN", null);
-  gh["pr view"] = reply({
-    number: 1,
-    title: "t",
-    url: URL,
-    state: "OPEN",
-    isDraft: false,
-    headRefName: branch,
-    headRefOid: git(remote, "rev-parse", branch),
-    baseRefName: target,
-    mergeStateStatus: "CLEAN",
-    reviewDecision: "APPROVED",
-    author: { login: "ana" },
-    statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
-    ...over,
-  });
-  Object.defineProperty(gh, "pr merge", {
-    configurable: true,
-    get: () => {
-      const clone = path.join(tempTree(), "clone");
-      git(path.dirname(clone), "clone", "-q", "-b", target, remote, clone);
-      git(clone, "merge", "-q", "--no-ff", "-m", "Merge", `origin/${branch}`);
-      git(clone, "push", "-q", "origin", target);
-      gh["pr list"] = list("MERGED", git(clone, "rev-parse", "HEAD"));
-      return { code: 0, stdout: "" };
-    },
-  });
-}
 
 describe("issues", () => {
   it("starts from an open issue, links it and closes it", async () => {

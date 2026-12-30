@@ -9,6 +9,7 @@
 - [🪝 Hooks and guards](#-hooks-and-guards)
 - [🔧 Git commands](#-git-commands)
 - [🌿 Git Flow](#-git-flow)
+- [🔀 Pull requests, runs and issues](#-pull-requests-runs-and-issues)
 - [📋 The board](#-the-board)
 - [🐙 GitHub settings as code](#-github-settings-as-code)
 - [🔁 Global and pinned copies](#-global-and-pinned-copies)
@@ -263,6 +264,44 @@ A release or hotfix also needs a version above the last tag. Before it is publis
 
 Without `--merge`, `finish` stops with exit code `2` until the pull request is merged. In a repo without GitHub it makes the merge commit itself.
 
+## 🔀 Pull requests, runs and issues
+
+```bash
+vk gh:issue:create --title "Add login" --body-file issue.md --label bug --milestone v1.1.0
+vk gh:milestone:ensure v1.1.0 --due 2027-01-31
+vk gh:milestone:ensure v1.1.0 --copy-from other-repo --yes
+vk gh:comment:create 12 --body-file comment.md
+vk gh:pr:checks 34 --watch
+vk gh:pr:edit 34 --title "feat: add login" --body-file pr.md
+vk gh:pr:assign 34 ana bo
+vk gh:pr:review:merge 34 --body-file review.md --dry-run
+vk gh:pr:review:merge 34 --body-file review.md --yes
+vk gh:pr:review:merge 34 --body-file review.md --no-merge
+vk gh:pr:dependabot list
+vk gh:pr:dependabot merge 35 --yes
+vk gh:pr:dependabot close 36 --comment-file why.md
+vk gh:run:watch ci.yml develop
+vk gh:run:logs ci.yml develop
+vk gh:run:logs 123456 --all
+vk gh:run:rerun 123456 --yes
+vk gh:release:status v1.2.0 --watch
+```
+
+`gh:issue:create` also prints a branch name for `gf:feature:start`. `gh:pr:checks` and `gh:run:watch` exit with `1` when something failed, so a script can wait for them.
+
+```mermaid
+flowchart LR
+    C["Checks are green"] --> R["Review"]
+    R --> O{"Your own pull request?"}
+    O -- no --> A["Approve"]
+    O -- yes --> N["Comment"]
+    A --> M["Merge commit"]
+    N --> M
+    M --> F["Close the issue, remove the branch"]
+```
+
+`gh:pr:review:merge` posts nothing while a check fails or still runs. `gh:pr:dependabot merge` takes only pull requests from Dependabot into `develop`. It asks for a rebase first when the branch is behind.
+
 ## 📋 The board
 
 ```bash
@@ -305,7 +344,11 @@ vk gh:label:sync --migrate --yes --json
 vk gh:org:audit --json
 vk gh:org:ruleset --dry-run
 vk gh:org:ruleset --yes
+vk gh:repo:create acme/app --private --dry-run
+vk gh:repo:visibility --public --dry-run
 ```
+
+`gh:repo:create` pushes `main` and `develop` and allows merge commits only. Both `gh:repo` commands need `--public` or `--private`, and `gh:repo:visibility` says what the change means before it asks.
 
 `gh:label:sync` reads `.github/labels.json`. Give a label `"aliases": ["old name"]`, and `--migrate` moves the issues over before it removes the old label. Labels that are not in the file are kept.
 

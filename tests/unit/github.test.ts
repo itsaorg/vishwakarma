@@ -5,55 +5,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { assertMove, parseStatus, STATUSES } from "../../src/board/status.js";
-import { runCli } from "../../src/cli/program.js";
-import type { CardStatus, CliContext, ExecResult } from "../../src/types/index.js";
-import { fakeContext, tempTree } from "../helpers.js";
+import type { CardStatus } from "../../src/types/index.js";
+import { vk, type Server } from "../fake-github.js";
 
-type Reply = Partial<ExecResult> | object | undefined;
-/** Answers one gh call. REST calls come as "METHOD path", GraphQL as "graphql <query>". */
-type Server = (call: string, body: Record<string, unknown>) => Reply;
-
-const isResult = (reply: object): reply is Partial<ExecResult> => "code" in reply;
-
-/** Runs `vk` with a fake GitHub, and returns the exit code, the JSON and every call that writes. */
-async function vk(
-  args: string[],
-  server: Server,
-  files: Record<string, unknown> = {},
-  overrides: Partial<CliContext> = {},
-) {
-  const root = overrides.cwd ?? tempTree({ ".git/HEAD": "", ...files });
-  const writes: string[] = [];
-  const context = fakeContext({
-    cwd: root,
-    exec: (file, list, _cwd, input) => {
-      if (file === "git") return { code: 0, stdout: "git@github.com:acme/app.git\n", stderr: "" };
-      const body = (input ? JSON.parse(input) : {}) as Record<string, unknown>;
-      const method = list.includes("--method") ? (list[list.indexOf("--method") + 1] ?? "") : "GET";
-      const target = list.find((part) => /^(?:repos|orgs|users|user)\b/.test(part)) ?? "";
-      const call =
-        list[1] === "graphql"
-          ? `graphql ${String(body.query)}`
-          : list[0] === "api"
-            ? `${method} ${target}`
-            : list.join(" ");
-      if (method !== "GET" || list[0] !== "api" || call.startsWith("graphql mutation")) {
-        writes.push(call.replace(/\(\$input.*?\{ (\w+).*/, " $1"));
-      }
-      const reply = server(call, body);
-      if (reply === undefined) return { code: 1, stdout: "", stderr: `no answer for ${call}` };
-      if (isResult(reply)) return { code: 0, stdout: "", stderr: "", ...reply };
-      const paged = list.includes("--slurp") ? [reply] : reply;
-      return { code: 0, stdout: JSON.stringify(paged), stderr: "" };
-    },
-    ...overrides,
-  });
-  const code = await runCli([...args, "--json"], context);
-  const data = JSON.parse(context.out()) as Record<string, unknown> & {
-    error?: { message: string };
-  };
-  return { code, data, writes, root };
-}
 const none: Server = () => undefined;
 
 describe("tasks", () => {
