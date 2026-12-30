@@ -322,7 +322,7 @@ export interface SshStep {
 export type TaskName = "setup" | "check" | "build" | "test" | "dev";
 
 /** The Git hooks `vk` manages. */
-export type HookName = "pre-commit" | "pre-push";
+export type HookName = "pre-commit" | "commit-msg" | "pre-push";
 
 /** What happened to one hook file. */
 export interface HookFile {

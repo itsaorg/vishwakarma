@@ -54,7 +54,13 @@ export const vkConfigSchema = z
       .default({})
       .describe("Commands for each task, run in order. Run a task of your own with vk run."),
     hooks: z
-      .strictObject({ "pre-commit": commands.optional(), "pre-push": commands.optional() })
+      .strictObject({
+        "pre-commit": commands.optional(),
+        "commit-msg": commands
+          .optional()
+          .describe("Each command gets the file with the commit message as its last argument."),
+        "pre-push": commands.optional(),
+      })
       .default({})
       .describe("Commands for each Git hook, run in order."),
     gitFlow: z

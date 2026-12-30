@@ -216,6 +216,52 @@ export async function reserve(
   });
 }
 
+/** `vk npm:deprecate:reservation`: tells people who install a placeholder to use a release. */
+export async function deprecate(
+  given: string[],
+  context: CliContext,
+  options: GlobalOptions,
+  confirm: Confirm,
+): Promise<CommandResult> {
+  const odd = given.find((version) => !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version));
+  if (odd !== undefined) {
+    throw new CliError(`"${odd}" is not a version.`);
+  }
+  const pkg = openPackage(context);
+  const { root, name } = pkg;
+  const versions = [...new Set(given.length > 0 ? given : ["0.0.0", "0.0.0-stage"])];
+  const view = (...args: string[]): string => {
+    const { code, stdout, stderr } = npm(context, root, ["view", ...args]);
+    if (code !== 0) {
+      throw new CliError(`npm could not look for ${name}: ${stderr.trim()}`);
+    }
+    return stdout.trim();
+  };
+  const latest = view(name, "dist-tags.latest");
+  if (!latest || versions.includes(latest)) {
+    throw new CliError(
+      `The latest version of ${name} is ${latest || "unknown"}. Publish a release first.`,
+      ExitCode.blocked,
+    );
+  }
+  const published = publishedVersions(pkg, name);
+  const targets = versions.filter(
+    (version) => published.includes(version) && !view(`${name}@${version}`, "deprecated"),
+  );
+  if (targets.length === 0) {
+    return { data: { name, versions: [] }, text: ["There is nothing to deprecate."] };
+  }
+  const reason = `This version only reserved the name. Install ${latest} or later.`;
+  const plan = targets.map((version) => `deprecate ${name}@${version} on npm`);
+  return perform(plan, { name, versions: targets, reason }, context, options, confirm, () => {
+    assertSignedIn(pkg);
+    for (const version of targets) {
+      npmRun(context, root, ["deprecate", `${name}@${version}`, reason]);
+    }
+    return {};
+  });
+}
+
 /** `vk npm:trust`: lets a GitHub workflow publish without a token. */
 export function trust(
   { workflow }: { workflow: string },

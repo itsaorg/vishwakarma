@@ -46,7 +46,7 @@ function guardPush(context: CliContext, branches: string[]): void {
   }
 }
 
-/** Runs the guard of a hook. */
+/** Runs the guard of a hook. `commit-msg` has none. */
 export function guard(
   hook: HookName,
   context: CliContext,
@@ -56,7 +56,7 @@ export function guard(
   const { main = "main", develop = "develop" } = config?.gitFlow.branches ?? {};
   if (hook === "pre-commit") {
     guardCommit(context, root, [main, develop]);
-  } else {
+  } else if (hook === "pre-push") {
     guardPush(context, [main, develop]);
   }
 }
