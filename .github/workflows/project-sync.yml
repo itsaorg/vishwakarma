@@ -1,0 +1,55 @@
+# =============================================================================
+# 🔄 project-sync — keeps the itsaorg engineering board up to date
+# =============================================================================
+# 📌 Purpose: adds new issues, pull requests and repos to the board and moves
+#    cards that GitHub's own project workflows don't cover. The free plan can
+#    add new items from one repo only.
+# 🔑 Needs the `PROJECT_TOKEN` secret, because the built-in token can't reach an
+#    organization project. Use a fine-grained token for itsaorg with
+#    "Projects: read and write" for the organization, and read access to
+#    contents, issues and pull requests in all its repos.
+# ▶️ Example trigger: wait for the hour, or start it by hand.
+# =============================================================================
+
+# 🏷️ name: workflow display name in the GitHub Actions UI
+name: project-sync
+
+# 🔒 permissions: the job only reads the repo
+permissions:
+  contents: read
+
+# 🔔 on: events that start this workflow
+on:
+  # ⏰ schedule: every hour, away from the busy full hour (default branch only)
+  schedule:
+    - cron: "17 * * * *"
+  # ▶️ workflow_dispatch: start a run by hand
+  workflow_dispatch:
+
+# 🚦 concurrency: one sync at a time
+concurrency:
+  group: project-sync
+
+# 🧩 jobs: named work units
+jobs:
+  # 🔄 sync: runs the script, which needs no installed packages
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+    steps:
+      # ⏭️ skip: say so when the secret is missing
+      - if: env.GH_TOKEN == ''
+        run: echo "::notice::PROJECT_TOKEN is not set, so the board was not synced."
+      # ⬇️ checkout: clone this repo into the runner workspace
+      - if: env.GH_TOKEN != ''
+        uses: actions/checkout@v7
+      # 🧰 node: the version from .nvmrc
+      - if: env.GH_TOKEN != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # 🔄 sync: add what is missing and move cards
+      - if: env.GH_TOKEN != ''
+        run: npm run gh:project:sync -- --yes
