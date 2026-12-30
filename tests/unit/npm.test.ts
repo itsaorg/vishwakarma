@@ -65,15 +65,17 @@ describe("npm:deps", () => {
     const files = {
       ...pkg(),
       ".github/dependabot.yml":
-        'ignore:\n  - dependency-name: "typescript"\n    # note\n    update-types: ["version-update:semver-major"]\n  - dependency-name: other\n',
+        'ignore:\n  - dependency-name: "typescript"\n    # note\n    update-types: ["version-update:semver-major"]\n',
     };
     const major = { current: "5.0.0", wanted: "5.0.0", latest: "7.0.0" };
     const behind = (value: object) => ({ outdated: { ...json(value), code: 1 } });
     const strict = ["npm:deps:outdated", "--strict"];
     expect((await vk(strict, behind({ typescript: major }), files)).code).toBe(0);
     expect((await vk(strict, behind({ other: major }), files)).code).toBe(1);
+    const minor = { ...major, wanted: "5.1.0" };
+    expect((await vk(strict, behind({ typescript: minor }), files)).code).toBe(1);
     expect(
-      (await vk(strict, behind({ typescript: { ...major, current: "4.0.0" } }), files)).code,
+      (await vk(strict, behind({ typescript: { ...major, current: undefined } }), files)).code,
     ).toBe(1);
     const plain = await vk(["npm:deps:outdated"], behind({ a: [major, { ...major }] }), files);
     expect([plain.code, plain.data.packages]).toMatchObject([0, [{ debt: true }, { name: "a" }]]);
@@ -81,6 +83,36 @@ describe("npm:deps", () => {
     for (const outdated of [{ code: 1, stderr: "offline" }, json({ error: {} }), { stdout: "x" }]) {
       expect((await vk(strict, { outdated })).data.error?.message).toMatch(/could not check/);
     }
+  });
+});
+
+describe("the rules in dependabot.yml", () => {
+  const files = {
+    ...pkg(),
+    ".github/dependabot.yml": `ignore:
+  - dependency-name: "expo-*"
+    update-types:
+      - "version-update:semver-major"
+      - "version-update:semver-patch" # not: version-update:semver-minor
+  - dependency-name: "@react-native/*"
+  # - dependency-name: "*"
+`,
+  };
+  const from = { current: "1.2.3", wanted: "1.2.3" };
+
+  it.each([
+    ["expo-camera", "2.0.0", false],
+    ["expo-camera", "1.2.4", false],
+    ["expo-camera", "1.3.0", true],
+    ["expo-camera", "1.2.3-beta.1", true],
+    ["my-expo-camera", "2.0.0", true],
+    ["@react-native/jest-preset", "1.3.0", false],
+    ["@react-native/jest-preset", "1.2.3-beta.1", false],
+    ["@react-nativeX", "2.0.0", true],
+  ])("%s to %s: debt is %s", async (name, latest, debt) => {
+    const outdated = { ...json({ [name]: { ...from, latest } }), code: 1 };
+    const { data } = await vk(["npm:deps:outdated"], { outdated }, files);
+    expect(data.packages).toMatchObject([{ name, debt }]);
   });
 });
 
@@ -129,6 +161,17 @@ describe("npm:pack:smoke", () => {
     const list = [{ files: files.map((name) => ({ path: name })) }];
     return vk(["npm:pack:smoke"], { pack: json(list) }, pkg(over));
   };
+
+  it.each([
+    [{ main: "expo-router/entry", dependencies: { "expo-router": "1" } }, 0],
+    [{ main: "@acme/kit/entry.js", peerDependencies: { "@acme/kit": "1" } }, 0],
+    [{ main: "expo-router/entry" }, 1],
+    [{ main: "./dist/index.js", dependencies: { dist: "1" } }, 1],
+    [{ main: "dist/index.js", dependencies: { "expo-router": "1" } }, 1],
+    [{ bin: "expo-router/entry", dependencies: { "expo-router": "1" } }, 1],
+  ])("accepts a main from a dependency: %o", async (manifest, code) => {
+    expect((await smoke(["package.json"], manifest)).code).toBe(code);
+  });
 
   it("finds what is missing and what must not be there", async () => {
     const manifest = {
