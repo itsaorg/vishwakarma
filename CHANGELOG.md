@@ -1,5 +1,25 @@
 # @itsaorg/vishwakarma
 
+## 0.3.1
+
+### 🩹 Patch Changes
+
+- 5192dd6: 📦 Accept a main from another package
+
+  - [🐛 Fixed](#-fixed)
+
+  #### 🐛 Fixed
+  - 📦 `vk npm:pack:smoke` accepts a `main` that names a file of a dependency, such as `expo-router/entry` in Expo apps. A missing file of the package itself still fails
+
+- 923e49d: 🃏 Read every rule in dependabot.yml
+
+  - [🐛 Fixed](#-fixed-1)
+
+  #### 🐛 Fixed
+  - 🃏 `vk npm:deps:outdated` and `vk gf:release:start` understand wildcards in `.github/dependabot.yml`, such as `expo-*` and `@react-native/*`
+  - 🎚️ Major, minor and patch rules each cover only their own kind of update. Before, a skipped major also hid a minor that was behind
+  - 🚫 A rule without `update-types` skips every update of that package, as Dependabot does
+
 ## 0.3.0
 
 ### ✨ Minor Changes
@@ -7,7 +27,7 @@
 - 37a8899: 🧩 Gaps found while moving a repo to vk
 
   - [✨ Added](#-added)
-  - [🐛 Fixed](#-fixed)
+  - [🐛 Fixed](#-fixed-2)
 
   #### ✨ Added
   - 🏷️ `vk npm:deprecate:reservation` marks the placeholder versions `0.0.0` and `0.0.0-stage` on npm as deprecated. It refuses a version that is still `latest`.
@@ -124,7 +144,7 @@
 
   - [✨ Added](#-added-6)
   - [🔧 Changed](#-changed-2)
-  - [🐛 Fixed](#-fixed-1)
+  - [🐛 Fixed](#-fixed-3)
   - [📌 Good to know](#-good-to-know-5)
   - [🔁 How it works](#-how-it-works-2)
 
@@ -156,7 +176,7 @@
 
 - 2b3e244: 🩹 A whole release without help
 
-  - [🐛 Fixed](#-fixed-2)
+  - [🐛 Fixed](#-fixed-4)
   - [🔒 Stricter guard](#-stricter-guard)
   - [🔁 How it works](#-how-it-works-3)
 
