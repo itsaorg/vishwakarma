@@ -1,13 +1,14 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import type { Board, Card } from "../types/index.js";
 import { plain } from "./card.js";
+import { withLock } from "./lock.js";
 import { assertClaimable, assertMove, isHeld, parseStatus } from "./status.js";
 
 const fileSchema = z.looseObject({
@@ -66,24 +67,22 @@ export function localBoard(root: string): Board {
     return { data, task };
   };
   const change = (card: number, edit: (task: Task) => void): void => {
-    mkdirSync(path.dirname(file), { recursive: true });
-    try {
-      writeFileSync(lock, String(process.pid), { flag: "wx" });
-    } catch {
-      throw new CliError(
-        `${lock} exists, so another agent is changing the tasks.`,
-        ExitCode.blocked,
-      );
-    }
-    try {
+    // Without the file there is nothing to lock.
+    read(card);
+    withLock(lock, (isMine) => {
       const { data, task } = read(card);
       edit(task);
-      const partial = `${file}.partial`;
-      writeFileSync(partial, `${JSON.stringify(data, null, 2)}\n`);
-      renameSync(partial, file);
-    } finally {
-      rmSync(lock, { force: true });
-    }
+      const partial = `${file}.${String(process.pid)}.partial`;
+      try {
+        writeFileSync(partial, `${JSON.stringify(data, null, 2)}\n`);
+        if (!isMine()) {
+          throw new CliError(`${lock} was taken over. Run this again.`, ExitCode.blocked);
+        }
+        renameSync(partial, file);
+      } finally {
+        rmSync(partial, { force: true });
+      }
+    });
   };
   return {
     status: (card) => parseStatus(read(card).task.status),
