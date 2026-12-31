@@ -4,6 +4,7 @@
 import { byPriority, matches } from "../board/card.js";
 import { parseStatus } from "../board/status.js";
 import { CliError } from "../cli/cli-error.js";
+import { resolveLogin } from "../github/client.js";
 import type { Card, CardFilter, CliContext, CommandResult } from "../types/index.js";
 import { cardNumber, openBoard } from "./github.js";
 
@@ -19,6 +20,7 @@ export function cardList(
   {
     ifChanged,
     status,
+    assignee,
     ...rest
   }: Omit<CardFilter, "status"> & {
     status?: string;
@@ -26,7 +28,11 @@ export function cardList(
   },
   context: CliContext,
 ): CommandResult {
-  const filter: CardFilter = { ...rest, ...(status ? { status: parseStatus(status) } : {}) };
+  const filter: CardFilter = {
+    ...rest,
+    ...(status ? { status: parseStatus(status) } : {}),
+    ...(assignee === undefined ? {} : { assignee: resolveLogin(context, assignee) }),
+  };
   const { cards, etag } = openBoard(context).list(filter.status === "done", ifChanged);
   if (!cards) {
     return { data: { changed: false, etag }, text: ["Nothing changed on the board."] };

@@ -20,6 +20,7 @@ const pullSchema = z.object({
   isCrossRepository: z.boolean().optional(),
   baseRefName: z.string(),
   mergeStateStatus: z.string(),
+  mergeable: z.string().optional(),
   reviewDecision: z.string().nullable(),
   author: z.object({ login: z.string() }).nullable(),
   statusCheckRollup: z
@@ -71,6 +72,14 @@ export function checkState(pull: Pull): CheckState {
 /** Whether a pull request must take in its base branch first. */
 export const isBehind = ({ mergeStateStatus }: Pull): boolean =>
   ["BEHIND", "DIRTY"].includes(mergeStateStatus);
+
+/** Whether Git cannot merge the base branch by itself. Null while GitHub still works that out. */
+export const hasConflict = ({ mergeStateStatus, mergeable }: Pull): boolean | null =>
+  mergeStateStatus === "DIRTY" || mergeable === "CONFLICTING"
+    ? true
+    : mergeable === "UNKNOWN" || mergeStateStatus === "UNKNOWN"
+      ? null
+      : false;
 
 /** Refuses to merge a pull request that is not ready for it. */
 export function assertMergeable(repo: GhRunner, pull: Pull, request: MergeRequest): void {

@@ -67,6 +67,20 @@ describe("gh:issue:list", () => {
     );
   });
 
+  it("lists only the cards of one person, whatever the case of the login", async () => {
+    const mine = { ...item(1), assignees: ["Ana"] };
+    const { server } = board([[mine, item(2), { ...item(3), assignees: ["bo", "ana"] }]]);
+    const withMe: Server = (call, body) =>
+      call === "GET user" ? { login: "ana" } : server(call, body);
+    for (const login of ["@me", "ANA"]) {
+      const { data } = await vk([LIST, "--assignee", login], withMe, files);
+      expect(data.cards).toMatchObject([{ number: 1 }, { number: 3 }]);
+    }
+    const wrong = await vk([LIST, "--assignee", "a b"], withMe, files);
+    expect(wrong.data.error?.message).toMatch(/not a login/);
+    expect((await vk([LIST, "--assignee", ""], withMe, files)).code).toBe(1);
+  });
+
   it("filters, and reads closed issues only for done", async () => {
     const cards = [
       item(1, { Status: "🚦 Ready", Role: "🔨 role:shilpi" }),
