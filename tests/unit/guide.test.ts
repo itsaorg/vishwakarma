@@ -359,6 +359,8 @@ describe("the scripts of the guide", () => {
     });
     chmodSync(path.join(folder, "bin", "git"), 0o755);
     const script = [
+      // The tests can run in CI themselves.
+      "unset CI",
       'PATH="$PWD/bin:$PATH"',
       ". ./guide.sh",
       "git status -- 'a b'",
