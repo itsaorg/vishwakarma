@@ -1,6 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
+import path from "node:path";
 import { githubBoard } from "../board/github.js";
 import { localBoard } from "../board/local.js";
 import { assertClaimable, assertMove, parseStatus } from "../board/status.js";
@@ -106,6 +107,20 @@ export async function labelSync(
   return { data, text: [`Made ${String(changes.length)} label changes.`] };
 }
 
+/**
+ * The folder whose `.agents/tasks.json` counts. Git checks the file out in every worktree, so all
+ * of them use the one of the main checkout. A worktree of a bare repo has none, and uses its own.
+ */
+function boardRoot(context: CliContext, root: string): string {
+  const args = ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"];
+  const { code, stdout } = context.exec("git", [...args, "--show-prefix"], root);
+  const [own, common, prefix = ""] = stdout.split(/\r?\n/);
+  if (code !== 0 || !own || !common || own === common || path.basename(common) !== ".git") {
+    return root;
+  }
+  return path.join(path.dirname(common), prefix);
+}
+
 /** GitHub when the repo is there, `.agents/tasks.json` otherwise. `name` is another repo of the owner. */
 export function openBoard(context: CliContext, name?: string): Board {
   const root = findRepoRoot(context.cwd);
@@ -116,7 +131,7 @@ export function openBoard(context: CliContext, name?: string): Board {
     remote.code !== 0 ||
     parseGithubRemote(remote.stdout) === null;
   if (local) {
-    return localBoard(root);
+    return localBoard(boardRoot(context, root));
   }
   const repo = openGithub(context);
   return githubBoard(name ? { ...repo, repo: name } : repo);
