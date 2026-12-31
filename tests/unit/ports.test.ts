@@ -17,8 +17,8 @@ const users = (pattern: RegExp, ...allowed: RegExp[]): string[] =>
 
 describe("the ports", () => {
   // The installers and the doctor look for the programs themselves. The reporter hides their
-  // private output.
-  const programs = [/^installers\//, /^doctor\/checks\.ts$/, /^output\/reporter\.ts$/];
+  // private output. The guide reads the commands that people type.
+  const programs = [/^guide\//, /^installers\//, /^doctor\/checks\.ts$/, /^output\/reporter\.ts$/];
 
   it("lets only the Git adapter run git", () => {
     expect(users(/["']git["']/, /^vcs\/git\.ts$/, ...programs)).toEqual([]);
