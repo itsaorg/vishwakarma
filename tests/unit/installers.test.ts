@@ -53,7 +53,7 @@ function machine(
     },
     run: (command) => {
       ran.push(command);
-      if (manager) {
+      if (manager && command[0] !== "npm") {
         const name = command[manager.install("?").indexOf("?")];
         if (name) installed.add(name);
       }
