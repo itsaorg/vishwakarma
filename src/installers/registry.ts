@@ -3,6 +3,7 @@
 
 import { agyCli } from "./ai-agents/agy-cli.js";
 import { agyDesktop } from "./ai-agents/agy-desktop.js";
+import { barbarik } from "./ai-agents/barbarik.js";
 import { blender } from "./creative/blender.js";
 import { brave } from "./dev-apps/brave.js";
 import { cCpp } from "./runtimes/c-cpp.js";
@@ -52,6 +53,7 @@ export const INSTALLERS: readonly Installer[] = [
   claudeCli,
   agyCli,
   grokBuild,
+  barbarik,
   claudeDesktop,
   agyDesktop,
   grokBot,

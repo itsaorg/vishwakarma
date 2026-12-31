@@ -28,7 +28,10 @@ function lateFolders({ env, home, platform }: CliContext): string[] {
 /** Finds a command on PATH, or in a folder that will be on PATH in the next terminal. */
 export function locate(context: CliContext, command: string): string | null {
   const separator = context.platform === "win32" ? ";" : ":";
-  const folders = [...pathFolders(context.env, context.platform), ...lateFolders(context)];
+  // npm puts this folder first while a script runs. Its programs belong to one repo.
+  const folders = [...pathFolders(context.env, context.platform), ...lateFolders(context)].filter(
+    (folder) => !/[\\/]node_modules[\\/]\.bin[\\/]?$/.test(folder),
+  );
   return findCommand({ PATH: folders.join(separator) }, context.platform, command);
 }
 

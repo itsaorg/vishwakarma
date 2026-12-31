@@ -1,10 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { readFileSync, realpathSync, statSync } from "node:fs";
-
-/** npm's own launchers are a few hundred bytes. A real program is far larger. */
-const MAX_LAUNCHER_BYTES = 64 * 1024;
+import { readLauncher } from "./is-from-package.js";
 
 /**
  * Tells xAI's `grok` from the community packages that use the same command name.
@@ -12,9 +9,7 @@ const MAX_LAUNCHER_BYTES = 64 * 1024;
  */
 export function isXaiGrok(file: string): boolean {
   try {
-    const real = realpathSync(file);
-    const text =
-      statSync(real).size <= MAX_LAUNCHER_BYTES ? `${real}\n${readFileSync(real, "utf8")}` : real;
+    const text = readLauncher(file);
     return !/node_modules/.test(text) || /node_modules[\\/]+@xai-official[\\/]/.test(text);
   } catch {
     return false;

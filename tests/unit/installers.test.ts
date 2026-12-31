@@ -53,7 +53,7 @@ function machine(
     },
     run: (command) => {
       ran.push(command);
-      if (manager) {
+      if (manager && command[0] !== "npm") {
         const name = command[manager.install("?").indexOf("?")];
         if (name) installed.add(name);
       }
@@ -92,6 +92,7 @@ describe("registry", () => {
       [
         ...["git", "git-flow", "gh", "github-desktop", "node", "uv", "python", "rust", "c-cpp"],
         ...["docker", "docker-compose", "docker-desktop", "claude-cli", "agy-cli", "grok-build"],
+        "barbarik",
         ...["claude-desktop", "agy-desktop", "grok-bot", "grok-desktop", "vscode", "postman"],
         ...["mongodb-compass", "brave", "blender", "davinci-resolve", "kaggle", "local-llm"],
         ...["local-image-gen", "local-video-gen", "local-media-edit", "local-audio-gen"],
@@ -102,7 +103,7 @@ describe("registry", () => {
   it("installs only the base set unless more is asked for", () => {
     const ids = (profile: "none" | "base" | "full", extra: string[] = []) =>
       selectInstallers(profile, extra).map(({ id }) => id);
-    expect(ids("base")).toEqual(["node", "git", "git-flow", "gh", "uv", "python"]);
+    expect(ids("base")).toEqual(["node", "git", "git-flow", "gh", "uv", "python", "barbarik"]);
     expect(ids("base", ["rust"])).toContain("rust");
     expect(ids("none", ["kaggle"])).toEqual(["uv", "kaggle"]);
     expect(ids("full")).toHaveLength(INSTALLERS.length);
@@ -392,6 +393,48 @@ describe("updating", () => {
     const results = await runInstallers(tools, "update", context);
     expect(results.map(({ status }) => status)).toEqual(["updated", "manual", "missing"]);
     expect(ran).toEqual([[path.join(folder, "claude.exe"), "update"]]);
+  });
+});
+
+describe("Barbarik", () => {
+  /** A folder as npm leaves it, with a launcher for `brk`. */
+  const npmFolder = (name: string) =>
+    tempTree({
+      "brk.cmd": `"%dp0%\\node_modules\\${name}\\dist\\cli\\main.js"`,
+      "npm.cmd": "",
+      "node_modules/npm/bin/npm-cli.js": "",
+    });
+  const act = async (action: "install" | "update", PATH: string) => {
+    const { context, ran } = machine(winget, "win32", {}, { env: { PATH } });
+    const [result] = await runInstallers([getInstaller("barbarik")], action, context);
+    return { result, ran: ran.map((command) => command.slice(2).join(" ")) };
+  };
+  const command = "install --global @itsaorg/barbarik@latest";
+
+  it("installs it with npm, and says what comes next", async () => {
+    const { result, ran } = await act("install", npmFolder("brk-of-somebody-else"));
+    expect(ran).toEqual([command]);
+    expect(result).toMatchObject({
+      status: "installed",
+      notes: [expect.stringContaining("brk setup")],
+    });
+  });
+
+  it("leaves it when it is there, and updates it", async () => {
+    const folder = npmFolder("@itsaorg/barbarik");
+    expect(await act("install", folder)).toMatchObject({ result: { status: "present" }, ran: [] });
+    expect(await act("update", folder)).toMatchObject({
+      result: { status: "updated" },
+      ran: [command],
+    });
+  });
+
+  it("does not take the copy of a repo for one of the machine", async () => {
+    const root = tempTree({
+      "node_modules/.bin/brk.cmd": "node_modules/@itsaorg/barbarik/dist",
+    });
+    const { result } = await act("update", path.join(root, "node_modules", ".bin"));
+    expect(result?.status).toBe("missing");
   });
 });
 
