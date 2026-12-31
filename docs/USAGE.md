@@ -440,7 +440,7 @@ To watch the board, pass the `etag` of one list to the next with `--if-changed`.
 { "ok": true, "changed": false, "etag": "W1sib3Jnc", "warnings": [] }
 ```
 
-`gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
+`gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`. When GitHub fails halfway, `vk` takes the claim back. If it cannot do that either, the next claim after ten minutes clears the leftover.
 
 ## 🐙 GitHub settings as code
 
