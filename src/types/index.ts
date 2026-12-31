@@ -71,6 +71,7 @@ export interface GlobalOptions {
   json: boolean;
   dryRun: boolean;
   verbose: boolean;
+  quiet?: boolean;
 }
 
 /** Everything a command needs from the outside world. */
@@ -80,6 +81,10 @@ export interface CliContext {
   platform: NodeJS.Platform;
   /** True when a person can answer a prompt. */
   interactive: boolean;
+  /** True when stderr is a terminal, so a person sees each step. */
+  terminal?: boolean;
+  /** Says what a long command waits for. `runCli` fills it in. */
+  progress?: (text: string) => void;
   exec: Exec;
   run: Run;
   /** Runs one command line of the repo's own config in the system shell. */

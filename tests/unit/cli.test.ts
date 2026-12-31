@@ -24,7 +24,7 @@ describe("runCli", () => {
     });
     expect(await runCli(["info", "--json", "--verbose"], context)).toBe(0);
     expect(json(context.out())).toMatchObject({ ok: true, mode: "local-only" });
-    expect(context.err()).toMatch(/^vk .*\nWarning: .*disagree/);
+    expect(context.err()).toMatch(/^ℹ️ {2}vk .*\n🔎 git .*\nWarning: .*disagree/);
   });
 
   it("prints readable lines without --json", async () => {
