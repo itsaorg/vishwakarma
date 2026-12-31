@@ -9,7 +9,7 @@ import { outdated } from "../npm/outdated.js";
 import type { CommandResult, FlowBranch, FlowContext } from "../types/index.js";
 import { compareVersions, maxVersion } from "../util/version.js";
 import { issueInName, issueNumber, readIssue, saveIssue } from "./issue.js";
-import { assertClean, git, gitOk, gitRun, worktreeFolder } from "./repo.js";
+import { assertClean, git, gitOk, gitRun, worktreeFolder, worktrees } from "./repo.js";
 
 /** Checks the issue of a new branch. `false` means that the branch has none on purpose. */
 function checkIssue(flow: FlowContext, name: string, given?: string | false): number | null {
@@ -50,6 +50,26 @@ function assertUpToDate({ cli, root }: FlowContext): void {
   }
 }
 
+/**
+ * Makes the worktree of a new branch. Git makes the branch first, so without this a folder that
+ * cannot be made would leave a branch behind, and the next try would be refused.
+ */
+function addWorktree(flow: FlowContext, branch: string, folder: string, from: string): void {
+  try {
+    git(flow, ["worktree", "add", "--quiet", "--no-track", "-b", branch, folder, from]);
+  } catch (error) {
+    const ref = `refs/heads/${branch}`;
+    const tip = flow.cli.exec("git", ["rev-parse", "--verify", "-q", ref], flow.root).stdout.trim();
+    // With the old value, Git deletes the branch only while nobody has committed to it. A
+    // branch that another process made in the meantime and checked out stays as well.
+    const used = worktrees(flow).some((item) => item.branch === branch);
+    if (tip && !used && tip === git(flow, ["rev-parse", `${from}^{commit}`])) {
+      flow.cli.exec("git", ["update-ref", "-d", ref, tip], flow.root);
+    }
+    throw error;
+  }
+}
+
 /** `vk gf:<type>:start`: a new branch, in this checkout or in its own worktree. */
 export function startBranch(
   flow: FlowContext,
@@ -87,7 +107,7 @@ export function startBranch(
   }
   if (!options.dryRun) {
     if (worktree) {
-      git(flow, ["worktree", "add", "--quiet", "--no-track", "-b", branch, folder, from]);
+      addWorktree(flow, branch, folder, from);
     } else {
       git(flow, ["switch", "--quiet", "--no-track", "-c", branch, from]);
     }

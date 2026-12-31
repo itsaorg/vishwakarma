@@ -1,7 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { tempTree } from "../helpers.js";
@@ -39,6 +39,23 @@ describe("start", () => {
     const second = await vk(["gf:feature:start", "two", "--worktree"], folder);
     expect(second.data.path).toBe(path.join(path.dirname(folder), "two"));
     expect(git(root, "branch", "--show-current")).toBe("develop");
+  });
+
+  it("leaves no branch when the worktree cannot be made, so the next try works", async () => {
+    const { root, vk } = setup("local");
+    const folder = path.join(path.dirname(root), "worktrees", "app", "feature", "one");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "mine"), "kept");
+    const failed = await vk(["gf:feature:start", "one", "--worktree"]);
+    expect([failed.code, failed.data.error?.message]).toEqual([
+      1,
+      expect.stringMatching(/already exists/),
+    ]);
+    expect(branches(root)).toEqual(["develop", "main"]);
+    expect(readFileSync(path.join(folder, "mine"), "utf8")).toBe("kept");
+    rmSync(path.join(folder, "mine"));
+    expect((await vk(["gf:feature:start", "one", "--worktree"])).code).toBe(0);
+    expect(git(folder, "branch", "--show-current")).toBe("feature/one");
   });
 
   it("uses the configured folder, and refuses one inside a repo", async () => {
