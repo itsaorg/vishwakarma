@@ -412,7 +412,7 @@ vk gh:issue:claim 12 --agent claude --role shilpi --json
 vk gh:issue:move 12 --status in-review --dry-run
 ```
 
-The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `list`, `view`, `claim` and `move`:
+The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `list`, `view`, `claim` and `move`. All worktrees of a repo share the file of the main checkout:
 
 ```json
 { "tasks": [{ "id": 12, "title": "Add login", "status": "ready" }] }
