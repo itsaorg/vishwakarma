@@ -4,7 +4,8 @@
 import { byPriority, matches } from "../board/card.js";
 import { parseStatus } from "../board/status.js";
 import { CliError } from "../cli/cli-error.js";
-import type { Card, CardFilter, CliContext, CommandResult } from "../types/index.js";
+import { resolveLogin } from "../github/client.js";
+import type { Card, CardFilter, ClaimDetails, CliContext, CommandResult } from "../types/index.js";
 import { cardNumber, openBoard } from "./github.js";
 
 /** One line about a card, for people. */
@@ -14,11 +15,21 @@ function describe(card: Card): string {
   return `${status.padEnd(11)} ${repo ?? ""}#${String(number)} ${title}${extra ? ` (${extra})` : ""}`;
 }
 
+/** Who has a card, on which device, and whether the agent still shows up. */
+function describeClaim(agent: string, claim: ClaimDetails | null): string {
+  const device = claim?.device ? ` on ${claim.device}` : "";
+  const lease = claim?.expiresAt
+    ? `, lease ${claim.expired ? "ended" : "ends"} at ${claim.expiresAt}`
+    : "";
+  return `Claimed by ${agent}${device}${lease}`;
+}
+
 /** `vk gh:issue:list` */
 export function cardList(
   {
     ifChanged,
     status,
+    assignee,
     ...rest
   }: Omit<CardFilter, "status"> & {
     status?: string;
@@ -26,7 +37,11 @@ export function cardList(
   },
   context: CliContext,
 ): CommandResult {
-  const filter: CardFilter = { ...rest, ...(status ? { status: parseStatus(status) } : {}) };
+  const filter: CardFilter = {
+    ...rest,
+    ...(status ? { status: parseStatus(status) } : {}),
+    ...(assignee === undefined ? {} : { assignee: resolveLogin(context, assignee) }),
+  };
   const { cards, etag } = openBoard(context).list(filter.status === "done", ifChanged);
   if (!cards) {
     return { data: { changed: false, etag }, text: ["Nothing changed on the board."] };
@@ -53,7 +68,7 @@ export function cardView(
     text: [
       describe(card),
       ...(card.url ? [card.url] : []),
-      ...(card.claimedBy ? [`Claimed by ${card.claimedBy}`] : []),
+      ...(card.claimedBy ? [describeClaim(card.claimedBy, card.claim)] : []),
       ...(card.body ? ["", card.body] : []),
     ],
   };

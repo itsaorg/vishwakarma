@@ -69,7 +69,7 @@ async function followRun(
     if (waited >= minutes * 60_000) {
       throw new CliError(`${run.url} did not finish in ${String(minutes)} minutes.`);
     }
-    repo.context.stderr(`${now.status}: ${now.url}\n`);
+    repo.context.progress?.(`${now.status}: ${now.url}`);
     await repo.context.sleep(POLL_MS);
     now = viewRun(repo, run.databaseId);
   }

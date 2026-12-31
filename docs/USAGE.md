@@ -44,6 +44,19 @@ The JSON always has `ok` and `warnings`. When a command fails it has `error.mess
 
 Exit codes are `0` for success, `1` for an error, and `2` when a policy or somebody else's work is in the way.
 
+### See what it does
+
+In a terminal, each command starts with a box, shows the programs it runs, and ends with a box that has the result and the time. All of it goes to stderr, so a pipe gets only the result.
+
+| Option      | What it shows                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| None        | The boxes, the steps and the result                                                               |
+| `--verbose` | Also every quick question to Git, GitHub and the system, with its time, exit code and output      |
+| `--quiet`   | Only the result. A program that `vk` starts, such as `git push`, still shows its own output       |
+| `--json`    | One JSON object on stdout, without boxes. It can be used together with `--verbose`                |
+
+In CI and without a terminal there are no boxes. `vk` hides tokens and passwords in what it shows, and never shows the output of a sign-in check.
+
 ## 🩺 Check a machine
 
 ```bash
@@ -100,6 +113,18 @@ flowchart LR
 | Local AI   | `local-llm`, `local-image-gen`, `local-video-gen`, `local-media-edit`, `local-audio-gen`               |
 
 An install that would leave less than 5 GB of free disk space is refused. A tool with the status `manual` has no installer for this system, so the result gives its download page.
+
+### Sign in to the tools
+
+```bash
+vk machine signin
+vk machine signin claude-cli
+vk machine signin --check --json
+```
+
+This shows whether `gh`, `claude-cli`, `agy-cli` and `grok-build` are signed in. In a terminal it then opens the sign-in of each installed tool that is not, and checks again. The tool itself does the sign-in, so `vk` never sees a password or a token, and it does not print the account.
+
+With `--check`, `--dry-run` or `--json`, and without a terminal, it opens nothing. The exit code is `2` while a tool is not signed in. Grok Build has no command that tells, so its status is `unknown`.
 
 ## 🔑 SSH key and signed commits
 
@@ -287,6 +312,7 @@ vk gh:issue:seed --dir issues --yes --json
 vk gh:milestone:ensure v1.1.0 --due 2027-01-31
 vk gh:milestone:ensure v1.1.0 --copy-from other-repo --yes
 vk gh:comment:create 12 --body-file comment.md
+vk gh:pr:list --assignee @me
 vk gh:pr:checks 34 --watch
 vk gh:pr:edit 34 --title "feat: add login" --body-file pr.md
 vk gh:pr:assign 34 ana bo
@@ -320,6 +346,8 @@ People cannot sign in yet.
 ```
 
 It checks every file, label, milestone and field before it creates the first issue. Run it again after a failure: an issue with the same title is used again, and only its empty board fields are filled in. The output says which issues it reused.
+
+`gh:pr:list` shows the open pull requests of the repo, with their checks, review and conflicts. It takes `--assignee`, `--author` and `--reviewer`, and `@me` is the account that is signed in.
 
 `gh:issue:create` also prints a branch name for `gf:feature:start`. `gh:pr:checks` and `gh:run:watch` exit with `1` when something failed, so a script can wait for them.
 
@@ -404,15 +432,19 @@ vk gh:project:init --yes --json
 vk gh:issue:list
 vk gh:issue:list --status ready --role shilpi --json
 vk gh:issue:list --status done --repo app
+vk gh:issue:list --assignee @me
 vk gh:issue:list --if-changed W1sib3Jnc --json
 vk gh:issue:view 12
 vk gh:issue:view 12 --repo app --json
 vk gh:issue:move 12 --status ready
 vk gh:issue:claim 12 --agent claude --role shilpi --json
+vk gh:issue:claim 12 --agent claude --lease 30 --json
+vk gh:issue:renew 12 --claim 0b9d1c1e-7a52-4d0c-9f39-3f4f6a1f2b11
+vk gh:issue:claim 12 --agent agy --lease 30 --take-over
 vk gh:issue:move 12 --status in-review --dry-run
 ```
 
-The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `list`, `view`, `claim` and `move`:
+The board is built from `.github/project.json`, or from a built-in one. A repo without GitHub uses `.agents/tasks.json` for `list`, `view`, `claim` and `move`. All worktrees of a repo share the file of the main checkout:
 
 ```json
 { "tasks": [{ "id": 12, "title": "Add login", "status": "ready" }] }
@@ -440,7 +472,23 @@ To watch the board, pass the `etag` of one list to the next with `--if-changed`.
 { "ok": true, "changed": false, "etag": "W1sib3Jnc", "warnings": [] }
 ```
 
-`gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`.
+`gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`. When GitHub fails halfway, `vk` takes the claim back. If it cannot do that either, the next claim after ten minutes clears the leftover.
+
+### A claim that ends by itself
+
+A claim with `--lease <minutes>` ends when its agent stops renewing it. `gh:issue:claim` prints the `claim.id`, and `gh:issue:renew` takes it. Renew about three times per lease. Exit code `2` means that the claim no longer counts, so the agent has to stop. Without `--lease` a claim never ends, as before.
+
+```mermaid
+flowchart LR
+    C["claim --lease 30"] --> W["Work"]
+    W --> R{"renew"}
+    R -- "0" --> W
+    R -- "2" --> S["Stop"]
+    W -- "agent is gone" --> E["Lease ends"]
+    E --> T["claim --take-over"]
+```
+
+`--take-over` claims a card in progress whose lease has ended. It never touches the branch or the worktree of the old agent. `gh:issue:view` shows the claim with its device and when it ends. The device is a random name such as `device-3fa1c09b`, kept in `~/.vishwakarma/device`, because everybody can read a claim. `--device` sets another one.
 
 ## 🐙 GitHub settings as code
 

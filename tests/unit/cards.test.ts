@@ -67,6 +67,20 @@ describe("gh:issue:list", () => {
     );
   });
 
+  it("lists only the cards of one person, whatever the case of the login", async () => {
+    const mine = { ...item(1), assignees: ["Ana"] };
+    const { server } = board([[mine, item(2), { ...item(3), assignees: ["bo", "ana"] }]]);
+    const withMe: Server = (call, body) =>
+      call === "GET user" ? { login: "ana" } : server(call, body);
+    for (const login of ["@me", "ANA"]) {
+      const { data } = await vk([LIST, "--assignee", login], withMe, files);
+      expect(data.cards).toMatchObject([{ number: 1 }, { number: 3 }]);
+    }
+    const wrong = await vk([LIST, "--assignee", "a b"], withMe, files);
+    expect(wrong.data.error?.message).toMatch(/not a login/);
+    expect((await vk([LIST, "--assignee", ""], withMe, files)).code).toBe(1);
+  });
+
   it("filters, and reads closed issues only for done", async () => {
     const cards = [
       item(1, { Status: "🚦 Ready", Role: "🔨 role:shilpi" }),
@@ -163,7 +177,15 @@ describe("gh:issue:view", () => {
       asked.push(body.variables ?? call);
       return call.startsWith("graphql")
         ? { data: { repository: { issue: found } } }
-        : [{ id: 1, body: "<!-- vk-claim agent=agy id=1 -->", author_association: "OWNER" }];
+        : [
+            {
+              id: 1,
+              body: "<!-- vk-claim agent=agy id=1 -->",
+              author_association: "OWNER",
+              created_at: "2026-12-30T10:00:00Z",
+              updated_at: "2026-12-30T10:00:00Z",
+            },
+          ];
     };
 
   it("shows a card, its text and who claimed it, also from another repo", async () => {
@@ -183,6 +205,16 @@ describe("gh:issue:view", () => {
       assignees: ["ana"],
       body: "Text",
       claimedBy: "agy",
+      claim: {
+        id: "1",
+        agent: "agy",
+        device: null,
+        lease: null,
+        claimedAt: "2026-12-30T10:00:00.000Z",
+        seenAt: "2026-12-30T10:00:00.000Z",
+        expiresAt: null,
+        expired: false,
+      },
     });
     await vk(["gh:issue:view", "5", "--repo", "web"], server(issue(1), asked), files);
     expect(asked).toContainEqual({ owner: "acme", name: "web", number: 5 });

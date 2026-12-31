@@ -26,6 +26,7 @@ process.exitCode = local
       env: process.env,
       platform: process.platform,
       interactive: process.stdin.isTTY && process.stderr.isTTY && !process.env.CI,
+      terminal: process.stderr.isTTY && !process.env.CI,
       exec,
       run,
       shell,

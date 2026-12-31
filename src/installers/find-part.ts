@@ -17,7 +17,10 @@ function lateFolders({ env, home, platform }: CliContext): string[] {
     binFolder(home),
     oldBinFolder(home),
     ...(platform === "win32" && env.LOCALAPPDATA
-      ? [path.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Links")]
+      ? [
+          path.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Links"),
+          path.join(env.LOCALAPPDATA, "agy", "bin"),
+        ]
       : []),
   ];
 }

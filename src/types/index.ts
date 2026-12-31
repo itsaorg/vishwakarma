@@ -71,6 +71,7 @@ export interface GlobalOptions {
   json: boolean;
   dryRun: boolean;
   verbose: boolean;
+  quiet?: boolean;
 }
 
 /** Everything a command needs from the outside world. */
@@ -80,6 +81,10 @@ export interface CliContext {
   platform: NodeJS.Platform;
   /** True when a person can answer a prompt. */
   interactive: boolean;
+  /** True when stderr is a terminal, so a person sees each step. */
+  terminal?: boolean;
+  /** Says what a long command waits for. `runCli` fills it in. */
+  progress?: (text: string) => void;
   exec: Exec;
   run: Run;
   /** Runs one command line of the repo's own config in the system shell. */
@@ -271,6 +276,26 @@ export interface PartResult {
   detail: string;
 }
 
+/** How a person signs in to a tool. The tool does all of it, so `vk` never sees a secret. */
+export interface SignInSpec {
+  /** Opens the sign-in of the tool. */
+  login: [string, ...string[]];
+  /** Arguments that end with 0 when somebody is signed in. Left out when the tool has none. */
+  check?: string[];
+  /** Refuses a command of the same name from somebody else. */
+  genuine?: (file: string) => boolean;
+}
+
+/** Whether a tool is signed in. */
+export interface SignInResult {
+  id: string;
+  title: string;
+  status: "signed-in" | "signed-out" | "unknown" | "missing";
+  detail: string;
+  /** What a person can run to sign in. */
+  command: string;
+}
+
 /** The facts about one tool. `defineInstaller` turns them into an installer. */
 export interface InstallerSpec {
   id: string;
@@ -283,6 +308,7 @@ export interface InstallerSpec {
   /** Skipped on a machine below this tier. */
   minTier?: ModelTier;
   parts: (context: InstallContext) => ToolPart[];
+  signIn?: SignInSpec;
   /** What a person should know. Shown once, when the tool is installed. */
   notes?: (context: InstallContext) => string[];
 }
@@ -510,6 +536,25 @@ export type CardStatus = "backlog" | "ready" | "in-progress" | "in-review" | "bl
 export interface ClaimRequest {
   agent: string;
   role?: string | undefined;
+  /** Name of the device, for people who look at the card. */
+  device: string;
+  /** Minutes until the claim runs out, unless it is renewed. Null means never. */
+  lease: number | null;
+  /** Also claims a card in progress whose lease ran out. */
+  takeOver: boolean;
+}
+
+/** One claim on a card. */
+export interface ClaimDetails {
+  id: string;
+  agent: string;
+  device: string | null;
+  lease: number | null;
+  claimedAt: string;
+  /** When the agent last renewed the claim. */
+  seenAt: string;
+  expiresAt: string | null;
+  expired: boolean;
 }
 
 /** One issue on the board, or one task without GitHub. */
@@ -534,6 +579,8 @@ export interface CardDetails extends Card {
   body: string;
   /** The agent whose claim counts, or null when nobody has it. */
   claimedBy: string | null;
+  /** That claim, or null when nobody has the card or an older vk claimed it in a local file. */
+  claim: ClaimDetails | null;
 }
 
 /** Which cards to list. */
@@ -542,6 +589,15 @@ export interface CardFilter {
   role?: string;
   agent?: string;
   repo?: string;
+  /** A login on GitHub. */
+  assignee?: string;
+}
+
+/** Which open pull requests to list. Each one is a login, or `@me`. */
+export interface PullFilter {
+  assignee?: string;
+  author?: string;
+  reviewer?: string;
 }
 
 /** The cards of the board. `cards` is null when nothing changed since the ETag. */
@@ -554,7 +610,9 @@ export interface CardList {
 /** Where cards live: a GitHub Project, or `.agents/tasks.json` without GitHub. */
 export interface Board {
   /** Claims a card that is ready. Throws with exit code 2 when somebody else was first. */
-  claim: (card: number, request: ClaimRequest) => void;
+  claim: (card: number, request: ClaimRequest) => ClaimDetails;
+  /** Tells that the agent still works. Throws with exit code 2 when the claim no longer counts. */
+  renew: (card: number, id: string) => ClaimDetails;
   /** Moves a card, when the state machine allows it. */
   move: (card: number, status: CardStatus) => void;
   status: (card: number) => CardStatus;

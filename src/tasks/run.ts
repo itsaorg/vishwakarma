@@ -10,7 +10,6 @@ import { quoteArg } from "./quote.js";
 /** Runs command lines in order, and stops at the first one that fails. */
 export function runCommands(commands: string[], root: string, context: CliContext): void {
   for (const command of commands) {
-    context.stderr(`> ${command}\n`);
     const code = context.shell(command, root);
     if (code !== 0) {
       throw new CliError(

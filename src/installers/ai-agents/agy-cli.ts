@@ -16,4 +16,5 @@ export const agyCli = defineInstaller({
       page: "https://antigravity.google/product/antigravity-cli",
     },
   ],
+  signIn: { login: ["agy", "login"], check: ["login", "--status"] },
 });

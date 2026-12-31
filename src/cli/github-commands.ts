@@ -11,9 +11,10 @@ import {
   move,
   orgAudit,
   orgRuleset,
+  renew,
 } from "../commands/github.js";
 import { codeowners } from "../github/codeowners.js";
-import type { ClaimRequest, CliContext, Runner } from "../types/index.js";
+import type { CliContext, Runner } from "../types/index.js";
 import { askConfirm } from "./prompts.js";
 
 /** Adds the `gh:*` commands. */
@@ -47,6 +48,7 @@ export function addGithubCommands(program: Command, context: CliContext, run: Ru
     .option("--role <role>", "Only cards with this role, for example shilpi")
     .option("--agent <id>", "Only cards with this agent, for example claude")
     .option("--repo <name>", "Only cards of this repo")
+    .option("--assignee <login>", "Only cards of this person. @me is you")
     .option(
       "--if-changed <etag>",
       "The etag of an earlier list. Asks for the cards only if they changed",
@@ -66,9 +68,20 @@ export function addGithubCommands(program: Command, context: CliContext, run: Ru
     .argument("<number>")
     .requiredOption("--agent <id>", "Who claims it, for example claude")
     .option("--role <role>", "The role, for example shilpi")
+    .option("--lease <minutes>", "Let the claim end after this time, unless it is renewed")
+    .option("--device <name>", "A name for this device. Everybody can read it")
+    .option("--take-over", "Also claim a card in progress whose lease has ended", false)
     .description("Claim a card that is ready. Exits with 2 when somebody was first")
-    .action((card: string, request: ClaimRequest) =>
+    .action((card: string, request: Parameters<typeof claim>[1]) =>
       run((options) => claim(card, request, context, options)),
+    );
+  program
+    .command("gh:issue:renew")
+    .argument("<number>")
+    .requiredOption("--claim <id>", "The claim.id that gh:issue:claim gave")
+    .description("Keep a claim with a lease. Exits with 2 when the claim no longer counts")
+    .action((card: string, request: { claim: string }) =>
+      run((options) => renew(card, request.claim, context, options)),
     );
   program
     .command("gh:issue:move")
