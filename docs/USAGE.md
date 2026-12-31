@@ -7,6 +7,7 @@
 - [⚙️ vk.json](#️-vkjson)
 - [▶️ Tasks](#️-tasks)
 - [🪝 Hooks and guards](#-hooks-and-guards)
+- [📥 Get a repo](#-get-a-repo)
 - [🔧 Git commands](#-git-commands)
 - [🌿 Git Flow](#-git-flow)
 - [🔀 Pull requests, runs and issues](#-pull-requests-runs-and-issues)
@@ -231,6 +232,30 @@ flowchart LR
     Q -- yes --> X["Refused, exit code 2"]
     Q -- no --> R["Commands of the repo"]
 ```
+
+## 📥 Get a repo
+
+```bash
+vk vcs clone acme/app
+vk vcs clone acme/app my-folder --branch main
+vk vcs clone https://gitlab.com/acme/app.git --dry-run
+npx @itsaorg/vishwakarma vcs clone acme/app
+```
+
+`vk vcs clone` replaces `git clone`. It starts on `develop` when the repo has one, uses the commit template of the repo, and adds the [hooks](#-hooks-and-guards) when the repo has a `vk.json`. The last line works without `vk` on the machine.
+
+```mermaid
+flowchart LR
+    C["Clone"] --> D["Switch to develop"]
+    D --> H["Commit template and hooks"]
+    H --> Q{"Is a person there?"}
+    Q -- yes --> S["Offer to run the setup"]
+    Q -- no --> N["Name the next command"]
+```
+
+- The setup comes from the repo, so it runs only after a yes in a terminal. Read it first when you do not know the repo.
+- A folder that holds files is never touched. When the clone fails, no folder stays behind.
+- An address with a password or token in it is refused, because Git would keep it in the repo.
 
 ## 🔧 Git commands
 

@@ -4,11 +4,15 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
-import type { CliContext, HookFile, HookName } from "../types/index.js";
+import type { CliContext, HookFile, HookName, VkConfig } from "../types/index.js";
 import { isRecord, readJson } from "../util/read-json.js";
 import { createGit } from "../vcs/git.js";
 
 export const HOOKS: readonly HookName[] = ["pre-commit", "commit-msg", "pre-push"];
+
+/** Two hooks also guard the branches. commit-msg only does something when the repo has commands. */
+export const neededHooks = (config: VkConfig | null): HookName[] =>
+  HOOKS.filter((hook) => hook !== "commit-msg" || config?.hooks[hook]?.length);
 
 /** The command in a hook file. Only commit-msg passes on what Git gives it: the message file. */
 export const hookCommand = (hook: HookName): string =>
@@ -27,7 +31,7 @@ exit 1
 `;
 
 /** Whether this is a Node repo that uses Husky. */
-function usesHusky(root: string): boolean {
+export function usesHusky(root: string): boolean {
   const pkg = readJson(path.join(root, "package.json"));
   const names = isRecord(pkg) ? [pkg.devDependencies, pkg.dependencies] : [];
   return names.some((group) => isRecord(group) && "husky" in group);
