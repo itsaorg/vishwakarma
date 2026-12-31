@@ -120,6 +120,52 @@ export interface LocalInstall {
   version: string;
 }
 
+/** The vk version of a command that somebody typed. */
+export interface Advice {
+  /** The arguments for vk. */
+  vk: string[];
+  /** Whether it does the same, so vk can offer to run it. */
+  exact: boolean;
+  why: string;
+  /** Set when it belongs in another folder than the current one. */
+  folder?: string;
+}
+
+/** What the command guide needs to know about a repo. */
+export interface GuideRepo {
+  current: () => { branch: string; type: FlowType | null };
+  flowOf: (branch: string) => { type: FlowType; name: string } | null;
+  isMerging: () => boolean;
+}
+
+/** One command in a line of a shell. */
+export interface ShellCommand {
+  words: string[];
+  cwd: string;
+}
+
+/** A file that loads the command guide. */
+export interface GuideTarget {
+  title: string;
+  file: string;
+  /** Why the guide cannot go in there, or null. */
+  problem: string | null;
+}
+
+/** A hook in the settings of Claude Code. */
+export interface ClaudeHook {
+  type: string;
+  if?: string;
+  command?: string;
+  args?: string[];
+  timeout?: number;
+}
+
+/** The part of the settings of Claude Code that vk changes. */
+export interface ClaudeSettings {
+  hooks?: Record<string, { matcher?: string; hooks: ClaudeHook[] }[]>;
+}
+
 /** What `vk alias remove` did, or would do, with the old `devenv` command. */
 export interface AliasResult {
   status: "removed" | "unchanged";

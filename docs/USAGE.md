@@ -8,6 +8,7 @@
 - [▶️ Tasks](#️-tasks)
 - [🪝 Hooks and guards](#-hooks-and-guards)
 - [📥 Get a repo](#-get-a-repo)
+- [👉 Command guide](#-command-guide)
 - [🔧 Git commands](#-git-commands)
 - [🌿 Git Flow](#-git-flow)
 - [🔀 Pull requests, runs and issues](#-pull-requests-runs-and-issues)
@@ -258,6 +259,40 @@ flowchart LR
 - The setup comes from the repo, so it runs only after a yes in a terminal. Read it first when you do not know the repo.
 - A folder that holds files is never touched. When the clone fails, no folder stays behind.
 - An address with a password or token in it is refused, because Git would keep it in the repo.
+
+## 👉 Command guide
+
+```bash
+vk guide status
+vk guide on
+vk guide off
+```
+
+`vk guide on` shows the `vk` command when somebody types the `git` or `gh` one out of habit. It needs a `vk` that is installed for the whole machine.
+
+```mermaid
+flowchart LR
+    T["git commit -m ..."] --> Q{"Is there a vk version?"}
+    Q -- no --> R["Runs as typed"]
+    Q -- yes --> P{"Who typed it?"}
+    P -- "a person" --> A["Shows the vk command and offers to run it"]
+    P -- "Claude Code" --> S["Stops it and names the vk command"]
+```
+
+| Typed                                                   | Guided to                                                |
+| ------------------------------------------------------- | -------------------------------------------------------- |
+| `git clone`, `gh repo clone`                            | `vk vcs clone`                                           |
+| `git commit`, `git pull`                                | `vk git:commit`, `vk git:pull`                           |
+| `git push`, `gh pr create` on a Git Flow branch         | `vk gf:<type>:publish`                                   |
+| `git switch -c feature/...`, `git checkout -b`          | `vk gf:<type>:start`                                     |
+| `gh pr merge`                                           | `vk gh:pr:review:merge`                                  |
+| `gh issue create`, `gh pr comment`, `gh issue comment`  | `vk gh:issue:create`, `vk gh:comment:create`             |
+
+- Everything else runs as typed: `git status`, `git log`, `git diff`, and options that `vk` does not have, such as `git commit --amend`. So does every command in a repo without a `vk.json`, except for a clone.
+- `command git commit` skips the guide once, in Bash, Zsh and PowerShell.
+- It works in Bash, Zsh, PowerShell and Claude Code. It adds one line to each shell profile, and a hook to `~/.claude/settings.json`. `vk guide off` takes them out and leaves the rest of each file as it was.
+- VS Code, GitHub Desktop, npm, CI and scripts call Git themselves, so they never see the guide. It ends no program.
+- When Windows does not let PowerShell load a profile, `vk` says which setting that needs, and changes nothing there.
 
 ## 🔧 Git commands
 

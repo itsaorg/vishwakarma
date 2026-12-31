@@ -1,10 +1,12 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
+import path from "node:path";
 import { Command, CommanderError } from "commander";
 import { removeOldAlias } from "../commands/alias.js";
 import { initConfig, migrateConfig, validateConfig } from "../commands/config.js";
 import { doctor, machineProfile } from "../commands/doctor.js";
+import { guideOff, guideOn, guideStatus } from "../commands/guide.js";
 import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
 import { machineSignin } from "../commands/machine-signin.js";
@@ -18,7 +20,8 @@ import type {
   SshRequest,
 } from "../types/index.js";
 import { createReporter } from "../output/reporter.js";
-import { ownVersion } from "../util/own-package.js";
+import { askGuide } from "../guide/ask.js";
+import { ownRoot, ownVersion } from "../util/own-package.js";
 import { CliError } from "./cli-error.js";
 import { addGithubCommands } from "./github-commands.js";
 import { addGithubWorkCommands } from "./github-work-commands.js";
@@ -152,6 +155,21 @@ export function createProgram(base: CliContext): {
     .command("remove")
     .description("Remove the devenv command vk 0.2 could add")
     .action(() => run((options) => removeOldAlias(context, options, askConfirm)));
+  const guide = program
+    .command("guide")
+    .description("Show the vk command when somebody types the git or gh one");
+  guide
+    .command("on")
+    .description("Guide Bash, Zsh, PowerShell and Claude Code on this machine")
+    .action(() => run((options) => guideOn(context, options, askConfirm)));
+  guide
+    .command("off")
+    .description("Take the guide out of every file again")
+    .action(() => run((options) => guideOff(context, options, askConfirm)));
+  guide
+    .command("status")
+    .description("Show where the guide is on")
+    .action(() => run(() => guideStatus(context)));
   addVcsCommands(program, context, run);
   addRepoCommands(program, context, run);
   addGithubCommands(program, context, run);
@@ -176,6 +194,10 @@ function fail(context: CliContext, json: boolean, error: unknown): number {
 
 /** Runs the CLI with the arguments after `vk` and returns the exit code. */
 export async function runCli(args: string[], context: CliContext): Promise<number> {
+  if (args[0] === "guide" && (args[1] === "check" || args[1] === "hook")) {
+    const main = path.join(ownRoot, "dist", "cli", "main.js");
+    return askGuide(args.slice(1), context, askConfirm, main);
+  }
   const { program, exitCode, finish } = createProgram(context);
   try {
     let argv = args;

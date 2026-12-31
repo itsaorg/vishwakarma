@@ -21,7 +21,8 @@ const handedOff = process.env[HANDOFF_ENV] !== undefined;
 // Commands started from here may run in another repo, which has its own pinned copy.
 Reflect.deleteProperty(process.env, HANDOFF_ENV);
 
-const local = handedOff ? null : findLocalInstall(process.cwd(), ownRoot);
+// The guide belongs to the machine, and an older copy in a repo may not know it.
+const local = handedOff || args[0] === "guide" ? null : findLocalInstall(process.cwd(), ownRoot);
 process.exitCode = local
   ? runLocal(local, args, process.env)
   : await runCli(args, {
