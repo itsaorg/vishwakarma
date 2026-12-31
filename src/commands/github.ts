@@ -3,6 +3,7 @@
 
 import path from "node:path";
 import { githubBoard } from "../board/github.js";
+import { assertExpired, deviceId, leaseMinutes, lost } from "../board/lease.js";
 import { localBoard } from "../board/local.js";
 import { assertClaimable, assertMove, parseStatus } from "../board/status.js";
 import { allowed, NOTHING, type Confirm } from "../cli/allowed.js";
@@ -15,7 +16,7 @@ import { applyBoard, findProject, planBoard, readBoardSpec } from "../github/pro
 import { parseGithubRemote } from "../mode/detect.js";
 import type {
   Board,
-  ClaimRequest,
+  ClaimDetails,
   CliContext,
   CommandResult,
   GlobalOptions,
@@ -145,28 +146,85 @@ export function cardNumber(text: string): number {
   return Number(text);
 }
 
+/** What `vk gh:issue:claim` was asked for. */
+interface ClaimOptions {
+  agent: string;
+  role?: string;
+  device?: string;
+  lease?: string;
+  takeOver?: boolean;
+}
+
 /** `vk gh:issue:claim` */
 export function claim(
   text: string,
-  request: ClaimRequest,
+  { agent, role, device, lease, takeOver = false }: ClaimOptions,
   context: CliContext,
   options: GlobalOptions,
 ): CommandResult {
   const card = cardNumber(text);
-  for (const value of [request.agent, request.role ?? "x"]) {
+  for (const value of [agent, role ?? "x", device ?? "x"]) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) {
       throw new CliError(`"${value}" must use lowercase letters, digits and single dashes.`);
     }
   }
+  const minutes = lease === undefined ? null : leaseMinutes(lease);
+  const board = openBoard(context);
+  const data = { card, agent, role, status: "in-progress", dryRun: options.dryRun };
+  if (options.dryRun) {
+    const status = board.status(card);
+    if (takeOver && status !== "ready") {
+      assertExpired(card, status, board.view(card).claim);
+    } else {
+      assertClaimable(status);
+    }
+    return { data, text: [`Would claim ${text} for ${agent}.`] };
+  }
+  const made = board.claim(card, {
+    agent,
+    role,
+    device: device ?? deviceId(context.home),
+    lease: minutes,
+    takeOver,
+  });
+  return {
+    data: { ...data, claim: made },
+    text: [`Claimed ${text} for ${agent}.`, ...hint(card, made)],
+  };
+}
+
+/** How to keep a claim that can run out. */
+const hint = (card: number, { id, expiresAt }: ClaimDetails): string[] =>
+  expiresAt
+    ? [`It ends at ${expiresAt}. Renew it with: vk gh:issue:renew ${String(card)} --claim ${id}`]
+    : [];
+
+/** `vk gh:issue:renew`: a sign of life from the agent that has the card. */
+export function renew(
+  text: string,
+  id: string,
+  context: CliContext,
+  options: GlobalOptions,
+): CommandResult {
+  const card = cardNumber(text);
+  if (!/^[\w-]{1,64}$/.test(id)) {
+    throw new CliError(`"${id}" is not the id of a claim.`);
+  }
   const board = openBoard(context);
   if (options.dryRun) {
-    assertClaimable(board.status(card));
-  } else {
-    board.claim(card, request);
+    const { claim: now } = board.view(card);
+    if (now?.id !== id) {
+      throw lost(card);
+    }
+    return {
+      data: { card, claim: now, dryRun: true },
+      text: [`Would renew the claim on ${text}.`],
+    };
   }
+  const made = board.renew(card, id);
   return {
-    data: { card, ...request, status: "in-progress", dryRun: options.dryRun },
-    text: [`${options.dryRun ? "Would claim" : "Claimed"} ${text} for ${request.agent}.`],
+    data: { card, claim: made, dryRun: false },
+    text: [`Renewed the claim on ${text}. It ends at ${made.expiresAt ?? "no fixed time"}.`],
   };
 }
 

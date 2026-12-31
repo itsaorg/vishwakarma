@@ -536,6 +536,25 @@ export type CardStatus = "backlog" | "ready" | "in-progress" | "in-review" | "bl
 export interface ClaimRequest {
   agent: string;
   role?: string | undefined;
+  /** Name of the device, for people who look at the card. */
+  device: string;
+  /** Minutes until the claim runs out, unless it is renewed. Null means never. */
+  lease: number | null;
+  /** Also claims a card in progress whose lease ran out. */
+  takeOver: boolean;
+}
+
+/** One claim on a card. */
+export interface ClaimDetails {
+  id: string;
+  agent: string;
+  device: string | null;
+  lease: number | null;
+  claimedAt: string;
+  /** When the agent last renewed the claim. */
+  seenAt: string;
+  expiresAt: string | null;
+  expired: boolean;
 }
 
 /** One issue on the board, or one task without GitHub. */
@@ -560,6 +579,8 @@ export interface CardDetails extends Card {
   body: string;
   /** The agent whose claim counts, or null when nobody has it. */
   claimedBy: string | null;
+  /** That claim, or null when nobody has the card or an older vk claimed it in a local file. */
+  claim: ClaimDetails | null;
 }
 
 /** Which cards to list. */
@@ -589,7 +610,9 @@ export interface CardList {
 /** Where cards live: a GitHub Project, or `.agents/tasks.json` without GitHub. */
 export interface Board {
   /** Claims a card that is ready. Throws with exit code 2 when somebody else was first. */
-  claim: (card: number, request: ClaimRequest) => void;
+  claim: (card: number, request: ClaimRequest) => ClaimDetails;
+  /** Tells that the agent still works. Throws with exit code 2 when the claim no longer counts. */
+  renew: (card: number, id: string) => ClaimDetails;
   /** Moves a card, when the state machine allows it. */
   move: (card: number, status: CardStatus) => void;
   status: (card: number) => CardStatus;

@@ -438,6 +438,9 @@ vk gh:issue:view 12
 vk gh:issue:view 12 --repo app --json
 vk gh:issue:move 12 --status ready
 vk gh:issue:claim 12 --agent claude --role shilpi --json
+vk gh:issue:claim 12 --agent claude --lease 30 --json
+vk gh:issue:renew 12 --claim 0b9d1c1e-7a52-4d0c-9f39-3f4f6a1f2b11
+vk gh:issue:claim 12 --agent agy --lease 30 --take-over
 vk gh:issue:move 12 --status in-review --dry-run
 ```
 
@@ -470,6 +473,22 @@ To watch the board, pass the `etag` of one list to the next with `--if-changed`.
 ```
 
 `gh:issue:move` also puts an issue on the board when it is not there yet. Every open card can also go to `blocked`, and from there to `backlog`, `ready` or `in-progress`. When two agents claim the same card, the earliest claim comment wins and the other one gets exit code `2`. When GitHub fails halfway, `vk` takes the claim back. If it cannot do that either, the next claim after ten minutes clears the leftover.
+
+### A claim that ends by itself
+
+A claim with `--lease <minutes>` ends when its agent stops renewing it. `gh:issue:claim` prints the `claim.id`, and `gh:issue:renew` takes it. Renew about three times per lease. Exit code `2` means that the claim no longer counts, so the agent has to stop. Without `--lease` a claim never ends, as before.
+
+```mermaid
+flowchart LR
+    C["claim --lease 30"] --> W["Work"]
+    W --> R{"renew"}
+    R -- "0" --> W
+    R -- "2" --> S["Stop"]
+    W -- "agent is gone" --> E["Lease ends"]
+    E --> T["claim --take-over"]
+```
+
+`--take-over` claims a card in progress whose lease has ended. It never touches the branch or the worktree of the old agent. `gh:issue:view` shows the claim with its device and when it ends. The device is a random name such as `device-3fa1c09b`, kept in `~/.vishwakarma/device`, because everybody can read a claim. `--device` sets another one.
 
 ## 🐙 GitHub settings as code
 

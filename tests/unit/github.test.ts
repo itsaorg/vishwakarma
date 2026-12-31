@@ -181,6 +181,33 @@ describe("claims in .agents/tasks.json", () => {
     expect(read(first.root)).toMatchObject({ tasks: [{ status: "ready", agent: null }] });
   });
 
+  it("renews, takes over and shows a claim with a lease", async () => {
+    const root = tempTree({ ".git/HEAD": "", ...files });
+    const cwd = { cwd: root };
+    const run = (...args: string[]) => vk(args, none, {}, cwd);
+    const file = path.join(root, ".agents/tasks.json");
+    type Data = { tasks: { claim?: { id: string; seen: number } }[] };
+    const task = () => (JSON.parse(readFileSync(file, "utf8")) as Data).tasks[0];
+    const claim = ["gh:issue:claim", "1", "--agent"];
+    await run(...claim, "claude", "--lease", "30", "--device", "laptop");
+    const id = task()?.claim?.id ?? "";
+    expect((await run("gh:issue:renew", "1", "--claim", id, "--dry-run")).code).toBe(0);
+    expect((await run("gh:issue:renew", "1", "--claim", id)).code).toBe(0);
+    expect((await run("gh:issue:renew", "1", "--claim", "x", "--dry-run")).code).toBe(2);
+    expect((await run(...claim, "agy", "--take-over")).code).toBe(2);
+    const text = readFileSync(file, "utf8");
+    writeFileSync(file, text.replace(/"seen": \d+/, `"seen": ${String(Date.now() - 31 * 60_000)}`));
+    const shown = await run("gh:issue:view", "1");
+    expect(shown.data.card).toMatchObject({ claim: { device: "laptop", expired: true } });
+    expect((await run(...claim, "agy", "--take-over", "--dry-run")).code).toBe(0);
+    expect((await run(...claim, "agy", "--take-over")).code).toBe(0);
+    expect((await run("gh:issue:renew", "1", "--claim", id)).code).toBe(2);
+    const second = task()?.claim?.id ?? "";
+    expect((await run("gh:issue:renew", "1", "--claim", second)).code).toBe(1);
+    await run("gh:issue:move", "1", "--status", "ready");
+    expect(task()).not.toHaveProperty("claim");
+  });
+
   it("backs off while another agent holds the lock, and reports bad input", async () => {
     const locked = { ...files, ".agents/tasks.json.lock": "1" };
     const args = ["gh:issue:claim", "1", "--agent", "agy"];
@@ -235,12 +262,13 @@ describe("claims on GitHub", () => {
       body: string;
       author_association: string;
       created_at: string;
+      updated_at: string;
     }[] = [];
     const state = { status, comments, fields: [] as unknown[] };
     const add = (body: string, author_association = "MEMBER", minutesAgo = 0) => {
       const id = next++;
       const created_at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
-      comments.push({ id, body, author_association, created_at });
+      comments.push({ id, body, author_association, created_at, updated_at: created_at });
       return id;
     };
     const select = (name: string, options: string[]) => ({
@@ -287,6 +315,12 @@ describe("claims on GitHub", () => {
         const id = add(String(body.body));
         if (race && !race.early) add(claim(race.agent));
         return comments.find((entry) => entry.id === id);
+      }
+      if (call.startsWith("PATCH repos/acme/app/issues/comments/")) {
+        const found = comments.find(({ id }) => call.endsWith(String(id)));
+        if (!found) return undefined;
+        Object.assign(found, { body: String(body.body), updated_at: new Date().toISOString() });
+        return found;
       }
       if (call.startsWith("DELETE repos/acme/app/issues/comments/")) {
         comments.splice(
@@ -395,6 +429,105 @@ describe("claims on GitHub", () => {
     expect((await vk(args, server)).code).toBe(0);
     expect(state.comments).toHaveLength(1);
     expect(state.comments[0]).not.toBe(left);
+  });
+
+  const lease = [...args, "--lease", "30"];
+  const takeOver = ["gh:issue:claim", "5", "--agent", "agy", "--take-over"];
+  const renew = (id: string) => ["gh:issue:renew", "5", "--claim", id];
+  /** Moves every comment into the past. */
+  const age = ({ comments }: ReturnType<typeof github>["state"], minutes: number) => {
+    for (const entry of comments) {
+      entry.updated_at = new Date(Date.parse(entry.updated_at) - minutes * 60_000).toISOString();
+      entry.created_at = new Date(Date.parse(entry.created_at) - minutes * 60_000).toISOString();
+    }
+  };
+  const idOf = (data: object) => (data as { claim: { id: string } }).claim.id;
+
+  it("renews a claim with a lease, and names the device without the computer", async () => {
+    const { server, state } = github(STATUSES.ready.label);
+    const home = tempTree();
+    const { data } = await vk(lease, server, {}, { home });
+    expect(data.claim).toMatchObject({ agent: "claude", lease: 30, expired: false });
+    const device = readFileSync(path.join(home, ".vishwakarma/device"), "utf8").trim();
+    expect(device).toMatch(/^device-[\da-f]{8}$/);
+    expect(state.comments[0]?.body).toContain(`<!-- vk-lease device=${device} minutes=30`);
+    age(state, 20);
+    const renewed = await vk(renew(idOf(data)), server);
+    expect([renewed.code, renewed.writes]).toEqual([
+      0,
+      [`PATCH repos/acme/app/issues/comments/${String(state.comments[0]?.id)}`],
+    ]);
+    expect(state.comments[0]?.body).toContain("renewed=1 -->");
+    age(state, 20);
+    expect((await vk(takeOver, server)).code).toBe(2);
+    expect((await vk(renew("other"), server)).code).toBe(2);
+    expect((await vk(renew("a b"), server)).code).toBe(1);
+  });
+
+  it("takes over a card only when its lease has ended, and tells the old agent", async () => {
+    const { server, state } = github(STATUSES.ready.label);
+    const { data } = await vk(lease, server);
+    expect((await vk(takeOver, server)).data.error?.message).toMatch(/claude still works/);
+    age(state, 31);
+    expect((await vk(["gh:issue:claim", "5", "--agent", "agy"], server)).code).toBe(2);
+    const taken = await vk(takeOver, server);
+    expect(taken.code).toBe(0);
+    expect(state.comments).toHaveLength(1);
+    expect(state.comments[0]?.body).toContain("agent=agy");
+    const old = await vk(renew(idOf(data)), server);
+    expect([old.code, old.writes]).toEqual([2, []]);
+    // The new claim has no lease, so nobody can take it over or renew it.
+    age(state, 9999);
+    expect((await vk(takeOver, server)).data.error?.message).toMatch(/has no lease/);
+    expect((await vk(renew(idOf(taken.data)), server)).code).toBe(1);
+  });
+
+  it("gives the card to one of two agents that take over, or to the one that came back", async () => {
+    const other = "<!-- vk-claim agent=grok id=grok -->";
+    for (const [came, body] of [
+      ["grok", other],
+      ["claude", null],
+    ] as const) {
+      const { server, state, add } = github(STATUSES.ready.label);
+      await vk(lease, server);
+      age(state, 31);
+      const first = state.comments[0];
+      const race: Server = (call, sent) => {
+        if (call.startsWith("POST") && body) add(body);
+        if (call.startsWith("POST") && !body && first) first.updated_at = new Date().toISOString();
+        return server(call, sent);
+      };
+      const { code, data } = await vk(takeOver, race);
+      expect([code, data.error?.message]).toEqual([2, expect.stringContaining(`by ${came}`)]);
+      expect(state.comments.some((entry) => entry.body.includes("agent=agy"))).toBe(false);
+      expect(state.status).toBe(STATUSES["in-progress"].label);
+    }
+  });
+
+  it("tells an agent whose comment goes away while it renews", async () => {
+    const { server, state } = github(STATUSES.ready.label);
+    const { data } = await vk(lease, server);
+    const gone: Server = (call, body) => {
+      if (call.startsWith("PATCH")) state.comments.splice(0);
+      return server(call, body);
+    };
+    expect((await vk(renew(idOf(data)), gone)).code).toBe(2);
+  });
+
+  it("refuses a bad lease or device, and writes nothing with --dry-run", async () => {
+    const { server, state } = github(STATUSES.ready.label);
+    for (const bad of [
+      ["--lease", "0"],
+      ["--lease", "1441"],
+      ["--lease", "x"],
+      ["--device", "My PC"],
+    ]) {
+      expect((await vk([...args, ...bad], server)).code).toBe(1);
+    }
+    const home = tempTree();
+    expect((await vk([...lease, "--dry-run"], server, {}, { home })).writes).toEqual([]);
+    expect(existsSync(path.join(home, ".vishwakarma"))).toBe(false);
+    expect(state.comments).toEqual([]);
   });
 
   it("refuses a card that is not ready, and one that is not on the board", async () => {

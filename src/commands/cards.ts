@@ -5,7 +5,7 @@ import { byPriority, matches } from "../board/card.js";
 import { parseStatus } from "../board/status.js";
 import { CliError } from "../cli/cli-error.js";
 import { resolveLogin } from "../github/client.js";
-import type { Card, CardFilter, CliContext, CommandResult } from "../types/index.js";
+import type { Card, CardFilter, ClaimDetails, CliContext, CommandResult } from "../types/index.js";
 import { cardNumber, openBoard } from "./github.js";
 
 /** One line about a card, for people. */
@@ -13,6 +13,15 @@ function describe(card: Card): string {
   const { repo, number, title, status, priority, role, agent } = card;
   const extra = [priority, role, agent].filter(Boolean).join(", ");
   return `${status.padEnd(11)} ${repo ?? ""}#${String(number)} ${title}${extra ? ` (${extra})` : ""}`;
+}
+
+/** Who has a card, on which device, and whether the agent still shows up. */
+function describeClaim(agent: string, claim: ClaimDetails | null): string {
+  const device = claim?.device ? ` on ${claim.device}` : "";
+  const lease = claim?.expiresAt
+    ? `, lease ${claim.expired ? "ended" : "ends"} at ${claim.expiresAt}`
+    : "";
+  return `Claimed by ${agent}${device}${lease}`;
 }
 
 /** `vk gh:issue:list` */
@@ -59,7 +68,7 @@ export function cardView(
     text: [
       describe(card),
       ...(card.url ? [card.url] : []),
-      ...(card.claimedBy ? [`Claimed by ${card.claimedBy}`] : []),
+      ...(card.claimedBy ? [describeClaim(card.claimedBy, card.claim)] : []),
       ...(card.body ? ["", card.body] : []),
     ],
   };
