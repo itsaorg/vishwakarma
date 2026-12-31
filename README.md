@@ -33,6 +33,7 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | `vk machine ssh`                                                                  | Create an SSH key, sign commits with it and add it to GitHub                                   |
 | `vk machine profile`                                                              | Show the hardware and the size of local models that fit                                        |
 | `vk config init`, `validate`, `schema`, `migrate`                                 | Create, check or move `.vishwakarma/vk.json`                                                   |
+| `vk vcs clone`                                                                    | Clone a repo, and set up its branches and hooks                                                |
 | `vk setup`, `check`, `build`, `test`, `dev`, `run <task>`                         | Run the tasks of the repo, in any language                                                     |
 | `vk clean <paths>`                                                                | Delete build output that Git ignores                                                           |
 | `vk hook install`, `run`                                                          | Guard `main` and `develop`, and run the hooks of the repo                                      |
