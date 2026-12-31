@@ -7,6 +7,7 @@ import { initConfig, migrateConfig, validateConfig } from "../commands/config.js
 import { doctor, machineProfile } from "../commands/doctor.js";
 import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
+import { machineSignin } from "../commands/machine-signin.js";
 import { machineSsh } from "../commands/machine-ssh.js";
 import { buildJsonSchema } from "../config/schema.js";
 import type {
@@ -101,6 +102,15 @@ export function createProgram(context: CliContext): {
       run((options) =>
         machineSsh(request, context, options, { text: askText, confirm: askConfirm }),
       ),
+    );
+
+  machineCommand
+    .command("signin")
+    .argument("[tools...]", "gh, claude-cli, agy-cli or grok-build. Without any: all of them")
+    .option("--check", "Only show which tools are signed in", false)
+    .description("Sign in to the installed tools. Exits with 2 while one is not signed in")
+    .action((ids: string[], request: { check: boolean }) =>
+      run((options) => machineSignin(ids, request, context, options, askConfirm)),
     );
 
   const config = program.command("config").description("Create, check or move vk.json");

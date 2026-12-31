@@ -271,6 +271,26 @@ export interface PartResult {
   detail: string;
 }
 
+/** How a person signs in to a tool. The tool does all of it, so `vk` never sees a secret. */
+export interface SignInSpec {
+  /** Opens the sign-in of the tool. */
+  login: [string, ...string[]];
+  /** Arguments that end with 0 when somebody is signed in. Left out when the tool has none. */
+  check?: string[];
+  /** Refuses a command of the same name from somebody else. */
+  genuine?: (file: string) => boolean;
+}
+
+/** Whether a tool is signed in. */
+export interface SignInResult {
+  id: string;
+  title: string;
+  status: "signed-in" | "signed-out" | "unknown" | "missing";
+  detail: string;
+  /** What a person can run to sign in. */
+  command: string;
+}
+
 /** The facts about one tool. `defineInstaller` turns them into an installer. */
 export interface InstallerSpec {
   id: string;
@@ -283,6 +303,7 @@ export interface InstallerSpec {
   /** Skipped on a machine below this tier. */
   minTier?: ModelTier;
   parts: (context: InstallContext) => ToolPart[];
+  signIn?: SignInSpec;
   /** What a person should know. Shown once, when the tool is installed. */
   notes?: (context: InstallContext) => string[];
 }
