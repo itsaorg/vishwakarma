@@ -55,7 +55,10 @@ export async function machine(
     throw new CliError(`"${profile}" is not a profile. Use base or full.`);
   }
   const { config, warnings } = loadConfig(findRepoRoot(cli.cwd));
-  const chosen = select(action, ids, profile, config?.tools ?? []);
+  const named = [...ids, ...(config?.tools ?? [])];
+  const chosen = select(action, ids, profile, config?.tools ?? []).filter(
+    ({ id, forPeople }) => !forPeople || !cli.env.CI || named.includes(id),
+  );
   const context: InstallContext = {
     cli,
     options,

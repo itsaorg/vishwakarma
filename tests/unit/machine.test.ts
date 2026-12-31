@@ -55,9 +55,15 @@ describe("vk machine install and update", () => {
     const { context } = windows({
       cwd: tempTree({ ".vishwakarma/vk.json": { name: "a", tools: ["postman"] } }),
     });
-    const { data } = await machine("install", { ids: [], profile: "base" }, context, dry, never);
-    const ids = (data.results as { id: string }[]).map(({ id }) => id);
-    expect(ids).toEqual(["node", "git", "git-flow", "gh", "uv", "python", "postman"]);
+    const plan = async (...ids: string[]) => {
+      const { data } = await machine("install", { ids, profile: "base" }, context, dry, never);
+      return (data.results as { id: string }[]).map(({ id }) => id);
+    };
+    const base = ["node", "git", "git-flow", "gh", "uv", "python"];
+    expect(await plan()).toEqual([...base, "barbarik", "postman"]);
+    context.env.CI = "true";
+    expect(await plan()).toEqual([...base, "postman"]);
+    expect(await plan("barbarik")).toEqual(["node", "barbarik"]);
   });
 
   it("needs --yes without a terminal, and refuses an unknown profile", async () => {

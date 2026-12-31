@@ -249,6 +249,8 @@ export interface ToolPart {
   vendor?: VendorId;
   /** Arguments for `uv` that install and update it. */
   uv?: { install: string[]; update: string[] };
+  /** A package that npm installs for the whole machine. */
+  npm?: string;
   /** The program's own update command. */
   selfUpdate?: [string, ...string[]];
   /** Where a person gets it when nothing else works. */
@@ -305,6 +307,8 @@ export interface InstallerSpec {
   title: string;
   /** Part of the base set, which installs without being asked for by name. */
   base?: boolean;
+  /** Left out in CI, unless somebody names it or the repo lists it. */
+  forPeople?: boolean;
   /** Installers that must run first. */
   needs?: string[];
   /** Skipped on a machine below this tier. */

@@ -89,7 +89,9 @@ vk machine update
 vk machine update gh --yes --json
 ```
 
-Without tool names, `install` takes the base set and the `tools` in `vk.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv` and `python`.
+Without tool names, `install` takes the base set and the `tools` in `vk.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv`, `python` and `barbarik`.
+
+`barbarik` is [`brk`](https://github.com/itsaorg/barbarik), which runs the coding agents. npm installs it for the whole machine. In CI it is left out, unless you name it or `vk.json` lists it. Run `brk setup` afterwards.
 
 ```mermaid
 flowchart LR
@@ -106,7 +108,7 @@ flowchart LR
 | VCS        | `git`, `git-flow`, `gh`, `github-desktop`                                                              |
 | Runtimes   | `node`, `uv`, `python`, `rust`, `c-cpp`                                                                |
 | Containers | `docker`, `docker-compose`, `docker-desktop`                                                           |
-| AI agents  | `claude-cli`, `agy-cli`, `grok-build`, `claude-desktop`, `agy-desktop`, `grok-bot`, `grok-desktop`     |
+| AI agents  | `barbarik`, `claude-cli`, `agy-cli`, `grok-build`, `claude-desktop`, `agy-desktop`, `grok-bot`, `grok-desktop` |
 | Dev apps   | `vscode`, `postman`, `mongodb-compass`, `brave`                                                        |
 | Creative   | `blender`, `davinci-resolve`                                                                           |
 | Data       | `kaggle`                                                                                               |
