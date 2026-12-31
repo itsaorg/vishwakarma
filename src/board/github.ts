@@ -103,10 +103,17 @@ const commentSchema = z.object({
   id: z.int(),
   body: z.string(),
   author_association: z.string(),
+  created_at: z.string(),
 });
+type Claim = { comment: number; agent: string; id: string; at: number };
 const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
 const CLAIM = /<!-- vk-claim agent=(\S+) id=(\S+) -->/;
 const RELEASE = "<!-- vk-release -->";
+/**
+ * A claim takes seconds. A card that is still ready this long after its claim comment belongs to
+ * nobody: GitHub failed halfway, or somebody dragged the card back on the board.
+ */
+const LEFTOVER_MS = 10 * 60_000;
 
 /** The board of a repo on GitHub. A claim is a comment, and the earliest one wins. */
 export function githubBoard(repo: GithubRepo): Board {
@@ -155,22 +162,26 @@ export function githubBoard(repo: GithubRepo): Board {
     return { item, status, labels: issue.labels.nodes.map(({ name }) => name) };
   };
 
-  /** The claim that counts: the earliest one after the last release, from a trusted account. */
-  const activeClaim = (card: number) => {
+  /** The claims since the last release, from trusted accounts. The first one counts. */
+  const claimsOf = (card: number): Claim[] => {
     const url = `${base}/${String(card)}/comments?per_page=100`;
     const comments = restList(repo, url, commentSchema)
       .filter(({ author_association: role }) => TRUSTED.includes(role))
       .sort((a, b) => a.id - b.id);
-    let claim: { agent: string; id: string } | null = null;
-    for (const { body } of comments) {
+    let claims: Claim[] = [];
+    for (const { id: comment, body, created_at: at } of comments) {
       const [, agent, id] = CLAIM.exec(body) ?? [];
       if (body.includes(RELEASE)) {
-        claim = null;
-      } else if (!claim && agent && id) {
-        claim = { agent, id };
+        claims = [];
+      } else if (agent && id) {
+        claims.push({ comment, agent, id, at: Date.parse(at) });
       }
     }
-    return claim;
+    return claims;
+  };
+
+  const uncomment = (comment: number): void => {
+    rest(repo, "DELETE", `${base}/comments/${String(comment)}`);
   };
 
   /** Sets a single-select field, when the board has that option. */
@@ -224,9 +235,31 @@ export function githubBoard(repo: GithubRepo): Board {
     swapLabel(card, current.labels, "status", status);
   };
 
-  const comment = (card: number, body: string): number => {
+  const comment = (card: number, body: string): { id: number; at: number } => {
     const made = rest(repo, "POST", `${base}/${String(card)}/comments`, { body });
-    return z.object({ id: z.int() }).parse(JSON.parse(made)).id;
+    const { id, created_at: at } = commentSchema
+      .pick({ id: true, created_at: true })
+      .parse(JSON.parse(made));
+    return { id, at: Date.parse(at) };
+  };
+
+  /**
+   * Gives a card back after a claim that failed halfway. The comment goes last: until then nobody
+   * else can claim the card. Without an answer from GitHub, the next claim clears the leftover.
+   */
+  const undoClaim = (card: number, mine: number, won: boolean): void => {
+    try {
+      // Before the claim has won, the status can be the work of the agent that did win.
+      const now = won ? read(card) : null;
+      if (now?.status === "in-progress") {
+        setStatus(card, now, "ready");
+      }
+      uncomment(mine);
+    } catch {
+      repo.context.stderr(
+        `The claim could not be undone. If the card stays in progress, run: vk gh:issue:move ${String(card)} --status ready\n`,
+      );
+    }
   };
 
   return {
@@ -255,7 +288,7 @@ export function githubBoard(repo: GithubRepo): Board {
         labels: issue.labels.nodes.map(({ name }) => name),
         assignees: issue.assignees.nodes.map(({ login }) => login),
         body: issue.body,
-        claimedBy: activeClaim(card)?.agent ?? null,
+        claimedBy: claimsOf(card)[0]?.agent ?? null,
       };
     },
     claim: (card, { agent, role }) => {
@@ -263,7 +296,8 @@ export function githubBoard(repo: GithubRepo): Board {
       assertClaimable(current.status);
       const taken = (by: string): CliError =>
         new CliError(`Issue ${String(card)} is already claimed by ${by}.`, ExitCode.blocked);
-      const before = activeClaim(card);
+      const isLeftover = (claim: Claim, now: number): boolean => now - claim.at > LEFTOVER_MS;
+      const before = claimsOf(card).find((claim) => !isLeftover(claim, Date.now()));
       if (before) {
         throw taken(before.agent);
       }
@@ -272,26 +306,40 @@ export function githubBoard(repo: GithubRepo): Board {
         card,
         `Claimed by \`${agent}\`.\n\n<!-- vk-claim agent=${agent} id=${id} -->`,
       );
-      const winner = activeClaim(card);
-      if (winner?.id !== id) {
-        rest(repo, "DELETE", `${base}/comments/${String(mine)}`);
-        throw taken(winner?.agent ?? "another agent");
-      }
-      setStatus(card, current, "in-progress");
-      setField(current.item, "Agent", `🤖 agent:${agent}`);
-      gh(repo, ["issue", "edit", String(card), "--add-assignee", "@me"]);
-      if (role) {
-        const field = current.item.project.fields.nodes.find(({ name }) => name === "Role");
-        const option = field?.options?.find(({ name }) => name.endsWith(`role:${role}`));
-        setField(current.item, "Role", option?.name ?? "");
-        swapLabel(card, current.labels, "role", role);
+      let won = false;
+      try {
+        // GitHub's own clock decides what is old, because the one of this machine can be wrong.
+        const old = claimsOf(card).filter((claim) => isLeftover(claim, mine.at));
+        old.forEach((claim) => {
+          uncomment(claim.comment);
+        });
+        const [winner] = claimsOf(card);
+        if (winner?.id !== id) {
+          uncomment(mine.id);
+          throw taken(winner?.agent ?? "another agent");
+        }
+        won = true;
+        setStatus(card, current, "in-progress");
+        setField(current.item, "Agent", `🤖 agent:${agent}`);
+        gh(repo, ["issue", "edit", String(card), "--add-assignee", "@me"]);
+        if (role) {
+          const field = current.item.project.fields.nodes.find(({ name }) => name === "Role");
+          const option = field?.options?.find(({ name }) => name.endsWith(`role:${role}`));
+          setField(current.item, "Role", option?.name ?? "");
+          swapLabel(card, current.labels, "role", role);
+        }
+      } catch (error) {
+        if (!(error instanceof CliError && error.exitCode === ExitCode.blocked)) {
+          undoClaim(card, mine.id, won);
+        }
+        throw error;
       }
     },
     move: (card, status) => {
       const current = read(card, true);
       assertMove(current.status, status);
       setStatus(card, current, status);
-      if (!isHeld(status) && activeClaim(card)) {
+      if (!isHeld(status) && claimsOf(card).length > 0) {
         comment(card, `Released, now ${status}.\n\n${RELEASE}`);
       }
     },

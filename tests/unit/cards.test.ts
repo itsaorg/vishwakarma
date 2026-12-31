@@ -163,7 +163,14 @@ describe("gh:issue:view", () => {
       asked.push(body.variables ?? call);
       return call.startsWith("graphql")
         ? { data: { repository: { issue: found } } }
-        : [{ id: 1, body: "<!-- vk-claim agent=agy id=1 -->", author_association: "OWNER" }];
+        : [
+            {
+              id: 1,
+              body: "<!-- vk-claim agent=agy id=1 -->",
+              author_association: "OWNER",
+              created_at: "2026-12-30T10:00:00Z",
+            },
+          ];
     };
 
   it("shows a card, its text and who claimed it, also from another repo", async () => {

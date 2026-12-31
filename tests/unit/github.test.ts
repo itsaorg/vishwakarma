@@ -196,10 +196,17 @@ describe("claims on GitHub", () => {
   /** One issue on a board, with comments that other agents may add at any time. */
   function github(status: string, race?: { agent: string; early: boolean }) {
     let next = 100;
-    const comments: { id: number; body: string; author_association: string }[] = [];
+    const comments: {
+      id: number;
+      body: string;
+      author_association: string;
+      created_at: string;
+    }[] = [];
     const state = { status, comments, fields: [] as unknown[] };
-    const add = (body: string, author_association = "MEMBER", id = next++) => {
-      comments.push({ id, body, author_association });
+    const add = (body: string, author_association = "MEMBER", minutesAgo = 0) => {
+      const id = next++;
+      const created_at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+      comments.push({ id, body, author_association, created_at });
       return id;
     };
     const select = (name: string, options: string[]) => ({
@@ -245,7 +252,7 @@ describe("claims on GitHub", () => {
         if (race?.early) add(claim(race.agent));
         const id = add(String(body.body));
         if (race && !race.early) add(claim(race.agent));
-        return { id };
+        return comments.find((entry) => entry.id === id);
       }
       if (call.startsWith("DELETE repos/acme/app/issues/comments/")) {
         comments.splice(
@@ -299,6 +306,61 @@ describe("claims on GitHub", () => {
     second.add("<!-- vk-claim agent=agy id=1 -->");
     const { code, writes } = await vk(args, second.server);
     expect([code, writes]).toEqual([2, []]);
+  });
+
+  /** GitHub that stops answering for some calls once the claim comment is there. */
+  function failing(broken: RegExp) {
+    const { server, state, add } = github(STATUSES.ready.label);
+    const flaky = { on: true };
+    const answer: Server = (call, body) =>
+      flaky.on && state.comments.length > 0 && broken.test(call) ? undefined : server(call, body);
+    return { server: answer, state, add, flaky };
+  }
+
+  it("takes the claim back when GitHub fails halfway", async () => {
+    for (const broken of [/^graphql mutation/, /^issue edit .*--add-label/, /--add-assignee/]) {
+      const { server, state, flaky } = failing(broken);
+      let failed = false;
+      const once: Server = (call, body) => {
+        const reply = server(call, body);
+        if (reply === undefined) {
+          failed = true;
+          flaky.on = false;
+        }
+        return reply;
+      };
+      expect((await vk(args, once)).code).toBe(1);
+      expect([failed, state.comments, state.status]).toEqual([true, [], STATUSES.ready.label]);
+      expect((await vk(args, server)).code).toBe(0);
+    }
+  });
+
+  it("never touches the card of the agent that won", async () => {
+    const { server, state } = github(STATUSES.ready.label, { agent: "agy", early: true });
+    let tries = 0;
+    const flaky: Server = (call, body) => {
+      if (call.startsWith("DELETE") && tries++ === 0) {
+        state.status = STATUSES["in-progress"].label;
+        return undefined;
+      }
+      return server(call, body);
+    };
+    expect((await vk(args, flaky)).code).toBe(1);
+    expect(state.status).toBe(STATUSES["in-progress"].label);
+    expect(state.comments.map(({ body }) => body)).toEqual([expect.stringContaining("agent=agy")]);
+  });
+
+  it("clears an old claim that never moved its card, and keeps a new one", async () => {
+    const { server, state, flaky } = failing(/^(?:graphql|DELETE)/);
+    expect((await vk(args, server)).code).toBe(1);
+    expect(state.comments).toHaveLength(1);
+    flaky.on = false;
+    expect((await vk(args, server)).code).toBe(2);
+    const [left] = state.comments;
+    if (left) left.created_at = new Date(Date.now() - 11 * 60_000).toISOString();
+    expect((await vk(args, server)).code).toBe(0);
+    expect(state.comments).toHaveLength(1);
+    expect(state.comments[0]).not.toBe(left);
   });
 
   it("refuses a card that is not ready, and one that is not on the board", async () => {
