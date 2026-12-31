@@ -101,6 +101,18 @@ flowchart LR
 
 An install that would leave less than 5 GB of free disk space is refused. A tool with the status `manual` has no installer for this system, so the result gives its download page.
 
+### Sign in to the tools
+
+```bash
+vk machine signin
+vk machine signin claude-cli
+vk machine signin --check --json
+```
+
+This shows whether `gh`, `claude-cli`, `agy-cli` and `grok-build` are signed in. In a terminal it then opens the sign-in of each installed tool that is not, and checks again. The tool itself does the sign-in, so `vk` never sees a password or a token, and it does not print the account.
+
+With `--check`, `--dry-run` or `--json`, and without a terminal, it opens nothing. The exit code is `2` while a tool is not signed in. Grok Build has no command that tells, so its status is `unknown`.
+
 ## 🔑 SSH key and signed commits
 
 ```bash
