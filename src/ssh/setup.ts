@@ -4,7 +4,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import path from "node:path";
+import { addKey, isSignedIn, readKeys } from "../github/account.js";
 import type { CliContext, SshRequest, SshStep } from "../types/index.js";
+import { createGit } from "../vcs/git.js";
 
 type Command = [string, ...string[]];
 
@@ -24,9 +26,15 @@ export function keyFiles(home: string): { secret: string; open: string } {
 }
 
 /** Reads one global git setting, or returns an empty string. */
-export function readGit(context: CliContext, key: string): string {
-  const result = context.exec("git", ["config", "--global", "--get", key], context.cwd);
-  return result.code === 0 ? result.stdout.trim() : "";
+export const readGit = (context: CliContext, key: string): string =>
+  createGit(context, context.cwd).readSetting(key, "person");
+
+/** The commands that save the settings that are missing or different. */
+function saveSettings(context: CliContext, wanted: Record<string, string>): Command[] {
+  const vcs = createGit(context, context.cwd);
+  return Object.entries(wanted)
+    .filter(([key, value]) => vcs.readSetting(key, "person") !== value)
+    .map(([key, value]) => vcs.personalSetting(key, value));
 }
 
 /** The type and body of a public key, without its comment. */
@@ -81,9 +89,7 @@ function planIdentity(context: CliContext, { name = "", email = "" }: SshRequest
   if (!name || !email) {
     return step("git-identity", "manual", "Git has no name or email yet. Pass --name and --email.");
   }
-  const commands = Object.entries({ "user.name": name, "user.email": email })
-    .filter(([key, value]) => readGit(context, key) !== value)
-    .map(([key, value]): Command => ["git", "config", "--global", key, value]);
+  const commands = saveSettings(context, { "user.name": name, "user.email": email });
   return commands.length === 0
     ? step("git-identity", "ok", "Git has your name and email")
     : step("git-identity", "todo", "Set git's name and email", commands);
@@ -96,15 +102,12 @@ function planSigning(context: CliContext): SshStep {
   if (current && current.replaceAll("\\", "/") !== open) {
     return step("git-signing", "manual", "Git already signs with another key, so it is kept.");
   }
-  const wanted = {
+  const commands = saveSettings(context, {
     "gpg.format": "ssh",
     "user.signingkey": open,
     "commit.gpgsign": "true",
     "tag.gpgsign": "true",
-  };
-  const commands = Object.entries(wanted)
-    .filter(([key, value]) => readGit(context, key) !== value)
-    .map(([key, value]): Command => ["git", "config", "--global", key, value]);
+  });
   return commands.length === 0
     ? step("git-signing", "ok", "Commits and tags are signed with the key")
     : step("git-signing", "todo", "Sign commits and tags with the key", commands);
@@ -114,23 +117,21 @@ function planSigning(context: CliContext): SshStep {
 function planGithub(context: CliContext, type: "authentication" | "signing"): SshStep {
   const id = `github-${type}` as const;
   const { open } = keyFiles(context.home);
-  // Only the exit code is used, because the output can hold a token.
-  const auth = context.exec("gh", ["auth", "status"], context.cwd).code;
-  if (auth !== 0) {
-    const fix = auth === null ? "vk machine install gh, then gh auth login" : "gh auth login";
+  const signedIn = isSignedIn(context);
+  if (!signedIn) {
+    const fix = signedIn === null ? "vk machine install gh, then gh auth login" : "gh auth login";
     return step(id, "manual", `gh is not signed in. Run: ${fix}`);
   }
-  const url = type === "signing" ? "user/ssh_signing_keys" : "user/keys";
-  const listed = context.exec("gh", ["api", "--paginate", url, "--jq", ".[].key"], context.cwd);
-  if (listed.code !== 0) {
+  const listed = readKeys(context, type);
+  if (listed === null) {
     return step(id, "manual", `gh may not manage SSH keys yet. Run: ${SCOPES}`);
   }
-  const known = existsSync(open) && listed.stdout.split("\n").map(keyBody);
+  const known = existsSync(open) && listed.map(keyBody);
   if (known && known.includes(keyBody(readFileSync(open, "utf8")))) {
     return step(id, "ok", `GitHub has the ${type} key`);
   }
   return step(id, "todo", `Add the public key to your GitHub account for ${type}`, [
-    ["gh", "ssh-key", "add", open, "--title", `vk ${hostname()}`, "--type", type],
+    addKey(open, `vk ${hostname()}`, type),
   ]);
 }
 

@@ -67,6 +67,8 @@ It starts from the newest `develop` on GitHub, and stops when the issue is close
 
 When the change should bump the published package, run `vk changeset:add` on the branch and commit the new `.changeset/*.md` file with it. A feature is a minor or major version, a bugfix a patch. `vk changeset:version` runs only on `release/*` and `hotfix/*`. Tags (`v*`) start `.github/workflows/release.yml`.
 
+Commands never run `git` or `gh` themselves. They use the ports in `src/vcs/version-control.ts` and `src/code-host/code-host.ts`, and only the adapters behind them call those programs.
+
 Put product types under `src/`. Do not add a root `types/` directory. The published entry is `dist/`.
 
 ## 🧪 Scripts

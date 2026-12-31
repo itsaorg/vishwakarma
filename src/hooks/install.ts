@@ -6,6 +6,7 @@ import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
 import type { CliContext, HookFile, HookName } from "../types/index.js";
 import { isRecord, readJson } from "../util/read-json.js";
+import { createGit } from "../vcs/git.js";
 
 export const HOOKS: readonly HookName[] = ["pre-commit", "commit-msg", "pre-push"];
 
@@ -49,15 +50,15 @@ export function installHooks(
   const husky = usesHusky(root);
   let folder = path.join(root, ".husky");
   if (!husky) {
-    const git = (...args: string[]) => context.exec("git", args, root);
-    const found = git("rev-parse", "--path-format=absolute", "--git-path", "hooks");
-    if (found.code !== 0) {
+    const vcs = createGit(context, root);
+    const found = vcs.hooksFolder();
+    if (found === null) {
       throw new CliError("This folder is not a Git repo.");
     }
-    if (git("config", "--get", "core.hooksPath").stdout.trim()) {
+    if (vcs.readSetting("core.hooksPath")) {
       throw new CliError("core.hooksPath is set, so these hooks may be shared with other repos.");
     }
-    folder = path.normalize(found.stdout.trim());
+    folder = found;
   }
   return hooks.map((hook) => {
     const file = path.join(folder, hook);

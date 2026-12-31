@@ -7,6 +7,7 @@ import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
+import { createGit } from "../vcs/git.js";
 
 const isOutside = (relative: string): boolean =>
   relative.split(path.sep)[0] === ".." || path.isAbsolute(relative);
@@ -28,12 +29,11 @@ function checkPath(given: string, root: string, context: CliContext): string {
   if (isOutside(path.relative(realpathSync.native(root), parent))) {
     throw new CliError(`${given} leads out of this repo through a link.`, ExitCode.blocked);
   }
-  const git = (...args: string[]) => context.exec("git", [...args, "--", relative], root);
-  const tracked = git("ls-files");
-  if (tracked.code !== 0 || tracked.stdout.trim()) {
+  const vcs = createGit(context, root);
+  if (vcs.tracks(relative) !== false) {
     throw new CliError(`${given} holds files that Git tracks.`, ExitCode.blocked);
   }
-  if (git("check-ignore", "-q").code !== 0) {
+  if (!vcs.ignores(relative)) {
     throw new CliError(
       `${given} is not in .gitignore, so it may hold work that is not committed yet.`,
       ExitCode.blocked,

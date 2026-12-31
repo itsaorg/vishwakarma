@@ -1,11 +1,10 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import type { CliContext, VkConfig, HookName } from "../types/index.js";
+import { createGit } from "../vcs/git.js";
 
 /**
  * Holds the commit that `vk` itself pushes when it finishes a branch, which is the one allowed
@@ -18,15 +17,13 @@ const isZero = (sha: string | undefined): boolean => /^0+$/.test(sha ?? "");
 
 /** Refuses a commit made directly on a protected branch. */
 function guardCommit(context: CliContext, root: string, branches: string[]): void {
-  const git = (...args: string[]) => context.exec("git", args, root);
-  const branch = git("symbolic-ref", "--short", "-q", "HEAD").stdout.trim();
+  const vcs = createGit(context, root);
+  const branch = vcs.currentBranch();
   if (!branches.includes(branch)) {
     return;
   }
   // The first commit of a repo has to land somewhere, and so does a merge with conflicts.
-  const merge = git("rev-parse", "--git-path", "MERGE_HEAD").stdout.trim();
-  const isMerge = merge !== "" && existsSync(path.resolve(root, merge));
-  if (isMerge || git("rev-parse", "--verify", "-q", "HEAD").code !== 0) {
+  if (vcs.isMerging() || !vcs.hasCommits()) {
     return;
   }
   throw blocked(`Do not commit to ${branch} directly. Start a branch: vk gf:feature:start <name>`);

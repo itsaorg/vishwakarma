@@ -5,7 +5,6 @@ import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import type { FlowBranch, FlowContext } from "../types/index.js";
-import { git, gitOk } from "./repo.js";
 
 /** Whether a file in `.changeset` is a note about a change. */
 export const isChangeset = (file: string): boolean =>
@@ -16,17 +15,15 @@ export const isChangeset = (file: string): boolean =>
  * It reads the commits of the branch, not the files on disk.
  */
 export function assertChangesets(
-  flow: FlowContext,
+  { vcs }: FlowContext,
   { branch, name, type }: FlowBranch,
   from: string,
 ): void {
-  if (!gitOk(flow, ["cat-file", "-e", `${branch}:.changeset/config.json`])) {
+  if (!vcs.hasFile(branch, ".changeset/config.json")) {
     return;
   }
   if (type !== "release" && type !== "hotfix") {
-    const range = `${from}...${branch}`;
-    const args = ["diff", "--name-only", "--diff-filter=AMR", range, "--", ":/.changeset"];
-    if (!git(flow, args).split("\n").some(isChangeset)) {
+    if (!vcs.filesChangedIn(".changeset", from, branch).some(isChangeset)) {
       throw new CliError(
         `${branch} has no changeset. Add one with vk changeset:add, or pass --allow-no-changeset.`,
         ExitCode.blocked,
@@ -34,14 +31,13 @@ export function assertChangesets(
     }
     return;
   }
-  const left = git(flow, ["ls-tree", "--name-only", `${branch}:.changeset`]);
-  if (left.split("\n").some(isChangeset)) {
+  if (vcs.listFolder(branch, ".changeset").some(isChangeset)) {
     throw new CliError(
       `${branch} still has changesets. Apply them with: vk changeset:version`,
       ExitCode.blocked,
     );
   }
-  const { version } = JSON.parse(git(flow, ["show", `${branch}:package.json`])) as {
+  const { version } = JSON.parse(vcs.readFile(branch, "package.json")) as {
     version?: string;
   };
   if (version !== name) {

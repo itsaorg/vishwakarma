@@ -80,7 +80,7 @@ describe("other checks", () => {
       "git config --get user.name": "n",
       "git config --get user.email": "e",
       "git config --get commit.gpgsign": "true",
-      "git rev-parse --git-path hooks/pre-commit": ".git/hooks/pre-commit\n",
+      "git rev-parse --path-format=absolute --git-path hooks": `${root}/.git/hooks\n`,
     });
     expect(new Set(Object.values(states(checkGit(fakeContext({ exec: good }), root))))).toEqual(
       new Set(["ok"]),

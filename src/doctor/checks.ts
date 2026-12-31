@@ -12,6 +12,8 @@ import { availableManagers } from "../provisioner/plan.js";
 import type { CliContext, VkConfig, DoctorCheck, HardwareProfile } from "../types/index.js";
 import { findCommand, pathFolders } from "../util/find-command.js";
 import { isRecord, readJson } from "../util/read-json.js";
+import { createGit } from "../vcs/git.js";
+import { isSignedIn } from "../github/account.js";
 
 const ok = (id: string, detail: string): DoctorCheck => ({ id, state: "ok", detail, fix: null });
 const bad = (id: string, state: "warn" | "fail", detail: string, fix: string): DoctorCheck => ({
@@ -146,10 +148,8 @@ export function checkPath(context: CliContext): DoctorCheck[] {
 
 /** Git identity, commit signing and hooks. */
 export function checkGit(context: CliContext, root: string): DoctorCheck[] {
-  const read = (key: string): string => {
-    const result = context.exec("git", ["config", "--get", key], root);
-    return result.code === 0 ? result.stdout.trim() : "";
-  };
+  const vcs = createGit(context, root);
+  const read = (key: string): string => vcs.readSetting(key);
   const checks = ["user.name", "user.email"].map((key) =>
     read(key)
       ? ok(`git:${key}`, "Set")
@@ -161,10 +161,9 @@ export function checkGit(context: CliContext, root: string): DoctorCheck[] {
       : bad("git:signing", "warn", "Commits are not signed.", "Run: vk machine ssh"),
   );
   if (existsSync(path.join(root, ".git"))) {
-    const hooks = context.exec("git", ["rev-parse", "--git-path", "hooks/pre-commit"], root);
-    const file = hooks.code === 0 ? path.resolve(root, hooks.stdout.trim()) : "";
+    const hooks = vcs.hooksFolder();
     checks.push(
-      file && existsSync(file)
+      hooks !== null && existsSync(path.join(hooks, "pre-commit"))
         ? ok("git:hooks", "The pre-commit hook is installed")
         : bad(
             "git:hooks",
@@ -177,14 +176,14 @@ export function checkGit(context: CliContext, root: string): DoctorCheck[] {
   return checks;
 }
 
-/** Whether gh is signed in. Only the exit code is used, because the output can hold a token. */
+/** Whether gh is signed in. */
 export function checkGithubAuth(context: CliContext): DoctorCheck[] {
-  const { code } = context.exec("gh", ["auth", "status"], context.cwd);
-  if (code === null) {
+  const signedIn = isSignedIn(context);
+  if (signedIn === null) {
     return [];
   }
   return [
-    code === 0
+    signedIn
       ? ok("github:auth", "gh is signed in")
       : bad(
           "github:auth",

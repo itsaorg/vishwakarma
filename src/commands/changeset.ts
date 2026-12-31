@@ -8,7 +8,7 @@ import { buildNote, noteProblems, SECTIONS } from "../changeset/note.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { isChangeset } from "../git-flow/changeset.js";
-import { assertClean, git, openFlow } from "../git-flow/repo.js";
+import { assertClean, openFlow } from "../git-flow/repo.js";
 import { npmRun, openPackage } from "../npm/client.js";
 import type {
   ChangesetRequest,
@@ -26,7 +26,7 @@ const BUMPS = ["patch", "minor", "major"];
 
 /** Refuses a branch where the command would do harm. */
 function assertBranch(flow: FlowContext, types: FlowType[], what: string): string {
-  const branch = git(flow, ["branch", "--show-current"]);
+  const branch = flow.vcs.currentBranch();
   if (!types.some((type) => branch.startsWith(flow.config.prefixes[type]))) {
     throw new CliError(
       `${what} works on ${types.join(", ")} branches, not on ${branch || "a detached commit"}.`,
@@ -62,11 +62,7 @@ const plainNotes = (root: string, files: string[]): string[] =>
 
 /** Tidies every changelog that Changesets just wrote. */
 function tidyChangelogs(flow: FlowContext): void {
-  const args = ["ls-files", "--modified", "--others", "--exclude-standard", "-z"];
-  const files = git(flow, [...args, "--", ":(glob)**/CHANGELOG.md"])
-    .split("\0")
-    .filter(Boolean);
-  for (const file of new Set(files)) {
+  for (const file of flow.vcs.changedFilesNamed("CHANGELOG.md")) {
     const full = path.join(flow.root, file);
     writeFileSync(full, prettifyChangelog(readFileSync(full, "utf8")));
   }
