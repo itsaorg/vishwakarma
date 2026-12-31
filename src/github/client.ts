@@ -30,6 +30,18 @@ export function gh(repo: GhRunner, args: string[], input?: string): string {
   return result.stdout.trim();
 }
 
+/** Checks a login. `@me` becomes the account that is signed in. */
+export function resolveLogin(context: CliContext, login: string): string {
+  if (login === "@me") {
+    const found = gh({ context, root: findRepoRoot(context.cwd) }, ["api", "user"]);
+    return z.object({ login: z.string() }).parse(JSON.parse(found)).login;
+  }
+  if (!/^[a-z\d](?:[a-z\d-]*[a-z\d])?(?:\[bot\])?$/i.test(login)) {
+    throw new CliError(`"${login}" is not a login on GitHub. For yourself, use @me.`);
+  }
+  return login;
+}
+
 /** Calls the REST API. A body is sent as JSON. */
 export function rest(repo: GithubRepo, method: string, path: string, body?: object): string {
   return gh(

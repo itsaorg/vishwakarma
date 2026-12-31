@@ -542,6 +542,15 @@ export interface CardFilter {
   role?: string;
   agent?: string;
   repo?: string;
+  /** A login on GitHub. */
+  assignee?: string;
+}
+
+/** Which open pull requests to list. Each one is a login, or `@me`. */
+export interface PullFilter {
+  assignee?: string;
+  author?: string;
+  reviewer?: string;
 }
 
 /** The cards of the board. `cards` is null when nothing changed since the ETag. */

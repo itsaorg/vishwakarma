@@ -47,6 +47,7 @@ export function addGithubCommands(program: Command, context: CliContext, run: Ru
     .option("--role <role>", "Only cards with this role, for example shilpi")
     .option("--agent <id>", "Only cards with this agent, for example claude")
     .option("--repo <name>", "Only cards of this repo")
+    .option("--assignee <login>", "Only cards of this person. @me is you")
     .option(
       "--if-changed <etag>",
       "The etag of an earlier list. Asks for the cards only if they changed",

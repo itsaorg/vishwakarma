@@ -14,12 +14,16 @@ export function plain(option: string | null | undefined): string | null {
   return word ? word : null;
 }
 
+/** GitHub ignores the case of a login. */
+const sameLogin = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
 /** Whether a card passes every filter that was given. A repo can be `app` or `acme/app`. */
-export function matches(card: Card, { status, role, agent, repo }: CardFilter): boolean {
+export function matches(card: Card, { status, role, agent, repo, assignee }: CardFilter): boolean {
   return (
     (!status || card.status === status) &&
     (!role || card.role === role) &&
     (!agent || card.agent === agent) &&
+    (!assignee || card.assignees.some((login) => sameLogin(login, assignee))) &&
     (!repo || card.repo === repo || card.repo?.split("/")[1] === repo)
   );
 }

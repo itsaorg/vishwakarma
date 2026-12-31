@@ -11,11 +11,18 @@ import {
   pullAssign,
   pullChecks,
   pullEdit,
+  pullList,
   pullReviewMerge,
 } from "../commands/pull-requests.js";
 import { repoCreate, repoVisibility } from "../commands/repository.js";
 import { releaseStatus, runLogs, runRerun, runWatch } from "../commands/runs.js";
-import type { CliContext, IssueRequest, MilestoneRequest, Runner } from "../types/index.js";
+import type {
+  CliContext,
+  IssueRequest,
+  MilestoneRequest,
+  PullFilter,
+  Runner,
+} from "../types/index.js";
 import { collect } from "./collect.js";
 import { askConfirm } from "./prompts.js";
 
@@ -24,6 +31,13 @@ const MINUTES = "Stop waiting after this many minutes";
 
 /** Adds the pull request commands. */
 function addPullCommands(program: Command, context: CliContext, run: Runner): void {
+  program
+    .command("gh:pr:list")
+    .option("--assignee <login>", "Only the ones assigned to this person. @me is you")
+    .option("--author <login>", "Only the ones this person opened")
+    .option("--reviewer <login>", "Only the ones that wait for a review by this person")
+    .description("List the open pull requests, with their checks, review and conflicts")
+    .action((filter: PullFilter) => run(() => pullList(filter, context)));
   program
     .command("gh:pr:checks")
     .argument("<number>")

@@ -278,3 +278,37 @@ describe("gh:repo:visibility", () => {
     expect((await vk([...args, "--private"], server())).code).toBe(1);
   });
 });
+
+describe("gh:pr:list", () => {
+  it("passes the people on, and says what each pull request waits for", async () => {
+    const asked: string[] = [];
+    const server: Server = (call) => {
+      asked.push(call.replace(/ --json .*/, ""));
+      return call === "GET user"
+        ? { login: "ana" }
+        : [
+            pull({ statusCheckRollup: [{ status: "COMPLETED", conclusion: "FAILURE" }] }),
+            pull({ number: 2, mergeStateStatus: "DIRTY", reviewDecision: "CHANGES_REQUESTED" }),
+            pull({ number: 3, mergeable: "UNKNOWN", isDraft: true, author: null }),
+          ];
+    };
+    const people = ["--assignee", "@me", "--author", "bo", "--reviewer", "cy"];
+    const { code, data, writes } = await vk(["gh:pr:list", ...people], server);
+    expect([code, writes]).toEqual([0, []]);
+    expect(asked.at(-1)).toBe(
+      "pr list --state open --limit 100 --assignee ana --author bo --search review-requested:cy",
+    );
+    expect(data.pulls).toMatchObject([
+      { number: 1, checks: "failed", conflict: false },
+      { number: 2, conflict: true, review: "changes-requested" },
+      { number: 3, conflict: null, draft: true, author: null },
+    ]);
+  });
+
+  it("refuses a login that could be an option or a search", async () => {
+    for (const login of ["--web", "a b", "a:b", ""]) {
+      const { code, writes } = await vk(["gh:pr:list", `--reviewer=${login}`], () => []);
+      expect([code, writes]).toEqual([1, []]);
+    }
+  });
+});

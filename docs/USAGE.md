@@ -287,6 +287,7 @@ vk gh:issue:seed --dir issues --yes --json
 vk gh:milestone:ensure v1.1.0 --due 2027-01-31
 vk gh:milestone:ensure v1.1.0 --copy-from other-repo --yes
 vk gh:comment:create 12 --body-file comment.md
+vk gh:pr:list --assignee @me
 vk gh:pr:checks 34 --watch
 vk gh:pr:edit 34 --title "feat: add login" --body-file pr.md
 vk gh:pr:assign 34 ana bo
@@ -320,6 +321,8 @@ People cannot sign in yet.
 ```
 
 It checks every file, label, milestone and field before it creates the first issue. Run it again after a failure: an issue with the same title is used again, and only its empty board fields are filled in. The output says which issues it reused.
+
+`gh:pr:list` shows the open pull requests of the repo, with their checks, review and conflicts. It takes `--assignee`, `--author` and `--reviewer`, and `@me` is the account that is signed in.
 
 `gh:issue:create` also prints a branch name for `gf:feature:start`. `gh:pr:checks` and `gh:run:watch` exit with `1` when something failed, so a script can wait for them.
 
@@ -404,6 +407,7 @@ vk gh:project:init --yes --json
 vk gh:issue:list
 vk gh:issue:list --status ready --role shilpi --json
 vk gh:issue:list --status done --repo app
+vk gh:issue:list --assignee @me
 vk gh:issue:list --if-changed W1sib3Jnc --json
 vk gh:issue:view 12
 vk gh:issue:view 12 --repo app --json

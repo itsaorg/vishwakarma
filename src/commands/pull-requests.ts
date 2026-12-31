@@ -6,11 +6,12 @@ import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { finishBranch } from "../git-flow/finish.js";
 import { flowBranch, git, gitOk, gitRun, openFlow } from "../git-flow/repo.js";
-import { gh, openGithub, rest } from "../github/client.js";
+import { gh, openGithub, resolveLogin, rest } from "../github/client.js";
 import {
   assertMergeable,
   checkState,
   deleteRemoteBranch,
+  hasConflict,
   isBehind,
   mergePull,
   openPulls,
@@ -26,6 +27,7 @@ import type {
   FlowType,
   GlobalOptions,
   MergeRequest,
+  PullFilter,
 } from "../types/index.js";
 import { positive, readText } from "../util/arguments.js";
 
@@ -47,6 +49,47 @@ export async function pullChecks(
     data: { number: pull.number, url: pull.url, state, checks },
     text: [`${pull.url}: ${state}`, ...checks.map(({ name, result }) => `${result}  ${name}`)],
     exitCode: { green: 0, failed: 1, pending: 2, none: 2 }[state] as 0 | 1 | 2,
+  };
+}
+
+/** `vk gh:pr:list`: the open pull requests, and what each one waits for. */
+export function pullList(filter: PullFilter, context: CliContext): CommandResult {
+  const { assignee, author, reviewer } = filter;
+  const login = (text: string): string => resolveLogin(context, text);
+  const found = openPulls(openGithub(context), [
+    ...(assignee === undefined ? [] : ["--assignee", login(assignee)]),
+    ...(author === undefined ? [] : ["--author", login(author)]),
+    ...(reviewer === undefined ? [] : ["--search", `review-requested:${login(reviewer)}`]),
+  ]);
+  const pulls = found.map((pull) => ({
+    number: pull.number,
+    title: pull.title,
+    url: pull.url,
+    author: pull.author?.login ?? null,
+    branch: pull.headRefName,
+    base: pull.baseRefName,
+    commit: pull.headRefOid,
+    draft: pull.isDraft,
+    fork: pull.isCrossRepository ?? false,
+    checks: checkState(pull),
+    review: pull.reviewDecision?.toLowerCase().replaceAll("_", "-") || null,
+    conflict: hasConflict(pull),
+    behind: isBehind(pull),
+  }));
+  const describe = (pull: (typeof pulls)[number]): string => {
+    const notes = [
+      `checks: ${pull.checks}`,
+      ...(pull.draft ? ["draft"] : []),
+      ...(pull.review ? [pull.review] : []),
+      ...(pull.conflict ? ["conflict"] : pull.behind ? ["behind"] : []),
+    ];
+    return `#${String(pull.number)} ${pull.title} -> ${pull.base} (${notes.join(", ")})`;
+  };
+  return {
+    data: { pulls },
+    text: pulls.length > 0 ? pulls.map(describe) : ["No open pull request matches."],
+    // `openPulls` asks for 100 at most.
+    ...(pulls.length === 100 ? { warnings: ["There may be more than these 100."] } : {}),
   };
 }
 
