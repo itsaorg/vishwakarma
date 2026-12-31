@@ -7,13 +7,14 @@ import { loadConfig } from "../config/load.js";
 import { parseGithubRemote } from "../mode/detect.js";
 import type { CliContext, GhRunner, GithubRepo } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
+import { createGit } from "../vcs/git.js";
 
 /** Finds the GitHub repo of this checkout. */
 export function openGithub(context: CliContext): GithubRepo {
   const root = findRepoRoot(context.cwd);
   const { config } = loadConfig(root);
-  const remote = context.exec("git", ["remote", "get-url", "origin"], root);
-  const parsed = remote.code === 0 ? parseGithubRemote(remote.stdout) : null;
+  const url = createGit(context, root).remoteUrl();
+  const parsed = url === null ? null : parseGithubRemote(url);
   if (!parsed) {
     throw new CliError("This repo has no GitHub remote.");
   }

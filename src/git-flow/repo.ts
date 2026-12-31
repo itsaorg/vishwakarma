@@ -7,6 +7,7 @@ import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { loadConfig } from "../config/load.js";
 import { vkConfigSchema } from "../config/schema.js";
+import { createGithubHost } from "../github/host.js";
 import { parseGithubRemote } from "../mode/detect.js";
 import type {
   CliContext,
@@ -14,55 +15,27 @@ import type {
   FlowContext,
   FlowType,
   GlobalOptions,
-  Worktree,
 } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
-
-/** Runs a quick git command and returns its output, or throws with git's own message. */
-export function git(flow: FlowContext, args: string[], cwd = flow.root): string {
-  const result = flow.cli.exec("git", args, cwd);
-  if (result.code !== 0) {
-    throw new CliError(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
-  }
-  return result.stdout.trim();
-}
-
-/** Whether a quick git command succeeds. */
-export function gitOk(flow: FlowContext, args: string[], cwd = flow.root): boolean {
-  return flow.cli.exec("git", args, cwd).code === 0;
-}
-
-/** Runs a git command that may take a while or run hooks, where a person can watch it. */
-export function gitRun(flow: FlowContext, args: string[], cwd = flow.root): void {
-  const code = flow.cli.run(["git", ...args], cwd);
-  if (code !== 0) {
-    throw new CliError(`git ${args.join(" ")} failed with exit code ${String(code)}.`);
-  }
-}
+import { createGit } from "../vcs/git.js";
 
 /** Reads what the Git Flow commands need to know about this repo. */
 export function openFlow(cli: CliContext, options: GlobalOptions): FlowContext {
   const root = findRepoRoot(cli.cwd);
   const { config } = loadConfig(root);
-  const flow: FlowContext = {
+  const vcs = createGit(cli, root);
+  const main = vcs.mainCheckout();
+  const url = vcs.remoteUrl();
+  const github = url !== null && config?.github.mode !== "local-only" && parseGithubRemote(url);
+  return {
     cli,
     options,
     config: (config ?? vkConfigSchema.parse({ name: "repo" })).gitFlow,
     root,
-    main: root,
-    hasRemote: false,
-    hasGithub: false,
-  };
-  const common = git(flow, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-  const remote = cli.exec("git", ["remote", "get-url", "origin"], root);
-  return {
-    ...flow,
-    main: path.dirname(path.normalize(common)),
-    hasRemote: remote.code === 0,
-    hasGithub:
-      remote.code === 0 &&
-      config?.github.mode !== "local-only" &&
-      parseGithubRemote(remote.stdout) !== null,
+    main,
+    vcs,
+    hasRemote: url !== null,
+    host: github ? createGithubHost({ context: cli, root, config, ...github }) : null,
   };
 }
 
@@ -75,7 +48,7 @@ export function flowBranch(flow: FlowContext, type: FlowType, given: string): Fl
     throw new CliError(`A ${type} is named by its version, such as 1.2.0.`);
   }
   const branch = prefixes[type] + name;
-  if (!name || name.startsWith("-") || !gitOk(flow, ["check-ref-format", "--branch", branch])) {
+  if (!name || name.startsWith("-") || !flow.vcs.isBranchName(branch)) {
     throw new CliError(`"${given}" does not make a valid branch name.`);
   }
   return {
@@ -93,27 +66,16 @@ export function currentBranch(flow: FlowContext, type: FlowType, given?: string)
   if (given) {
     return flowBranch(flow, type, given.startsWith(prefix) ? given.slice(prefix.length) : given);
   }
-  const branch = git(flow, ["branch", "--show-current"]);
+  const branch = flow.vcs.currentBranch();
   if (!branch.startsWith(prefix)) {
     throw new CliError(`${branch || "This checkout"} is not a ${type} branch. Pass its name.`);
   }
   return flowBranch(flow, type, branch.slice(prefix.length));
 }
 
-/** Lists every checkout of the repo. */
-export function worktrees(flow: FlowContext): Worktree[] {
-  return git(flow, ["worktree", "list", "--porcelain"])
-    .split(/\r?\n\r?\n/)
-    .flatMap((block) => {
-      const folder = /^worktree (.+)$/m.exec(block)?.[1];
-      const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null;
-      return folder ? [{ path: path.normalize(folder.trim()), branch }] : [];
-    });
-}
-
 /** Refuses to go on when a checkout has work that is not committed. */
 export function assertClean(flow: FlowContext, folder: string): void {
-  if (git(flow, ["status", "--porcelain"], folder)) {
+  if (flow.vcs.at(folder).hasChanges()) {
     throw new CliError(
       `${folder} has uncommitted changes. Commit or stash them.`,
       ExitCode.blocked,

@@ -5,10 +5,10 @@ import path from "node:path";
 import { perform, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
-import { git, gitOk, gitRun, openFlow } from "../git-flow/repo.js";
-import { gh, openGithub, rest } from "../github/client.js";
+import { openFlow } from "../git-flow/repo.js";
+import { createGithubHost, openHost } from "../github/host.js";
 import { parseGithubRemote } from "../mode/detect.js";
-import type { CliContext, CommandResult, GhRunner, GlobalOptions } from "../types/index.js";
+import type { CliContext, CommandResult, GlobalOptions, Visibility } from "../types/index.js";
 import { isRecord, readJson } from "../util/read-json.js";
 
 interface VisibilityFlags {
@@ -17,24 +17,11 @@ interface VisibilityFlags {
 }
 
 /** Reads `--public` or `--private`. There is no default, because a wrong guess leaks a repo. */
-function visibilityOf(flags: VisibilityFlags): "public" | "private" {
+function visibilityOf(flags: VisibilityFlags): Visibility {
   if (Boolean(flags.public) === Boolean(flags.private)) {
     throw new CliError("Pass either --public or --private.");
   }
   return flags.public ? "public" : "private";
-}
-
-/** The visibility of a repo, or null when it does not exist. */
-function readVisibility(runner: GhRunner, name: string): string | null {
-  const args = ["api", `repos/${name}`, "--jq", ".visibility"];
-  const answer = runner.context.exec("gh", args, runner.root);
-  if (answer.code === 0) {
-    return answer.stdout.trim();
-  }
-  if (answer.stderr.includes("HTTP 404")) {
-    return null;
-  }
-  throw new CliError(`gh could not look for ${name}: ${answer.stderr.trim()}`);
 }
 
 /** `vk gh:repo:create`: creates the repo, pushes main and develop, and allows merge commits only. */
@@ -47,7 +34,7 @@ export function repoCreate(
 ): Promise<CommandResult> {
   const visibility = visibilityOf(flags);
   const flow = openFlow(context, options);
-  const { root } = flow;
+  const { root, vcs } = flow;
   const { main, develop } = flow.config.branches;
   const raw = readJson(path.join(root, "package.json"));
   const pkg = isRecord(raw) ? raw : {};
@@ -60,19 +47,19 @@ export function repoCreate(
   if (!parsed) {
     throw new CliError("Pass the repo as owner/name, or set repository in package.json.");
   }
-  const name = `${parsed.owner}/${parsed.repo}`;
-  const origin = context.exec("git", ["remote", "get-url", "origin"], root);
-  const there = origin.code === 0 ? parseGithubRemote(origin.stdout) : null;
-  if (origin.code === 0 && `${there?.owner ?? ""}/${there?.repo ?? ""}` !== name) {
-    throw new CliError(`origin already leads to ${origin.stdout.trim()}.`, ExitCode.blocked);
+  const host = createGithubHost({ context, root, config: null, ...parsed });
+  const { name } = host;
+  const origin = vcs.remoteUrl();
+  const there = origin === null ? null : parseGithubRemote(origin);
+  if (origin !== null && `${there?.owner ?? ""}/${there?.repo ?? ""}` !== name) {
+    throw new CliError(`origin already leads to ${origin}.`, ExitCode.blocked);
   }
   for (const branch of [main, develop]) {
-    if (!gitOk(flow, ["show-ref", "--verify", "-q", `refs/heads/${branch}`])) {
+    if (!vcs.hasBranch(branch)) {
       throw new CliError(`There is no local branch ${branch} to push.`);
     }
   }
-  const runner = { context, root };
-  const now = readVisibility(runner, name);
+  const now = host.visibility();
   if (now !== null && now !== visibility) {
     throw new CliError(`${name} already exists and is ${now}.`, ExitCode.blocked);
   }
@@ -85,29 +72,13 @@ export function repoCreate(
   return perform(plan, { name, visibility, url }, context, options, confirm, () => {
     if (now === null) {
       const about = typeof pkg.description === "string" ? pkg.description : "";
-      gh(runner, ["repo", "create", name, `--${visibility}`, "--description", about]);
+      host.createRepo(visibility, about);
     }
-    if (origin.code !== 0) {
-      const ssh = context.exec("gh", ["config", "get", "git_protocol"], root).stdout.trim();
-      git(flow, [
-        "remote",
-        "add",
-        "origin",
-        ssh === "ssh" ? `git@github.com:${name}.git` : `${url}.git`,
-      ]);
+    if (origin === null) {
+      vcs.addRemote(host.cloneUrl());
     }
-    gitRun(flow, ["push", "--set-upstream", "origin", main, develop]);
-    const settings = {
-      default_branch: main,
-      allow_merge_commit: true,
-      allow_squash_merge: false,
-      allow_rebase_merge: false,
-    };
-    gh(
-      runner,
-      ["api", "--method", "PATCH", `repos/${name}`, "--input", "-"],
-      JSON.stringify(settings),
-    );
+    vcs.publish(main, develop);
+    host.allowMergeCommitsOnly(main);
     return {};
   });
 }
@@ -120,9 +91,9 @@ export async function repoVisibility(
   confirm: Confirm,
 ): Promise<CommandResult> {
   const wanted = visibilityOf(flags);
-  const repo = openGithub(context);
-  const name = `${repo.owner}/${repo.repo}`;
-  const now = readVisibility(repo, name);
+  const host = openHost(context);
+  const { name } = host;
+  const now = host.visibility();
   const data = { name, before: now, visibility: wanted };
   if (now === wanted) {
     return { data: { ...data, changed: false }, text: [`${name} is already ${wanted}.`] };
@@ -133,8 +104,8 @@ export async function repoVisibility(
       : "it then loses its stars and watchers, and its public forks are cut off";
   const plan = [`make ${name} ${wanted} (${effect})`];
   return perform(plan, data, context, options, confirm, () => {
-    rest(repo, "PATCH", `repos/${name}`, { visibility: wanted });
-    if (readVisibility(repo, name) !== wanted) {
+    host.setVisibility(wanted);
+    if (host.visibility() !== wanted) {
       throw new CliError(`${name} is still ${String(now)}.`);
     }
     return { data: { changed: true }, text: [`${name} is now ${wanted}.`] };

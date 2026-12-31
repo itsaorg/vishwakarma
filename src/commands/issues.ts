@@ -1,16 +1,15 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { z } from "zod";
 import { perform, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
-import { gh, openGithub, rest, restList } from "../github/client.js";
+import { openHost } from "../github/host.js";
 import type {
   CliContext,
   CommandResult,
-  GithubRepo,
   GlobalOptions,
   IssueRequest,
+  Milestone,
   MilestoneRequest,
 } from "../types/index.js";
 import { positive, readText } from "../util/arguments.js";
@@ -44,25 +43,17 @@ export function issueCreate(
   confirm: Confirm,
 ): Promise<CommandResult> {
   const body = readText(context, bodyFile);
-  const repo = openGithub(context);
+  const host = openHost(context);
   const data = { title, labels: label, assignees: assignee, milestone: milestone ?? null };
-  const plan = [`create the issue "${title}" in ${repo.owner}/${repo.repo}`];
+  const plan = [`create the issue "${title}" in ${host.name}`];
   return perform(plan, data, context, options, confirm, () => {
-    const args = ["issue", "create", "--title", title, "--body-file", "-"];
-    const extra = [
-      ...label.flatMap((name) => ["--label", name]),
-      ...assignee.flatMap((login) => ["--assignee", login]),
-      ...(milestone ? ["--milestone", milestone] : []),
-    ];
-    const url =
-      gh(repo, [...args, ...extra], body)
-        .split("\n")
-        .at(-1)
-        ?.trim() ?? "";
-    const number = Number(/\/issues\/(\d+)$/.exec(url)?.[1]);
-    if (!number) {
-      throw new CliError(`gh did not say which issue it made: ${url}`);
-    }
+    const { number, url } = host.createIssue({
+      title,
+      body,
+      labels: label,
+      assignees: assignee,
+      milestone,
+    });
     const name = `${String(number)}-${slugify(title)}`;
     return {
       data: { number, url, name },
@@ -81,31 +72,13 @@ export function commentCreate(
 ): Promise<CommandResult> {
   const number = positive(text);
   const body = readText(context, bodyFile);
-  const repo = openGithub(context);
-  const plan = [`comment on #${String(number)} in ${repo.owner}/${repo.repo}`];
+  const host = openHost(context);
+  const plan = [`comment on #${String(number)} in ${host.name}`];
   return perform(plan, { number }, context, options, confirm, () => {
-    const path = `repos/${repo.owner}/${repo.repo}/issues/${String(number)}/comments`;
-    const { html_url: url } = JSON.parse(rest(repo, "POST", path, { body })) as {
-      html_url: string;
-    };
+    const url = host.comment(number, body);
     return { data: { url }, text: [url] };
   });
 }
-
-const milestoneSchema = z.object({
-  number: z.int(),
-  title: z.string(),
-  description: z.string().nullable(),
-  due_on: z.string().nullable(),
-  html_url: z.string(),
-});
-
-const findMilestone = (repo: GithubRepo, name: string, title: string) =>
-  restList(
-    repo,
-    `repos/${repo.owner}/${name}/milestones?state=all&per_page=100`,
-    milestoneSchema,
-  ).find((item) => item.title === title);
 
 /** `vk gh:milestone:ensure`: creates a milestone once, so it can run again. */
 export async function milestoneEnsure(
@@ -120,33 +93,29 @@ export async function milestoneEnsure(
   if (due && !isDate(due)) {
     throw new CliError(`"${due}" is not a date. Use 2027-01-31.`);
   }
-  const repo = openGithub(context);
-  const known = findMilestone(repo, repo.repo, title);
+  const host = openHost(context);
+  const find = (repo?: string): Milestone | undefined =>
+    host.milestones("all", repo).find((item) => item.title === title);
+  const known = find();
   if (known) {
     return {
-      data: { title, number: known.number, url: known.html_url, created: false },
-      text: [`"${title}" is already there: ${known.html_url}`],
+      data: { title, number: known.number, url: known.url, created: false },
+      text: [`"${title}" is already there: ${known.url}`],
     };
   }
-  const source = copyFrom ? findMilestone(repo, copyFrom, title) : undefined;
+  const source = copyFrom ? find(copyFrom) : undefined;
   if (copyFrom && !source) {
-    throw new CliError(`${repo.owner}/${copyFrom} has no milestone "${title}".`);
+    throw new CliError(`${host.owner}/${copyFrom} has no milestone "${title}".`);
   }
   const about = description ?? source?.description ?? null;
-  const date = due ?? source?.due_on?.slice(0, 10) ?? null;
+  const date = due ?? source?.due ?? null;
   const data = { title, description: about, due: date };
-  const plan = [`create the milestone "${title}" in ${repo.owner}/${repo.repo}`];
+  const plan = [`create the milestone "${title}" in ${host.name}`];
   return perform(plan, data, context, options, confirm, () => {
-    const answer = rest(repo, "POST", `repos/${repo.owner}/${repo.repo}/milestones`, {
-      title,
-      ...(about ? { description: about } : {}),
-      // GitHub stores the day in its own time zone, so noon keeps the date.
-      ...(date ? { due_on: `${date}T12:00:00Z` } : {}),
-    });
-    const made = milestoneSchema.parse(JSON.parse(answer));
+    const made = host.createMilestone(title, about, date);
     return {
-      data: { number: made.number, url: made.html_url, created: true },
-      text: [made.html_url],
+      data: { number: made.number, url: made.url, created: true },
+      text: [made.url],
     };
   });
 }

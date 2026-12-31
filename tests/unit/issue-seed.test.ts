@@ -52,7 +52,7 @@ function github(existing: string[] = [], taken: string[] = []) {
     }
     if (call.startsWith("graphql mutation")) return { data: {} };
     if (call.includes("/labels")) return [{ name: "bug" }];
-    if (call.includes("/milestones")) return [{ title: "v1" }];
+    if (call.includes("/milestones")) return [{ number: 1, title: "v1" }];
     if (call.startsWith("issue list")) return issues;
     if (call.startsWith("issue view")) return issues[Number(call.split(" ")[2]) - 1];
     if (call.startsWith("issue create")) {
