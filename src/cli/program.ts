@@ -24,6 +24,7 @@ import { addGithubCommands } from "./github-commands.js";
 import { addGithubWorkCommands } from "./github-work-commands.js";
 import { addNpmCommands } from "./npm-commands.js";
 import { addRepoCommands } from "./repo-commands.js";
+import { addVcsCommands } from "./vcs-commands.js";
 import { ExitCode } from "./exit-code.js";
 import { askConfirm, askText, pickCommand } from "./prompts.js";
 
@@ -151,6 +152,7 @@ export function createProgram(base: CliContext): {
     .command("remove")
     .description("Remove the devenv command vk 0.2 could add")
     .action(() => run((options) => removeOldAlias(context, options, askConfirm)));
+  addVcsCommands(program, context, run);
   addRepoCommands(program, context, run);
   addGithubCommands(program, context, run);
   addGithubWorkCommands(program, context, run);

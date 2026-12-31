@@ -44,6 +44,8 @@ export function createGit(
     at: (other) => createGit(context, other),
 
     isRepo: () => ok("rev-parse", "--git-dir"),
+    clone: (url, target, branch) =>
+      watch("clone", ...(branch ? ["--branch", branch] : []), "--", url, target) === 0,
     mainCheckout: () =>
       path.dirname(path.normalize(git("rev-parse", "--path-format=absolute", "--git-common-dir"))),
     inMainCheckout: () => {

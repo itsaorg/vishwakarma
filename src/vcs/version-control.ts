@@ -17,6 +17,8 @@ export interface VersionControl {
   at: (folder: string) => VersionControl;
 
   isRepo: () => boolean;
+  /** Copies a repo into a folder, where a person can watch it. False when that fails. */
+  clone: (url: string, folder: string, branch?: string) => boolean;
   /** The main checkout, which owns the linked worktrees. */
   mainCheckout: () => string;
   /** This folder as it is in the main checkout. Without one, this folder itself. */

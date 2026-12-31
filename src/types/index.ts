@@ -350,6 +350,14 @@ export interface SshStep {
   commands: [string, ...string[]][];
 }
 
+/** What `vk vcs clone` was asked for. */
+export interface CloneRequest {
+  /** A name on GitHub, or an address. */
+  source: string;
+  folder?: string | undefined;
+  branch?: string | undefined;
+}
+
 /** The tasks a config can define. */
 export type TaskName = "setup" | "check" | "build" | "test" | "dev";
 
