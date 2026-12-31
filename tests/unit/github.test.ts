@@ -1,12 +1,14 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { assertMove, parseStatus, STATUSES } from "../../src/board/status.js";
 import type { CardStatus } from "../../src/types/index.js";
 import { vk, type Server } from "../fake-github.js";
+import { tempTree } from "../helpers.js";
 
 const none: Server = () => undefined;
 
@@ -189,6 +191,38 @@ describe("claims in .agents/tasks.json", () => {
     expect((await vk(["gh:issue:claim", "1", "--agent", "A B"], none, files)).code).toBe(1);
     const broken = { ...files, ".agents/tasks.json": "{" };
     expect((await vk(args, none, broken)).data.error?.message).toMatch(/not valid/);
+  });
+});
+
+describe("a lock that was left behind", () => {
+  const args = ["gh:issue:claim", "1", "--agent", "agy"];
+  const files = {
+    ".vishwakarma/vk.json": { name: "a", github: { mode: "local-only" } },
+    ".agents/tasks.json": { tasks: [{ id: 1, title: "One" }] },
+  };
+  /** Claims a card while there is a lock from some seconds ago. */
+  const claimPast = async (content: string, secondsAgo: number) => {
+    const root = tempTree({ ".git/HEAD": "", ...files, ".agents/tasks.json.lock": content });
+    const lock = path.join(root, ".agents/tasks.json.lock");
+    const then = new Date(Date.now() - secondsAgo * 1000);
+    utimesSync(lock, then, then);
+    const { code } = await vk(args, none, {}, { cwd: root });
+    return { code, left: readdirSync(path.join(root, ".agents")).sort() };
+  };
+  const gone = String(spawnSync(process.execPath, ["--version"]).pid);
+
+  it("is cleared when its process is gone, or when it is old", async () => {
+    const claimed = { code: 0, left: ["tasks.json"] };
+    expect(await claimPast(gone, 10)).toEqual(claimed);
+    expect(await claimPast(String(process.pid), 120)).toEqual(claimed);
+    expect(await claimPast("", 120)).toEqual(claimed);
+  });
+
+  it("still blocks while it can be in use", async () => {
+    const blocked = { code: 2, left: ["tasks.json", "tasks.json.lock"] };
+    expect(await claimPast(String(process.pid), 10)).toEqual(blocked);
+    expect(await claimPast(gone, 0)).toEqual(blocked);
+    expect(await claimPast("", 10)).toEqual(blocked);
   });
 });
 
