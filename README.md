@@ -41,7 +41,7 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | `vk gh:run:watch`, `logs`, `rerun`, `gh:release:status`                           | Follow workflow runs and releases                                                              |
 | `vk gh:issue:create`, `gh:issue:seed`, `gh:comment:create`, `gh:milestone:ensure` | Write issues, comments and milestones, or create issues from files                             |
 | `vk gh:repo:create`, `gh:repo:visibility`                                         | Put a repo on GitHub, or change who can read it                                                |
-| `vk gh:issue:list`, `gh:issue:view`, `gh:issue:claim`, `gh:issue:move`            | List, read, claim and move the cards of the board                                              |
+| `vk gh:issue:list`, `gh:issue:view`, `gh:issue:claim`, `renew`, `gh:issue:move`   | List, read, claim and move the cards of the board                                              |
 | `vk gh:project:init`, `gh:project:inspect`, `gh:label:sync`                       | Keep the board and the labels as code                                                          |
 | `vk gh:codeowners`, `gh:org:audit`, `gh:org:ruleset`                              | Code owners and branch guards                                                                  |
 | `vk npm:deps:add`, `update`, `remove`, `outdated`                                 | Change and check the dependencies                                                              |

@@ -7,9 +7,10 @@ import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { gh, graphql, rest, restList } from "../github/client.js";
 import { findProject, readBoardSpec } from "../github/project.js";
-import type { Board, CardStatus, GithubRepo } from "../types/index.js";
+import type { Board, CardStatus, ClaimDetails, GithubRepo } from "../types/index.js";
 import { plain } from "./card.js";
 import { listGithubCards } from "./github-list.js";
+import { assertExpired, claimDetails, lost } from "./lease.js";
 import { assertClaimable, assertMove, isHeld, parseStatus, STATUSES } from "./status.js";
 
 const fieldSchema = z.object({
@@ -104,10 +105,18 @@ const commentSchema = z.object({
   body: z.string(),
   author_association: z.string(),
   created_at: z.string(),
+  updated_at: z.string(),
 });
-type Claim = { comment: number; agent: string; id: string; at: number };
+type Claim = Pick<ClaimDetails, "id" | "agent" | "device" | "lease"> & {
+  comment: number;
+  body: string;
+  at: number;
+  seen: number;
+};
 const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
 const CLAIM = /<!-- vk-claim agent=(\S+) id=(\S+) -->/;
+/** A marker of its own, so that vk 0.3 still understands the claim above it. */
+const LEASE = /<!-- vk-lease device=(\S+) minutes=(\d+|none) renewed=(\d+) -->/;
 const RELEASE = "<!-- vk-release -->";
 /**
  * A claim takes seconds. A card that is still ready this long after its claim comment belongs to
@@ -169,16 +178,22 @@ export function githubBoard(repo: GithubRepo): Board {
       .filter(({ author_association: role }) => TRUSTED.includes(role))
       .sort((a, b) => a.id - b.id);
     let claims: Claim[] = [];
-    for (const { id: comment, body, created_at: at } of comments) {
+    for (const { id: comment, body, created_at: at, updated_at: seen } of comments) {
       const [, agent, id] = CLAIM.exec(body) ?? [];
+      const [, device = null, minutes] = LEASE.exec(body) ?? [];
       if (body.includes(RELEASE)) {
         claims = [];
       } else if (agent && id) {
-        claims.push({ comment, agent, id, at: Date.parse(at) });
+        const lease = minutes === undefined || minutes === "none" ? null : Number(minutes);
+        const times = { at: Date.parse(at), seen: Date.parse(seen) };
+        claims.push({ comment, body, agent, id, device, lease, ...times });
       }
     }
     return claims;
   };
+
+  const detailsOf = ({ id, agent, device, lease, at, seen }: Claim, now: number): ClaimDetails =>
+    claimDetails({ id, agent, device, lease, at, seen }, now);
 
   const uncomment = (comment: number): void => {
     rest(repo, "DELETE", `${base}/comments/${String(comment)}`);
@@ -275,6 +290,7 @@ export function githubBoard(repo: GithubRepo): Board {
       if (!issue || !item) {
         throw missing(card, issue !== null);
       }
+      const [holder] = claimsOf(card);
       return {
         repo: `${repo.owner}/${repo.repo}`,
         number: card,
@@ -288,35 +304,54 @@ export function githubBoard(repo: GithubRepo): Board {
         labels: issue.labels.nodes.map(({ name }) => name),
         assignees: issue.assignees.nodes.map(({ login }) => login),
         body: issue.body,
-        claimedBy: claimsOf(card)[0]?.agent ?? null,
+        claimedBy: holder?.agent ?? null,
+        claim: holder ? detailsOf(holder, Date.now()) : null,
       };
     },
-    claim: (card, { agent, role }) => {
+    claim: (card, { agent, role, device, lease, takeOver }) => {
       const current = read(card);
-      assertClaimable(current.status);
+      const isTakeOver = takeOver && current.status !== "ready";
+      if (!isTakeOver) {
+        assertClaimable(current.status);
+      }
       const taken = (by: string): CliError =>
         new CliError(`Issue ${String(card)} is already claimed by ${by}.`, ExitCode.blocked);
-      const isLeftover = (claim: Claim, now: number): boolean => now - claim.at > LEFTOVER_MS;
-      const before = claimsOf(card).find((claim) => !isLeftover(claim, Date.now()));
-      if (before) {
-        throw taken(before.agent);
+      /** Claims that no longer count: leftovers, and on a take-over the one that ran out. */
+      const isDead = (claim: Claim, at: number, now: number): boolean =>
+        isTakeOver && at === 0 ? detailsOf(claim, now).expired : now - claim.at > LEFTOVER_MS;
+      const before = claimsOf(card);
+      if (isTakeOver) {
+        const [holder] = before;
+        const details = holder ? detailsOf(holder, Date.now()) : null;
+        assertExpired(card, current.status, details);
+      }
+      const active = before.find((claim, at) => !isDead(claim, at, Date.now()));
+      if (active) {
+        throw taken(active.agent);
       }
       const id = randomUUID();
+      const minutes = lease === null ? "none" : String(lease);
       const mine = comment(
         card,
-        `Claimed by \`${agent}\`.\n\n<!-- vk-claim agent=${agent} id=${id} -->`,
+        `Claimed by \`${agent}\`.\n\n<!-- vk-claim agent=${agent} id=${id} -->\n<!-- vk-lease device=${device} minutes=${minutes} renewed=0 -->`,
       );
       let won = false;
       try {
         // GitHub's own clock decides what is old, because the one of this machine can be wrong.
-        const old = claimsOf(card).filter((claim) => isLeftover(claim, mine.at));
-        old.forEach((claim) => {
-          uncomment(claim.comment);
-        });
-        const [winner] = claimsOf(card);
+        // An agent that renewed its claim in the meantime keeps the card.
+        const now = claimsOf(card);
+        const winner = now.find((claim, at) => !isDead(claim, at, mine.at));
         if (winner?.id !== id) {
           uncomment(mine.id);
           throw taken(winner?.agent ?? "another agent");
+        }
+        now.slice(0, now.indexOf(winner)).forEach((claim) => {
+          uncomment(claim.comment);
+        });
+        const [first] = claimsOf(card);
+        if (first?.id !== id) {
+          uncomment(mine.id);
+          throw taken(first?.agent ?? "another agent");
         }
         won = true;
         setStatus(card, current, "in-progress");
@@ -334,6 +369,38 @@ export function githubBoard(repo: GithubRepo): Board {
         }
         throw error;
       }
+      const times = { at: mine.at, seen: mine.at };
+      return claimDetails({ id, agent, device, lease, ...times }, mine.at);
+    },
+    renew: (card, id) => {
+      const holder = (): Claim => {
+        const [first] = claimsOf(card);
+        if (first?.id !== id) {
+          throw lost(card);
+        }
+        return first;
+      };
+      const { comment: at, body, lease } = holder();
+      if (!isHeld(read(card).status)) {
+        throw lost(card);
+      }
+      const next = body.replace(
+        LEASE,
+        (_all, name: string, minutes: string, count: string) =>
+          `<!-- vk-lease device=${name} minutes=${minutes} renewed=${String(Number(count) + 1)} -->`,
+      );
+      if (lease === null) {
+        throw new CliError(`The claim on card ${String(card)} has no lease to renew.`);
+      }
+      try {
+        rest(repo, "PATCH", `${base}/comments/${String(at)}`, { body: next });
+      } catch (error) {
+        // The comment is gone when somebody took the card over a moment ago.
+        holder();
+        throw error;
+      }
+      const renewed = holder();
+      return detailsOf(renewed, renewed.seen);
     },
     move: (card, status) => {
       const current = read(card, true);

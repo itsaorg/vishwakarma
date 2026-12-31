@@ -183,6 +183,7 @@ describe("gh:issue:view", () => {
               body: "<!-- vk-claim agent=agy id=1 -->",
               author_association: "OWNER",
               created_at: "2026-12-30T10:00:00Z",
+              updated_at: "2026-12-30T10:00:00Z",
             },
           ];
     };
@@ -204,6 +205,16 @@ describe("gh:issue:view", () => {
       assignees: ["ana"],
       body: "Text",
       claimedBy: "agy",
+      claim: {
+        id: "1",
+        agent: "agy",
+        device: null,
+        lease: null,
+        claimedAt: "2026-12-30T10:00:00.000Z",
+        seenAt: "2026-12-30T10:00:00.000Z",
+        expiresAt: null,
+        expired: false,
+      },
     });
     await vk(["gh:issue:view", "5", "--repo", "web"], server(issue(1), asked), files);
     expect(asked).toContainEqual({ owner: "acme", name: "web", number: 5 });
