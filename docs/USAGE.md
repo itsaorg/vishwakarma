@@ -44,6 +44,19 @@ The JSON always has `ok` and `warnings`. When a command fails it has `error.mess
 
 Exit codes are `0` for success, `1` for an error, and `2` when a policy or somebody else's work is in the way.
 
+### See what it does
+
+In a terminal, each command starts with a box, shows the programs it runs, and ends with a box that has the result and the time. All of it goes to stderr, so a pipe gets only the result.
+
+| Option      | What it shows                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| None        | The boxes, the steps and the result                                                               |
+| `--verbose` | Also every quick question to Git, GitHub and the system, with its time, exit code and output      |
+| `--quiet`   | Only the result. A program that `vk` starts, such as `git push`, still shows its own output       |
+| `--json`    | One JSON object on stdout, without boxes. It can be used together with `--verbose`                |
+
+In CI and without a terminal there are no boxes. `vk` hides tokens and passwords in what it shows, and never shows the output of a sign-in check.
+
 ## 🩺 Check a machine
 
 ```bash
@@ -100,6 +113,18 @@ flowchart LR
 | Local AI   | `local-llm`, `local-image-gen`, `local-video-gen`, `local-media-edit`, `local-audio-gen`               |
 
 An install that would leave less than 5 GB of free disk space is refused. A tool with the status `manual` has no installer for this system, so the result gives its download page.
+
+### Sign in to the tools
+
+```bash
+vk machine signin
+vk machine signin claude-cli
+vk machine signin --check --json
+```
+
+This shows whether `gh`, `claude-cli`, `agy-cli` and `grok-build` are signed in. In a terminal it then opens the sign-in of each installed tool that is not, and checks again. The tool itself does the sign-in, so `vk` never sees a password or a token, and it does not print the account.
+
+With `--check`, `--dry-run` or `--json`, and without a terminal, it opens nothing. The exit code is `2` while a tool is not signed in. Grok Build has no command that tells, so its status is `unknown`.
 
 ## 🔑 SSH key and signed commits
 

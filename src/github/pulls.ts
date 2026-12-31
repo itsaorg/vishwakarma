@@ -144,7 +144,7 @@ export async function waitForChecks(
     if (waited >= minutes * 60_000) {
       throw new CliError(`The checks of ${pull.url} did not finish in ${String(minutes)} minutes.`);
     }
-    repo.context.stderr(`Waiting for the checks of ${pull.url}\n`);
+    repo.context.progress?.(`Waiting for the checks of ${pull.url}`);
     await repo.context.sleep(POLL_MS);
   }
 }

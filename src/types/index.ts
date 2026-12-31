@@ -71,6 +71,7 @@ export interface GlobalOptions {
   json: boolean;
   dryRun: boolean;
   verbose: boolean;
+  quiet?: boolean;
 }
 
 /** Everything a command needs from the outside world. */
@@ -80,6 +81,10 @@ export interface CliContext {
   platform: NodeJS.Platform;
   /** True when a person can answer a prompt. */
   interactive: boolean;
+  /** True when stderr is a terminal, so a person sees each step. */
+  terminal?: boolean;
+  /** Says what a long command waits for. `runCli` fills it in. */
+  progress?: (text: string) => void;
   exec: Exec;
   run: Run;
   /** Runs one command line of the repo's own config in the system shell. */
@@ -271,6 +276,26 @@ export interface PartResult {
   detail: string;
 }
 
+/** How a person signs in to a tool. The tool does all of it, so `vk` never sees a secret. */
+export interface SignInSpec {
+  /** Opens the sign-in of the tool. */
+  login: [string, ...string[]];
+  /** Arguments that end with 0 when somebody is signed in. Left out when the tool has none. */
+  check?: string[];
+  /** Refuses a command of the same name from somebody else. */
+  genuine?: (file: string) => boolean;
+}
+
+/** Whether a tool is signed in. */
+export interface SignInResult {
+  id: string;
+  title: string;
+  status: "signed-in" | "signed-out" | "unknown" | "missing";
+  detail: string;
+  /** What a person can run to sign in. */
+  command: string;
+}
+
 /** The facts about one tool. `defineInstaller` turns them into an installer. */
 export interface InstallerSpec {
   id: string;
@@ -283,6 +308,7 @@ export interface InstallerSpec {
   /** Skipped on a machine below this tier. */
   minTier?: ModelTier;
   parts: (context: InstallContext) => ToolPart[];
+  signIn?: SignInSpec;
   /** What a person should know. Shown once, when the tool is installed. */
   notes?: (context: InstallContext) => string[];
 }

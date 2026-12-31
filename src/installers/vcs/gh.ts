@@ -24,5 +24,9 @@ export const gh = defineInstaller({
       page: "https://cli.github.com",
     },
   ],
-  notes: () => ["Sign in with: gh auth login"],
+  signIn: {
+    login: ["gh", "auth", "login", "--hostname", "github.com"],
+    check: ["auth", "status", "--active", "--hostname", "github.com"],
+  },
+  notes: () => ["Sign in with: vk machine signin gh"],
 });

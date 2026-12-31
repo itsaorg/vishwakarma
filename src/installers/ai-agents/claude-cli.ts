@@ -17,4 +17,5 @@ export const claudeCli = defineInstaller({
       page: "https://claude.com/product/claude-code",
     },
   ],
+  signIn: { login: ["claude", "auth", "login"], check: ["auth", "status"] },
 });

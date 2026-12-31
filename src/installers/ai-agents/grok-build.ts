@@ -19,5 +19,6 @@ export const grokBuild = defineInstaller({
       page: "https://grok.com/product/build",
     },
   ],
+  signIn: { login: ["grok", "login"], genuine: isXaiGrok },
   notes: () => ["Grok Build is optional and needs a paid xAI or X plan."],
 });
