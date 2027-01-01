@@ -1,12 +1,34 @@
 # @itsaorg/vishwakarma
 
+## 0.6.0
+
+### ✨ Minor Changes
+
+- e3b153f: 📋 List every command for other programs
+
+  - [✨ Added](#-added)
+
+  #### ✨ Added
+  - ✨ `vk commands` lists every command. With `--json` it has the arguments and options too
+  - ✨ It says for each command whether it only looks, changes something, or needs a person in a terminal
+
+### 🩹 Patch Changes
+
+- 7dcdc10: 📚 Guides for every step and every command
+
+  - [📌 Good to know](#-good-to-know)
+
+  #### 📌 Good to know
+  - 🧭 A [step-by-step guide](https://github.com/itsaorg/vishwakarma/blob/main/docs/GUIDE.md) goes from an empty machine to a release
+  - 📚 [One page](https://github.com/itsaorg/vishwakarma/blob/main/docs/COMMANDS.md) has every command with its arguments and options
+
 ## 0.5.0
 
 ### ✨ Minor Changes
 
 - 70d2f7e: 📥 Clone a repo with vk
 
-  - [✨ Added](#-added)
+  - [✨ Added](#-added-1)
 
   #### ✨ Added
   - ✨ `vk vcs clone acme/app` clones a repo, starts on `develop`, and sets up the commit template and the hooks
@@ -15,8 +37,8 @@
 
 - 3994f89: 👉 Guide typed Git commands to their vk version
 
-  - [✨ Added](#-added-1)
-  - [📌 Good to know](#-good-to-know)
+  - [✨ Added](#-added-2)
+  - [📌 Good to know](#-good-to-know-1)
 
   #### ✨ Added
   - ✨ `vk guide on` shows the `vk` command when somebody types the `git` or `gh` one. It works in Bash, Zsh, PowerShell and Claude Code
@@ -27,8 +49,8 @@
 
 - 3b00ce6: 🏹 Install Barbarik with the other tools
 
-  - [✨ Added](#-added-2)
-  - [📌 Good to know](#-good-to-know-1)
+  - [✨ Added](#-added-3)
+  - [📌 Good to know](#-good-to-know-2)
 
   #### ✨ Added
   - ✨ `vk machine install` installs `barbarik` with the base set, and `vk machine update` updates it. CI leaves it out unless you name it
@@ -41,7 +63,7 @@
 - 0020ded: 🧩 Put Git and GitHub behind two ports
 
   - [🔧 Changed](#-changed)
-  - [📌 Good to know](#-good-to-know-2)
+  - [📌 Good to know](#-good-to-know-3)
 
   #### 🔧 Changed
   - 🔧 When a pull request or an issue cannot be opened, the message now has the reason from `gh`
@@ -55,8 +77,8 @@
 
 - d2bf42a: ✨ Let a claim end when its agent is gone
 
-  - [✨ Added](#-added-3)
-  - [📌 Good to know](#-good-to-know-3)
+  - [✨ Added](#-added-4)
+  - [📌 Good to know](#-good-to-know-4)
 
   #### ✨ Added
   - ✨ `vk gh:issue:claim --lease <minutes>` makes a claim that ends unless it is renewed
@@ -70,7 +92,7 @@
 
 - 78c00d0: ✨ List issues and pull requests by person
 
-  - [✨ Added](#-added-4)
+  - [✨ Added](#-added-5)
 
   #### ✨ Added
   - ✨ `vk gh:pr:list` lists the open pull requests, with `--assignee`, `--author` and `--reviewer`. It shows the checks, the review and conflicts of each one
@@ -79,7 +101,7 @@
 
 - adca393: ✨ Check and open the sign-ins of the tools
 
-  - [✨ Added](#-added-5)
+  - [✨ Added](#-added-6)
 
   #### ✨ Added
   - ✨ `vk machine signin` shows whether the GitHub CLI, Claude Code, Antigravity and Grok Build are signed in, and opens the sign-in of each one that is not
@@ -88,7 +110,7 @@
 
 - 4418fd0: ✨ Show what each command does
 
-  - [✨ Added](#-added-6)
+  - [✨ Added](#-added-7)
   - [🔧 Changed](#-changed-1)
 
   #### ✨ Added
@@ -158,7 +180,7 @@
 
 - 37a8899: 🧩 Gaps found while moving a repo to vk
 
-  - [✨ Added](#-added-7)
+  - [✨ Added](#-added-8)
   - [🐛 Fixed](#-fixed-6)
 
   #### ✨ Added
@@ -170,10 +192,10 @@
 
 - 172f996: 📁 vk keeps its files in .vishwakarma
 
-  - [✨ Added](#-added-8)
+  - [✨ Added](#-added-9)
   - [🔧 Changed](#-changed-2)
   - [🗑️ Removed](#️-removed)
-  - [📌 Good to know](#-good-to-know-4)
+  - [📌 Good to know](#-good-to-know-5)
   - [🔁 How it works](#-how-it-works)
 
   #### ✨ Added
@@ -206,8 +228,8 @@
 
 - 4090814: ✨ List and read board cards
 
-  - [✨ Added](#-added-9)
-  - [📌 Good to know](#-good-to-know-5)
+  - [✨ Added](#-added-10)
+  - [📌 Good to know](#-good-to-know-6)
 
   #### ✨ Added
   - ✨ `vk gh:issue:list` lists the open cards of every repo on the board, the most urgent first. Filter them with `--status`, `--role`, `--agent` and `--repo`
@@ -219,8 +241,8 @@
 
 - 17eac3c: ✨ Show the hardware profile on its own
 
-  - [✨ Added](#-added-10)
-  - [📌 Good to know](#-good-to-know-6)
+  - [✨ Added](#-added-11)
+  - [📌 Good to know](#-good-to-know-7)
 
   #### ✨ Added
   - ✨ `vk machine profile` prints CPU, RAM, GPUs, free disk space, model folders and the model tier
@@ -230,8 +252,8 @@
 
 - 6270714: ✨ Create issues from files
 
-  - [✨ Added](#-added-11)
-  - [📌 Good to know](#-good-to-know-7)
+  - [✨ Added](#-added-12)
+  - [📌 Good to know](#-good-to-know-8)
 
   #### ✨ Added
   - ✨ `vk gh:issue:seed --dir <folder>` creates one issue for each Markdown file, with labels, people, a milestone and board fields
@@ -245,9 +267,9 @@
 
 - 0d068ae: 🚀 Prettified GitHub Release pages
 
-  - [✨ Added](#-added-12)
+  - [✨ Added](#-added-13)
   - [🔧 Changed](#-changed-3)
-  - [📌 Good to know](#-good-to-know-8)
+  - [📌 Good to know](#-good-to-know-9)
   - [🔁 How it works](#-how-it-works-1)
 
   #### ✨ Added
@@ -274,10 +296,10 @@
 
 - e5fae11: 🎨 Prettified changesets and changelog
 
-  - [✨ Added](#-added-13)
+  - [✨ Added](#-added-14)
   - [🔧 Changed](#-changed-4)
   - [🐛 Fixed](#-fixed-7)
-  - [📌 Good to know](#-good-to-know-9)
+  - [📌 Good to know](#-good-to-know-10)
   - [🔁 How it works](#-how-it-works-2)
 
   #### ✨ Added
