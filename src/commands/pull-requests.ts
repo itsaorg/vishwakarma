@@ -5,20 +5,9 @@ import { perform, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { finishBranch } from "../git-flow/finish.js";
-import { flowBranch, git, gitOk, gitRun, openFlow } from "../git-flow/repo.js";
-import { gh, openGithub, resolveLogin, rest } from "../github/client.js";
-import {
-  assertMergeable,
-  checkState,
-  deleteRemoteBranch,
-  hasConflict,
-  isBehind,
-  mergePull,
-  openPulls,
-  viewPull,
-  waitForChecks,
-  type Pull,
-} from "../github/pulls.js";
+import { flowBranch, openFlow } from "../git-flow/repo.js";
+import { openHost } from "../github/host.js";
+import { assertMergeable, waitForChecks } from "../code-host/pulls.js";
 import type {
   CliContext,
   CommandResult,
@@ -27,6 +16,7 @@ import type {
   FlowType,
   GlobalOptions,
   MergeRequest,
+  Pull,
   PullFilter,
 } from "../types/index.js";
 import { positive, readText } from "../util/arguments.js";
@@ -38,13 +28,11 @@ export async function pullChecks(
   context: CliContext,
 ): Promise<CommandResult> {
   const id = String(positive(text));
-  const repo = openGithub(context);
-  const pull = watch ? await waitForChecks(repo, id, positive(minutes)) : viewPull(repo, id);
-  const state = checkState(pull);
-  const checks = (pull.statusCheckRollup ?? []).map((item) => ({
-    name: item.name ?? item.context ?? "",
-    result: (item.conclusion || item.state || item.status || "unknown").toLowerCase(),
-  }));
+  const host = openHost(context);
+  const pull = watch
+    ? await waitForChecks(host, context, id, positive(minutes))
+    : host.readPull(id);
+  const { checkState: state, checks } = pull;
   return {
     data: { number: pull.number, url: pull.url, state, checks },
     text: [`${pull.url}: ${state}`, ...checks.map(({ name, result }) => `${result}  ${name}`)],
@@ -54,28 +42,23 @@ export async function pullChecks(
 
 /** `vk gh:pr:list`: the open pull requests, and what each one waits for. */
 export function pullList(filter: PullFilter, context: CliContext): CommandResult {
-  const { assignee, author, reviewer } = filter;
-  const login = (text: string): string => resolveLogin(context, text);
-  const found = openPulls(openGithub(context), [
-    ...(assignee === undefined ? [] : ["--assignee", login(assignee)]),
-    ...(author === undefined ? [] : ["--author", login(author)]),
-    ...(reviewer === undefined ? [] : ["--search", `review-requested:${login(reviewer)}`]),
-  ]);
-  const pulls = found.map((pull) => ({
-    number: pull.number,
-    title: pull.title,
-    url: pull.url,
-    author: pull.author?.login ?? null,
-    branch: pull.headRefName,
-    base: pull.baseRefName,
-    commit: pull.headRefOid,
-    draft: pull.isDraft,
-    fork: pull.isCrossRepository ?? false,
-    checks: checkState(pull),
-    review: pull.reviewDecision?.toLowerCase().replaceAll("_", "-") || null,
-    conflict: hasConflict(pull),
-    behind: isBehind(pull),
-  }));
+  const pulls = openHost(context)
+    .openPulls(filter)
+    .map((pull) => ({
+      number: pull.number,
+      title: pull.title,
+      url: pull.url,
+      author: pull.author,
+      branch: pull.head,
+      base: pull.base,
+      commit: pull.headCommit,
+      draft: pull.draft,
+      fork: pull.fork,
+      checks: pull.checkState,
+      review: pull.review,
+      conflict: pull.conflict,
+      behind: pull.behind,
+    }));
   const describe = (pull: (typeof pulls)[number]): string => {
     const notes = [
       `checks: ${pull.checks}`,
@@ -106,11 +89,11 @@ export function pullEdit(
     throw new CliError("Pass a new --title, a new --body-file, or both.");
   }
   const body = bodyFile === undefined ? undefined : readText(context, bodyFile);
-  const repo = openGithub(context);
+  const host = openHost(context);
   const what = [...(title ? ["title"] : []), ...(bodyFile ? ["text"] : [])].join(" and ");
   const plan = [`change the ${what} of pull request #${text}`];
   return perform(plan, { number, title }, context, options, confirm, () => {
-    rest(repo, "PATCH", `repos/${repo.owner}/${repo.repo}/pulls/${String(number)}`, {
+    host.editPull(number, {
       ...(title ? { title } : {}),
       ...(body === undefined ? {} : { body }),
     });
@@ -127,14 +110,10 @@ export function pullAssign(
   confirm: Confirm,
 ): Promise<CommandResult> {
   const number = positive(text);
-  const repo = openGithub(context);
+  const host = openHost(context);
   const plan = [`assign ${logins.join(", ")} to #${text}`];
   return perform(plan, { number, assignees: logins }, context, options, confirm, () => {
-    const path = `repos/${repo.owner}/${repo.repo}/issues/${String(number)}/assignees`;
-    const answer = JSON.parse(rest(repo, "POST", path, { assignees: logins })) as {
-      assignees?: { login: string }[];
-    };
-    const now = (answer.assignees ?? []).map(({ login }) => login.toLowerCase());
+    const now = host.assign(number, logins).map((login) => login.toLowerCase());
     // GitHub leaves out people it cannot assign, and says nothing about it.
     const missing = logins.filter((login) => !now.includes(login.toLowerCase()));
     if (missing.length > 0) {
@@ -144,26 +123,11 @@ export function pullAssign(
   });
 }
 
-/** Approves a pull request, or leaves the review as a comment on one's own. */
-function review(flow: FlowContext, pull: Pull, body: string): "approved" | "commented" {
-  const send = (kind: string) =>
-    flow.cli.exec("gh", ["pr", "review", pull.url, kind, "--body-file", "-"], flow.root, body);
-  const approved = send("--approve");
-  if (approved.code === 0) {
-    return "approved";
-  }
-  const commented = /own pull request/i.test(approved.stderr) ? send("--comment") : approved;
-  if (commented.code !== 0) {
-    throw new CliError(`The review was not posted: ${commented.stderr.trim()}`);
-  }
-  return "commented";
-}
-
 /** The Git Flow branch of a pull request. */
 function pullBranch(flow: FlowContext, pull: Pull): FlowBranch {
-  const { headRefName: head, baseRefName: base } = pull;
+  const { head, base } = pull;
   const found = Object.entries(flow.config.prefixes).find(([, prefix]) => head.startsWith(prefix));
-  if (!found || pull.isCrossRepository) {
+  if (!found || pull.fork) {
     throw new CliError(`${head} is not a Git Flow branch of this repo. Pass --no-merge.`);
   }
   const [type, prefix] = found as [FlowType, string];
@@ -189,17 +153,17 @@ export function pullReviewMerge(
   const id = String(positive(text));
   const body = readText(context, bodyFile);
   const flow = openFlow(context, options);
-  const repo = openGithub(context);
-  const pull = viewPull(repo, id);
-  if (pull.state !== "OPEN") {
-    throw new CliError(`${pull.url} is ${pull.state.toLowerCase()}, not open.`, ExitCode.blocked);
+  const host = openHost(context);
+  const pull = host.readPull(id);
+  if (pull.state !== "open") {
+    throw new CliError(`${pull.url} is ${pull.state}, not open.`, ExitCode.blocked);
   }
   const item = merge ? pullBranch(flow, pull) : null;
   const rules: MergeRequest = { ...request, merge: true, allowUnapproved: true };
   if (item) {
     // A review says that the change may go in, so it only comes after the checks.
     // Finish checks again, also whether somebody else still asks for changes.
-    assertMergeable(repo, { ...pull, reviewDecision: null }, rules);
+    assertMergeable(flow.root, { ...pull, review: null }, rules);
   }
   const plan = [
     `review ${pull.url}`,
@@ -207,11 +171,11 @@ export function pullReviewMerge(
   ];
   const data = { number: pull.number, url: pull.url };
   return perform(plan, data, context, options, confirm, async () => {
-    if (item && !gitOk(flow, ["show-ref", "--verify", "-q", `refs/heads/${item.branch}`])) {
-      gitRun(flow, ["fetch", "--quiet", "origin"]);
-      git(flow, ["branch", "--no-track", item.branch, pull.headRefOid]);
+    if (item && !flow.vcs.hasBranch(item.branch)) {
+      flow.vcs.fetch();
+      flow.vcs.createBranch(item.branch, pull.headCommit);
     }
-    const result = review(flow, pull, body);
+    const result = host.reviewPull(pull, body);
     if (!item) {
       return { data: { review: result }, text: [`Review ${result}: ${pull.url}`] };
     }
@@ -226,19 +190,20 @@ export function pullReviewMerge(
 }
 
 const isDependabot = ({ author }: Pull): boolean =>
-  ["app/dependabot", "dependabot[bot]", "dependabot"].includes(author?.login ?? "");
+  ["app/dependabot", "dependabot[bot]", "dependabot"].includes(author ?? "");
 
 /** `vk gh:pr:dependabot list` */
 export function dependabotList(context: CliContext): CommandResult {
-  const pulls = openPulls(openGithub(context))
+  const pulls = openHost(context)
+    .openPulls()
     .filter(isDependabot)
     .map((pull) => ({
       number: pull.number,
       title: pull.title,
       url: pull.url,
-      base: pull.baseRefName,
-      checks: checkState(pull),
-      behind: isBehind(pull),
+      base: pull.base,
+      checks: pull.checkState,
+      behind: pull.behind,
     }));
   return {
     data: { pulls },
@@ -253,15 +218,15 @@ export function dependabotList(context: CliContext): CommandResult {
 
 /** Reads an open pull request of Dependabot, and refuses any other. */
 function dependabotPull(text: string, context: CliContext) {
-  const repo = openGithub(context);
-  const pull = viewPull(repo, String(positive(text)));
+  const host = openHost(context);
+  const pull = host.readPull(String(positive(text)));
   if (!isDependabot(pull)) {
     throw new CliError(`${pull.url} is not from Dependabot.`, ExitCode.blocked);
   }
-  if (pull.state !== "OPEN") {
-    throw new CliError(`${pull.url} is ${pull.state.toLowerCase()}, not open.`, ExitCode.blocked);
+  if (pull.state !== "open") {
+    throw new CliError(`${pull.url} is ${pull.state}, not open.`, ExitCode.blocked);
   }
-  return { repo, pull };
+  return { host, pull };
 }
 
 /** `vk gh:pr:dependabot merge` */
@@ -273,28 +238,26 @@ export function dependabotMerge(
   confirm: Confirm,
 ): Promise<CommandResult> {
   const limit = positive(minutes);
-  const { repo, pull } = dependabotPull(text, context);
-  const { develop } = openFlow(context, options).config.branches;
-  if (pull.baseRefName !== develop) {
-    throw new CliError(
-      `${pull.url} goes to ${pull.baseRefName}, not to ${develop}.`,
-      ExitCode.blocked,
-    );
+  const { host, pull } = dependabotPull(text, context);
+  const flow = openFlow(context, options);
+  const { develop } = flow.config.branches;
+  if (pull.base !== develop) {
+    throw new CliError(`${pull.url} goes to ${pull.base}, not to ${develop}.`, ExitCode.blocked);
   }
   const plan = [
-    ...(isBehind(pull) ? ["ask Dependabot to rebase"] : []),
+    ...(pull.behind ? ["ask Dependabot to rebase"] : []),
     "wait for the checks",
     `merge ${pull.url} into ${develop}`,
   ];
   const data = { number: pull.number, url: pull.url };
   return perform(plan, data, context, options, confirm, async () => {
-    if (isBehind(pull)) {
-      gh(repo, ["pr", "comment", pull.url, "--body", "@dependabot rebase"]);
+    if (pull.behind) {
+      host.comment(pull.number, "@dependabot rebase");
     }
-    const ready = await waitForChecks(repo, pull.url, limit, true);
-    assertMergeable(repo, ready, { allowUnapproved: true });
-    mergePull(repo, ready, admin);
-    deleteRemoteBranch(repo, ready.headRefName);
+    const ready = await waitForChecks(host, context, pull.url, limit, true);
+    assertMergeable(flow.root, ready, { allowUnapproved: true });
+    host.mergePull(ready, admin);
+    host.deleteBranch(ready.head);
     return {};
   });
 }
@@ -307,14 +270,14 @@ export function dependabotClose(
   options: GlobalOptions,
   confirm: Confirm,
 ): Promise<CommandResult> {
-  const { repo, pull } = dependabotPull(text, context);
+  const { host, pull } = dependabotPull(text, context);
   const body = readText(context, commentFile);
-  const plan = [`comment on ${pull.url}`, "close it", `delete ${pull.headRefName} on origin`];
+  const plan = [`comment on ${pull.url}`, "close it", `delete ${pull.head} on origin`];
   const data = { number: pull.number, url: pull.url };
   return perform(plan, data, context, options, confirm, () => {
-    gh(repo, ["pr", "comment", pull.url, "--body-file", "-"], body);
-    gh(repo, ["pr", "close", pull.url]);
-    deleteRemoteBranch(repo, pull.headRefName);
+    host.comment(pull.number, body);
+    host.closePull(pull);
+    host.deleteBranch(pull.head);
     return {};
   });
 }

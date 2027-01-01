@@ -44,7 +44,9 @@ describe("publish", () => {
     commit(root, "b");
     expect((await vk(["gf:feature:publish"])).data.error?.message).toMatch(/gh auth status/);
     gh["pr list"] = { code: 0, stdout: "[]" };
-    expect((await vk(["gf:feature:publish"])).data.error?.message).toMatch(/no pull request: no/);
+    expect((await vk(["gf:feature:publish"])).data.error?.message).toMatch(
+      /no pull request: gh pr create failed: no/,
+    );
   });
 
   it("only pushes when the remote is not GitHub", async () => {

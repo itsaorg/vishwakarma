@@ -13,20 +13,24 @@ import { ownRoot } from "../util/own-package.js";
 import { run, shell } from "../util/run.js";
 import { runCli } from "./program.js";
 
+/** Node.js leaves `isTTY` out when there is no terminal, whatever its types say. */
+const isTerminal = ({ isTTY }: { isTTY?: boolean }): boolean => isTTY ?? false;
+
 const args = process.argv.slice(2);
 const handedOff = process.env[HANDOFF_ENV] !== undefined;
 // Commands started from here may run in another repo, which has its own pinned copy.
 Reflect.deleteProperty(process.env, HANDOFF_ENV);
 
-const local = handedOff ? null : findLocalInstall(process.cwd(), ownRoot);
+// The guide belongs to the machine, and an older copy in a repo may not know it.
+const local = handedOff || args[0] === "guide" ? null : findLocalInstall(process.cwd(), ownRoot);
 process.exitCode = local
   ? runLocal(local, args, process.env)
   : await runCli(args, {
       cwd: process.cwd(),
       env: process.env,
       platform: process.platform,
-      interactive: process.stdin.isTTY && process.stderr.isTTY && !process.env.CI,
-      terminal: process.stderr.isTTY && !process.env.CI,
+      interactive: isTerminal(process.stdin) && isTerminal(process.stderr) && !process.env.CI,
+      terminal: isTerminal(process.stderr) && !process.env.CI,
       exec,
       run,
       shell,

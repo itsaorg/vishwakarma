@@ -1,7 +1,9 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
+import { accountKind } from "../github/account.js";
 import type { VkConfig, Exec, ModeResult } from "../types/index.js";
+import { createGit } from "../vcs/git.js";
 
 /**
  * Reads the owner and repo from a GitHub remote. Returns null for any other host.
@@ -17,8 +19,8 @@ export function parseGithubRemote(url: string): { owner: string; repo: string } 
 
 /** Works out whether a repo is local only, personal or in an organization. */
 export function detectMode(root: string, config: VkConfig | null, exec: Exec): ModeResult {
-  const origin = exec("git", ["remote", "get-url", "origin"], root);
-  const remote = origin.code === 0 ? parseGithubRemote(origin.stdout) : null;
+  const url = createGit({ exec, run: () => null }, root).remoteUrl();
+  const remote = url === null ? null : parseGithubRemote(url);
   const owner = config?.github.owner ?? remote?.owner ?? null;
   const repo = remote?.repo ?? null;
 
@@ -30,18 +32,17 @@ export function detectMode(root: string, config: VkConfig | null, exec: Exec): M
     return { mode: "local-only", basis: "no-github-remote", owner, repo, warnings: [] };
   }
 
-  const type = exec("gh", ["api", `users/${owner}`, "--jq", ".type"], root);
-  const answer = type.code === 0 ? type.stdout.trim() : "";
-  if (answer === "Organization" || answer === "User") {
+  const kind = accountKind(owner, exec, root);
+  if (kind === "organization" || kind === "user") {
     return {
-      mode: answer === "User" ? "personal" : "organization",
+      mode: kind === "user" ? "personal" : "organization",
       basis: "remote",
       owner,
       repo,
       warnings: [],
     };
   }
-  const reason = type.code === null ? "the gh CLI is not installed" : "gh could not reach GitHub";
+  const reason = kind === "no-gh" ? "the gh CLI is not installed" : "gh could not reach GitHub";
   return {
     mode: "unknown",
     basis: "remote",

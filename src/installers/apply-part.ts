@@ -1,10 +1,11 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { rmSync } from "node:fs";
+import { accessSync, constants, existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { CliError } from "../cli/cli-error.js";
+import { npm, npmRun } from "../npm/client.js";
 import { binFolder, ensureOnPath, oldBinFolder } from "../path/ensure.js";
 import { assertSpace } from "../provisioner/disk.js";
 import { downloadVerified } from "../provisioner/download.js";
@@ -98,6 +99,41 @@ function fromUv(args: string[], context: InstallContext, done: "installed" | "up
   return outcome;
 }
 
+/** Whether this person may write to the folder that npm keeps global packages in. */
+function mayInstallGlobally(cli: InstallContext["cli"]): boolean {
+  const prefix = npm(cli, cli.cwd, ["prefix", "--global"]).stdout.trim();
+  const folder = [path.join(prefix, "lib", "node_modules"), prefix].find((item) =>
+    existsSync(item),
+  );
+  if (cli.platform === "win32" || !prefix || !folder) {
+    return true;
+  }
+  try {
+    accessSync(folder, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Installs a package for the whole machine. npm also uses this to update one. */
+function fromNpm(
+  name: string,
+  { cli, options }: InstallContext,
+  done: "installed" | "updated",
+): Outcome {
+  const args = ["install", "--global", `${name}@latest`];
+  const detail = `npm ${args.join(" ")}`;
+  if (options.dryRun) {
+    return { status: "planned", detail };
+  }
+  if (!mayInstallGlobally(cli)) {
+    return { status: "manual", detail: `npm needs admin rights here. Run: sudo ${detail}` };
+  }
+  npmRun(cli, cli.cwd, args);
+  return { status: done, detail };
+}
+
 /** Opens a page in the browser of a person who is there to use it. */
 function openPage(page: string, { cli, options }: InstallContext): void {
   if (!cli.interactive || options.json || options.dryRun) {
@@ -135,6 +171,9 @@ async function tryInstall(part: ToolPart, context: InstallContext): Promise<Outc
     return ran
       ? { status: "installed", detail: url }
       : { status: "manual", detail: `You chose not to run ${url}.` };
+  }
+  if (part.npm) {
+    return fromNpm(part.npm, context, "installed");
   }
   if (part.uv) {
     return fromUv(part.uv.install, context, "installed");
@@ -174,6 +213,9 @@ async function tryUpdate(part: ToolPart, context: InstallContext): Promise<Outco
   const found = findPart(part, cli);
   if (part.release && file && folders.some((folder) => found?.startsWith(folder))) {
     return fromRelease(part.release, file, context, "updated");
+  }
+  if (part.npm) {
+    return fromNpm(part.npm, context, "updated");
   }
   // Without uv, somebody installed it another way, such as the Python of the system.
   if (part.uv && locate(cli, "uv")) {

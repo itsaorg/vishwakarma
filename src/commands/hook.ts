@@ -4,7 +4,7 @@
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
 import { guard } from "../hooks/guard.js";
-import { hookCommand, HOOKS, installHooks } from "../hooks/install.js";
+import { hookCommand, HOOKS, installHooks, neededHooks } from "../hooks/install.js";
 import { quoteArg } from "../tasks/quote.js";
 import { runCommands } from "../tasks/run.js";
 import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
@@ -18,8 +18,7 @@ export async function hookInstall(
 ): Promise<CommandResult> {
   const root = findRepoRoot(context.cwd);
   const { config } = loadConfig(root);
-  // Two hooks also guard the branches. commit-msg only does something when the repo has commands.
-  const hooks = HOOKS.filter((hook) => hook !== "commit-msg" || config?.hooks[hook]?.length);
+  const hooks = neededHooks(config);
   const plan = installHooks(hooks, root, context, true);
   const changes = plan.filter(({ status }) => status === "installed");
   if (changes.length > 0 && !options.dryRun) {

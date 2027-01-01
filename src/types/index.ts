@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { z } from "zod";
+import type { CodeHost } from "../code-host/code-host.js";
 import type { vkConfigSchema } from "../config/schema.js";
+import type { VersionControl } from "../vcs/version-control.js";
 
 /** A validated `vk.json`, with defaults filled in. */
 export type VkConfig = z.infer<typeof vkConfigSchema>;
@@ -116,6 +118,52 @@ export interface LocalInstall {
   root: string;
   main: string;
   version: string;
+}
+
+/** The vk version of a command that somebody typed. */
+export interface Advice {
+  /** The arguments for vk. */
+  vk: string[];
+  /** Whether it does the same, so vk can offer to run it. */
+  exact: boolean;
+  why: string;
+  /** Set when it belongs in another folder than the current one. */
+  folder?: string;
+}
+
+/** What the command guide needs to know about a repo. */
+export interface GuideRepo {
+  current: () => { branch: string; type: FlowType | null };
+  flowOf: (branch: string) => { type: FlowType; name: string } | null;
+  isMerging: () => boolean;
+}
+
+/** One command in a line of a shell. */
+export interface ShellCommand {
+  words: string[];
+  cwd: string;
+}
+
+/** A file that loads the command guide. */
+export interface GuideTarget {
+  title: string;
+  file: string;
+  /** Why the guide cannot go in there, or null. */
+  problem: string | null;
+}
+
+/** A hook in the settings of Claude Code. */
+export interface ClaudeHook {
+  type: string;
+  if?: string;
+  command?: string;
+  args?: string[];
+  timeout?: number;
+}
+
+/** The part of the settings of Claude Code that vk changes. */
+export interface ClaudeSettings {
+  hooks?: Record<string, { matcher?: string; hooks: ClaudeHook[] }[]>;
 }
 
 /** What `vk alias remove` did, or would do, with the old `devenv` command. */
@@ -247,6 +295,8 @@ export interface ToolPart {
   vendor?: VendorId;
   /** Arguments for `uv` that install and update it. */
   uv?: { install: string[]; update: string[] };
+  /** A package that npm installs for the whole machine. */
+  npm?: string;
   /** The program's own update command. */
   selfUpdate?: [string, ...string[]];
   /** Where a person gets it when nothing else works. */
@@ -303,6 +353,8 @@ export interface InstallerSpec {
   title: string;
   /** Part of the base set, which installs without being asked for by name. */
   base?: boolean;
+  /** Left out in CI, unless somebody names it or the repo lists it. */
+  forPeople?: boolean;
   /** Installers that must run first. */
   needs?: string[];
   /** Skipped on a machine below this tier. */
@@ -344,6 +396,14 @@ export interface SshStep {
   commands: [string, ...string[]][];
 }
 
+/** What `vk vcs clone` was asked for. */
+export interface CloneRequest {
+  /** A name on GitHub, or an address. */
+  source: string;
+  folder?: string | undefined;
+  branch?: string | undefined;
+}
+
 /** The tasks a config can define. */
 export type TaskName = "setup" | "check" | "build" | "test" | "dev";
 
@@ -380,9 +440,11 @@ export interface FlowContext {
   root: string;
   /** The main checkout, which owns the linked worktrees. */
   main: string;
+  /** The version control system, in `root`. */
+  vcs: VersionControl;
   hasRemote: boolean;
-  /** Whether pull requests exist for this repo. */
-  hasGithub: boolean;
+  /** Where the pull requests are, or null when this repo has none. */
+  host: CodeHost | null;
 }
 
 /** What Git Flow needs to know about an issue. */
@@ -469,6 +531,96 @@ export interface GithubRepo extends GhRunner {
   owner: string;
   repo: string;
   config: VkConfig | null;
+}
+
+/** Who can see a repo. */
+export type Visibility = "public" | "private";
+
+/** One check of a pull request. */
+export interface PullCheck {
+  name: string;
+  /** What the host says, such as `success` or `in_progress`. */
+  result: string;
+}
+
+/** A pull request on any host. */
+export interface Pull {
+  number: number;
+  title: string;
+  url: string;
+  state: "open" | "merged" | "closed";
+  draft: boolean;
+  author: string | null;
+  /** The branch with the change, and its last commit. */
+  head: string;
+  headCommit: string;
+  /** Whether that branch is in another repo. */
+  fork: boolean;
+  /** The branch that it goes to. */
+  base: string;
+  /** Whether it must take in its base branch first. */
+  behind: boolean;
+  /** Whether the base branch cannot be merged by itself. Null while the host works that out. */
+  conflict: boolean | null;
+  review: "approved" | "changes-requested" | "review-required" | null;
+  checks: PullCheck[];
+  /** The sum of the checks. */
+  checkState: CheckState;
+}
+
+/** What became of the pull request of a branch. */
+export interface PullOutcome {
+  url: string;
+  state: Pull["state"];
+  headCommit: string;
+  mergeCommit: string | null;
+}
+
+/** A pull request to open. */
+export interface PullDraft {
+  head: string;
+  base: string;
+  title: string;
+  body: string;
+  draft?: boolean;
+  labels?: string[];
+  assignees?: string[];
+}
+
+/** An issue to create. */
+export interface IssueDraft {
+  title: string;
+  body: string;
+  labels: string[];
+  assignees: string[];
+  milestone?: string | undefined;
+}
+
+/** An issue as its host knows it. */
+export interface HostedIssue {
+  number: number;
+  title: string;
+  url: string;
+  id: string;
+}
+
+/** A milestone. `due` is a day such as `2027-01-31`. */
+export interface Milestone {
+  number: number;
+  title: string;
+  description: string | null;
+  due: string | null;
+  url: string;
+}
+
+/** One run of a workflow. `conclusion` is null while it runs. */
+export interface WorkflowRun {
+  id: number;
+  title: string;
+  ref: string | null;
+  status: string;
+  conclusion: string | null;
+  url: string;
 }
 
 /** What `vk gh:issue:create` was asked for. */
@@ -593,11 +745,15 @@ export interface CardFilter {
   assignee?: string;
 }
 
-/** Which open pull requests to list. Each one is a login, or `@me`. */
+/** Which open pull requests to list. */
 export interface PullFilter {
+  /** A login on the host, or `@me`. */
   assignee?: string;
   author?: string;
   reviewer?: string;
+  /** Names of branches. */
+  head?: string;
+  base?: string;
 }
 
 /** The cards of the board. `cards` is null when nothing changed since the ETag. */

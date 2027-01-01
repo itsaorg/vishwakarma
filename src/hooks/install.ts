@@ -4,10 +4,15 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
-import type { CliContext, HookFile, HookName } from "../types/index.js";
+import type { CliContext, HookFile, HookName, VkConfig } from "../types/index.js";
 import { isRecord, readJson } from "../util/read-json.js";
+import { createGit } from "../vcs/git.js";
 
 export const HOOKS: readonly HookName[] = ["pre-commit", "commit-msg", "pre-push"];
+
+/** Two hooks also guard the branches. commit-msg only does something when the repo has commands. */
+export const neededHooks = (config: VkConfig | null): HookName[] =>
+  HOOKS.filter((hook) => hook !== "commit-msg" || config?.hooks[hook]?.length);
 
 /** The command in a hook file. Only commit-msg passes on what Git gives it: the message file. */
 export const hookCommand = (hook: HookName): string =>
@@ -26,7 +31,7 @@ exit 1
 `;
 
 /** Whether this is a Node repo that uses Husky. */
-function usesHusky(root: string): boolean {
+export function usesHusky(root: string): boolean {
   const pkg = readJson(path.join(root, "package.json"));
   const names = isRecord(pkg) ? [pkg.devDependencies, pkg.dependencies] : [];
   return names.some((group) => isRecord(group) && "husky" in group);
@@ -49,15 +54,15 @@ export function installHooks(
   const husky = usesHusky(root);
   let folder = path.join(root, ".husky");
   if (!husky) {
-    const git = (...args: string[]) => context.exec("git", args, root);
-    const found = git("rev-parse", "--path-format=absolute", "--git-path", "hooks");
-    if (found.code !== 0) {
+    const vcs = createGit(context, root);
+    const found = vcs.hooksFolder();
+    if (found === null) {
       throw new CliError("This folder is not a Git repo.");
     }
-    if (git("config", "--get", "core.hooksPath").stdout.trim()) {
+    if (vcs.readSetting("core.hooksPath")) {
       throw new CliError("core.hooksPath is set, so these hooks may be shared with other repos.");
     }
-    folder = path.normalize(found.stdout.trim());
+    folder = found;
   }
   return hooks.map((hook) => {
     const file = path.join(folder, hook);

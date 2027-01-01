@@ -8,16 +8,16 @@ import { ExitCode } from "../cli/exit-code.js";
 import { outdated } from "../npm/outdated.js";
 import type { CommandResult, FlowBranch, FlowContext } from "../types/index.js";
 import { compareVersions, maxVersion } from "../util/version.js";
-import { issueInName, issueNumber, readIssue, saveIssue } from "./issue.js";
-import { assertClean, git, gitOk, gitRun, worktreeFolder, worktrees } from "./repo.js";
+import { issueInName, issueNumber, saveIssue } from "./issue.js";
+import { assertClean, worktreeFolder } from "./repo.js";
 
 /** Checks the issue of a new branch. `false` means that the branch has none on purpose. */
 function checkIssue(flow: FlowContext, name: string, given?: string | false): number | null {
-  if (given === false || !flow.hasGithub) {
+  if (given === false || !flow.host) {
     return null;
   }
   const wanted = given === undefined ? issueInName(name) : issueNumber(given);
-  if (wanted !== null && readIssue(flow, wanted).state !== "OPEN") {
+  if (wanted !== null && flow.host.readIssue(wanted).state !== "OPEN") {
     throw new CliError(
       `Issue #${String(wanted)} is closed. Pass another one with --issue, or --no-issue.`,
       ExitCode.blocked,
@@ -29,8 +29,7 @@ function checkIssue(flow: FlowContext, name: string, given?: string | false): nu
 /** Refuses a version that is not above every released one. */
 function assertNewVersion(flow: FlowContext, version: string): void {
   const { tagPrefix } = flow.config;
-  const tags = git(flow, ["tag", "--list", `${tagPrefix}*`]).split("\n");
-  const last = maxVersion(tags.map((tag) => tag.slice(tagPrefix.length)));
+  const last = maxVersion(flow.vcs.tags(tagPrefix).map((tag) => tag.slice(tagPrefix.length)));
   if (last && compareVersions(version, last) <= 0) {
     throw new CliError(`${version} is not above ${last}, the last release.`, ExitCode.blocked);
   }
@@ -54,17 +53,16 @@ function assertUpToDate({ cli, root }: FlowContext): void {
  * Makes the worktree of a new branch. Git makes the branch first, so without this a folder that
  * cannot be made would leave a branch behind, and the next try would be refused.
  */
-function addWorktree(flow: FlowContext, branch: string, folder: string, from: string): void {
+function addWorktree({ vcs }: FlowContext, branch: string, folder: string, from: string): void {
   try {
-    git(flow, ["worktree", "add", "--quiet", "--no-track", "-b", branch, folder, from]);
+    vcs.addWorktree(folder, branch, from);
   } catch (error) {
-    const ref = `refs/heads/${branch}`;
-    const tip = flow.cli.exec("git", ["rev-parse", "--verify", "-q", ref], flow.root).stdout.trim();
-    // With the old value, Git deletes the branch only while nobody has committed to it. A
+    const tip = vcs.hasBranch(branch) ? vcs.resolve(branch) : null;
+    // With the old commit, Git deletes the branch only while nobody has committed to it. A
     // branch that another process made in the meantime and checked out stays as well.
-    const used = worktrees(flow).some((item) => item.branch === branch);
-    if (tip && !used && tip === git(flow, ["rev-parse", `${from}^{commit}`])) {
-      flow.cli.exec("git", ["update-ref", "-d", ref, tip], flow.root);
+    const used = vcs.worktrees().some((item) => item.branch === branch);
+    if (tip && !used && tip === vcs.resolve(from)) {
+      vcs.deleteBranchAt(branch, tip);
     }
     throw error;
   }
@@ -78,20 +76,16 @@ export function startBranch(
   issueFlag?: string | false,
   allowOutdated = false,
 ): CommandResult {
-  const { root, options, hasRemote } = flow;
-  const remoteBase = `refs/remotes/origin/${base}`;
+  const { root, options, hasRemote, vcs } = flow;
   if (hasRemote && !options.dryRun) {
-    gitRun(flow, ["fetch", "--quiet", "origin"]);
+    vcs.fetch();
   }
-  if (
-    gitOk(flow, ["show-ref", "--verify", "-q", `refs/heads/${branch}`]) ||
-    gitOk(flow, ["show-ref", "--verify", "-q", `refs/remotes/origin/${branch}`])
-  ) {
+  if (vcs.hasBranch(branch) || vcs.hasRemoteBranch(branch)) {
     throw new CliError(`${branch} already exists.`, ExitCode.blocked);
   }
   // The remote is what everybody shares, so it wins over a local branch that is behind.
-  const from = gitOk(flow, ["show-ref", "--verify", "-q", remoteBase]) ? `origin/${base}` : base;
-  if (!gitOk(flow, ["rev-parse", "--verify", "-q", `${from}^{commit}`])) {
+  const from = vcs.hasRemoteBranch(base) ? vcs.remoteBranch(base) : base;
+  if (vcs.resolve(from) === null) {
     throw new CliError(`There is no ${base} to start from.`);
   }
   if (type === "release" || type === "hotfix") {
@@ -109,7 +103,7 @@ export function startBranch(
     if (worktree) {
       addWorktree(flow, branch, folder, from);
     } else {
-      git(flow, ["switch", "--quiet", "--no-track", "-c", branch, from]);
+      vcs.switchToNew(branch, from);
     }
     if (issue !== null || issueFlag === false) {
       saveIssue(flow, branch, issue);

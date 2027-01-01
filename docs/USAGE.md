@@ -7,6 +7,8 @@
 - [⚙️ vk.json](#️-vkjson)
 - [▶️ Tasks](#️-tasks)
 - [🪝 Hooks and guards](#-hooks-and-guards)
+- [📥 Get a repo](#-get-a-repo)
+- [👉 Command guide](#-command-guide)
 - [🔧 Git commands](#-git-commands)
 - [🌿 Git Flow](#-git-flow)
 - [🔀 Pull requests, runs and issues](#-pull-requests-runs-and-issues)
@@ -89,7 +91,9 @@ vk machine update
 vk machine update gh --yes --json
 ```
 
-Without tool names, `install` takes the base set and the `tools` in `vk.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv` and `python`.
+Without tool names, `install` takes the base set and the `tools` in `vk.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv`, `python` and `barbarik`.
+
+`barbarik` is [`brk`](https://github.com/itsaorg/barbarik), which runs the coding agents. npm installs it for the whole machine. In CI it is left out, unless you name it or `vk.json` lists it. Run `brk setup` afterwards.
 
 ```mermaid
 flowchart LR
@@ -106,7 +110,7 @@ flowchart LR
 | VCS        | `git`, `git-flow`, `gh`, `github-desktop`                                                              |
 | Runtimes   | `node`, `uv`, `python`, `rust`, `c-cpp`                                                                |
 | Containers | `docker`, `docker-compose`, `docker-desktop`                                                           |
-| AI agents  | `claude-cli`, `agy-cli`, `grok-build`, `claude-desktop`, `agy-desktop`, `grok-bot`, `grok-desktop`     |
+| AI agents  | `barbarik`, `claude-cli`, `agy-cli`, `grok-build`, `claude-desktop`, `agy-desktop`, `grok-bot`, `grok-desktop` |
 | Dev apps   | `vscode`, `postman`, `mongodb-compass`, `brave`                                                        |
 | Creative   | `blender`, `davinci-resolve`                                                                           |
 | Data       | `kaggle`                                                                                               |
@@ -231,6 +235,64 @@ flowchart LR
     Q -- yes --> X["Refused, exit code 2"]
     Q -- no --> R["Commands of the repo"]
 ```
+
+## 📥 Get a repo
+
+```bash
+vk vcs clone acme/app
+vk vcs clone acme/app my-folder --branch main
+vk vcs clone https://gitlab.com/acme/app.git --dry-run
+npx @itsaorg/vishwakarma vcs clone acme/app
+```
+
+`vk vcs clone` replaces `git clone`. It starts on `develop` when the repo has one, uses the commit template of the repo, and adds the [hooks](#-hooks-and-guards) when the repo has a `vk.json`. The last line works without `vk` on the machine.
+
+```mermaid
+flowchart LR
+    C["Clone"] --> D["Switch to develop"]
+    D --> H["Commit template and hooks"]
+    H --> Q{"Is a person there?"}
+    Q -- yes --> S["Offer to run the setup"]
+    Q -- no --> N["Name the next command"]
+```
+
+- The setup comes from the repo, so it runs only after a yes in a terminal. Read it first when you do not know the repo.
+- A folder that holds files is never touched. When the clone fails, no folder stays behind.
+- An address with a password or token in it is refused, because Git would keep it in the repo.
+
+## 👉 Command guide
+
+```bash
+vk guide status
+vk guide on
+vk guide off
+```
+
+`vk guide on` shows the `vk` command when somebody types the `git` or `gh` one out of habit. It needs a `vk` that is installed for the whole machine.
+
+```mermaid
+flowchart LR
+    T["git commit -m ..."] --> Q{"Is there a vk version?"}
+    Q -- no --> R["Runs as typed"]
+    Q -- yes --> P{"Who typed it?"}
+    P -- "a person" --> A["Shows the vk command and offers to run it"]
+    P -- "Claude Code" --> S["Stops it and names the vk command"]
+```
+
+| Typed                                                   | Guided to                                                |
+| ------------------------------------------------------- | -------------------------------------------------------- |
+| `git clone`, `gh repo clone`                            | `vk vcs clone`                                           |
+| `git commit`, `git pull`                                | `vk git:commit`, `vk git:pull`                           |
+| `git push`, `gh pr create` on a Git Flow branch         | `vk gf:<type>:publish`                                   |
+| `git switch -c feature/...`, `git checkout -b`          | `vk gf:<type>:start`                                     |
+| `gh pr merge`                                           | `vk gh:pr:review:merge`                                  |
+| `gh issue create`, `gh pr comment`, `gh issue comment`  | `vk gh:issue:create`, `vk gh:comment:create`             |
+
+- Everything else runs as typed: `git status`, `git log`, `git diff`, and options that `vk` does not have, such as `git commit --amend`. So does every command in a repo without a `vk.json`, except for a clone.
+- `command git commit` skips the guide once, in Bash, Zsh and PowerShell.
+- It works in Bash, Zsh, PowerShell and Claude Code. It adds one line to each shell profile, and a hook to `~/.claude/settings.json`. `vk guide off` takes them out and leaves the rest of each file as it was.
+- VS Code, GitHub Desktop, npm, CI and scripts call Git themselves, so they never see the guide. It ends no program.
+- When Windows does not let PowerShell load a profile, `vk` says which setting that needs, and changes nothing there.
 
 ## 🔧 Git commands
 

@@ -91,11 +91,11 @@ describe("gh:pr:dependabot", () => {
     const server: Server = (call) =>
       call.startsWith("pr view")
         ? pull(looks++ < 3 ? { mergeStateStatus: "BEHIND" } : { headRefOid: "def" })
-        : {};
+        : { html_url: `${URL}#comment` };
     const { code, writes } = await vk([...merge, "--admin"], server);
     expect(code).toBe(0);
     expect(writes).toEqual([
-      `pr comment ${URL} --body @dependabot rebase`,
+      "POST repos/acme/app/issues/1/comments",
       `pr merge ${URL} --merge --match-head-commit def --admin`,
       "DELETE repos/acme/app/git/refs/heads/dependabot/npm/x",
     ]);
@@ -119,7 +119,10 @@ describe("gh:pr:dependabot", () => {
   it("closes one with a reason", async () => {
     const said: unknown[] = [];
     const server: Server = (call, body) => {
-      if (call.startsWith("pr comment")) said.push(body.text);
+      if (call.startsWith("POST")) {
+        said.push(body.body);
+        return { html_url: `${URL}#comment` };
+      }
       return call.startsWith("DELETE") ? { code: 1, stderr: "HTTP 422" } : pull();
     };
     const args = ["gh:pr:dependabot", "close", "1", "--comment-file", "body.md", "--yes"];
