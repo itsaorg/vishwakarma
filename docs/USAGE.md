@@ -59,6 +59,15 @@ In a terminal, each command starts with a box, shows the programs it runs, and e
 
 In CI and without a terminal there are no boxes. `vk` hides tokens and passwords in what it shows, and never shows the output of a sign-in check.
 
+### Every command
+
+```bash
+vk commands
+vk commands --json
+```
+
+`vk commands --json` is for other programs, such as the page of `brk ui`. It has the arguments and options of each command, and its `kind`: `look` only reads, `change` changes something, and `terminal` needs a person in a terminal.
+
 ## 🩺 Check a machine
 
 ```bash

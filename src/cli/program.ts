@@ -29,6 +29,7 @@ import { addNpmCommands } from "./npm-commands.js";
 import { addRepoCommands } from "./repo-commands.js";
 import { addVcsCommands } from "./vcs-commands.js";
 import { ExitCode } from "./exit-code.js";
+import { listCommands } from "./list-commands.js";
 import { askConfirm, askText, pickCommand } from "./prompts.js";
 
 /** Prints a result: one JSON object on stdout with `--json`, plain lines otherwise. */
@@ -91,6 +92,11 @@ export function createProgram(base: CliContext): {
     .command("doctor")
     .description("Check this machine and repo, with a fix for each problem")
     .action(() => run(() => doctor(context)));
+
+  program
+    .command("commands")
+    .description("List every command. With --json also its arguments and options, for programs")
+    .action(() => run(() => listCommands(program)));
 
   const machineCommand = program.command("machine").description("Set up the tools of this machine");
   for (const action of ["install", "update"] as const) {
