@@ -53,7 +53,13 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | `vk npm:pack:smoke`, `npm:trust`, `npm:release`                                   | Check the package and publish it from a workflow                                               |
 | `vk alias remove`                                                                 | Remove the `devenv` command that vk 0.2 could add                                              |
 
-The [usage guide](https://github.com/itsaorg/vishwakarma/blob/main/docs/USAGE.md) has examples for each of them.
+Three guides go further:
+
+- [Step by step](https://github.com/itsaorg/vishwakarma/blob/main/docs/GUIDE.md), from an empty machine to a release
+- [By topic](https://github.com/itsaorg/vishwakarma/blob/main/docs/USAGE.md), with examples and the reasons
+- [Every command](https://github.com/itsaorg/vishwakarma/blob/main/docs/COMMANDS.md), with its arguments and options
+
+You can also use `vk` from a page in your browser: [`brk ui`](https://github.com/itsaorg/barbarik/blob/main/docs/GUIDE.md) has a form for each command.
 
 ## 🤖 For agents and CI
 
