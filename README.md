@@ -28,6 +28,7 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | Command                                                                           | What it does                                                                                   |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `vk doctor`, `vk info`                                                            | Check the machine and the repo                                                                 |
+| `vk commands`                                                                     | List every command, with `--json` also for other programs                                      |
 | `vk machine install`, `update`                                                    | Install or update tools with winget, Homebrew, apt and others                                  |
 | `vk machine signin`                                                               | Show which tools are signed in, and sign in to the others                                      |
 | `vk machine ssh`                                                                  | Create an SSH key, sign commits with it and add it to GitHub                                   |
@@ -52,7 +53,13 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | `vk npm:pack:smoke`, `npm:trust`, `npm:release`                                   | Check the package and publish it from a workflow                                               |
 | `vk alias remove`                                                                 | Remove the `devenv` command that vk 0.2 could add                                              |
 
-The [usage guide](https://github.com/itsaorg/vishwakarma/blob/main/docs/USAGE.md) has examples for each of them.
+Three guides go further:
+
+- [Step by step](https://github.com/itsaorg/vishwakarma/blob/main/docs/GUIDE.md), from an empty machine to a release
+- [By topic](https://github.com/itsaorg/vishwakarma/blob/main/docs/USAGE.md), with examples and the reasons
+- [Every command](https://github.com/itsaorg/vishwakarma/blob/main/docs/COMMANDS.md), with its arguments and options
+
+You can also use `vk` from a page in your browser: [`brk ui`](https://github.com/itsaorg/barbarik/blob/main/docs/GUIDE.md) has a form for each command.
 
 ## 🤖 For agents and CI
 
