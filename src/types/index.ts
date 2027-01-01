@@ -104,6 +104,25 @@ export interface CliContext {
   stderr: (text: string) => void;
 }
 
+/** One command of `vk`, as `vk commands` gives it to other programs. */
+export interface CommandInfo {
+  /** The words after `vk`, such as `config init` or `gh:pr:list`. */
+  name: string;
+  description: string;
+  /** It only looks, it changes something, or it needs a person in a terminal. */
+  kind: "look" | "change" | "terminal";
+  arguments: { name: string; description: string; isRequired: boolean; isRepeatable: boolean }[];
+  options: {
+    flag: string;
+    flags: string;
+    description: string;
+    takesValue: boolean;
+    isRequired: boolean;
+    isRepeatable: boolean;
+    default: string | null;
+  }[];
+}
+
 /** What a command returns: data for `--json`, and lines for people. */
 export interface CommandResult {
   data: Record<string, unknown>;

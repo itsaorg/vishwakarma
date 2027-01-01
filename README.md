@@ -28,6 +28,7 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | Command                                                                           | What it does                                                                                   |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `vk doctor`, `vk info`                                                            | Check the machine and the repo                                                                 |
+| `vk commands`                                                                     | List every command, with `--json` also for other programs                                      |
 | `vk machine install`, `update`                                                    | Install or update tools with winget, Homebrew, apt and others                                  |
 | `vk machine signin`                                                               | Show which tools are signed in, and sign in to the others                                      |
 | `vk machine ssh`                                                                  | Create an SSH key, sign commits with it and add it to GitHub                                   |
