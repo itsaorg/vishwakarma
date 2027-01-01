@@ -13,9 +13,11 @@ export const exec: Exec = (file, args, cwd, input, timeoutMs = 15_000) => {
     windowsHide: true,
     timeout: timeoutMs,
   });
+  // A program that is missing leaves both out, whatever the types of Node.js say.
+  const { stdout, stderr } = result as { stdout?: string | null; stderr?: string | null };
   return {
     code: result.error ? null : result.status,
-    stdout: result.stdout,
-    stderr: result.stderr,
+    stdout: stdout ?? "",
+    stderr: stderr ?? "",
   };
 };
