@@ -4,18 +4,20 @@
 import type { Command } from "commander";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createProgram } from "../../src/cli/program.js";
+import { createProgram, runCli } from "../../src/cli/program.js";
 import { parseConfig } from "../../src/config/load.js";
 import { INSTALLERS } from "../../src/installers/registry.js";
+import { renderCommands } from "../../scripts/docs/commands.mjs";
 import { fakeContext } from "../helpers.js";
 
 const usage = readFileSync("docs/USAGE.md", "utf8");
 const readme = readFileSync("README.md", "utf8");
+const guide = readFileSync("docs/GUIDE.md", "utf8");
 
 /** Every line that starts with `vk` in a shell block. */
-const examples = [...`${readme}\n${usage}`.matchAll(/```bash\n([\s\S]*?)```/g)]
+const examples = [...`${readme}\n${usage}\n${guide}`.matchAll(/```bash\n([\s\S]*?)```/g)]
   .flatMap((match) => (match[1] ?? "").split("\n"))
-  .filter((line) => line.startsWith("vk "));
+  .filter((line) => line.startsWith("vk ") && line !== "vk --version");
 
 /** Follows the words of an example to its command, and returns the full name and the rest. */
 function resolve(line: string): { command: Command; name: string; rest: string[] } {
@@ -40,6 +42,31 @@ function leaves(command: Command, prefix = ""): string[] {
 }
 
 describe("the docs", () => {
+  it("has a page with every command that is up to date", async () => {
+    const context = fakeContext();
+    await runCli(["commands", "--json"], context);
+    const { commands } = JSON.parse(context.out()) as { commands: { name: string }[] };
+    const page = readFileSync("docs/COMMANDS.md", "utf8");
+    // When this fails, run: npm run tsc:build && npm run docs:build
+    expect(page).toBe(renderCommands("vk", commands, usage));
+    expect(commands.filter(({ name }) => !page.includes(`\n### vk ${name}\n`))).toEqual([]);
+  });
+
+  it.each([
+    ["GUIDE.md", guide],
+    ["USAGE.md", usage],
+    ["COMMANDS.md", readFileSync("docs/COMMANDS.md", "utf8")],
+  ])("links only to headings that are there: %s", (_name, text) => {
+    const anchors = [...text.matchAll(/^#{1,6} (.+)$/gm)].map(([, heading = ""]) =>
+      heading
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\p{M} -]/gu, "")
+        .replaceAll(" ", "-"),
+    );
+    const links = [...text.matchAll(/\]\(#([^)]+)\)/g)].map(([, anchor = ""]) => anchor);
+    expect(links.filter((anchor) => !anchors.includes(decodeURI(anchor)))).toEqual([]);
+  });
+
   it.each(examples)("shows a command that exists: %s", (line) => {
     const { command, rest } = resolve(line);
     expect(command.commands).toEqual([]);
