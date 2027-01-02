@@ -6,6 +6,7 @@ import { CliError } from "../cli/cli-error.js";
 import type {
   CliContext,
   GhRunner,
+  GithubAccount,
   GithubWork,
   GithubWorkFailure,
   GithubWorkItem,
@@ -14,6 +15,7 @@ import type {
   GithubWorkRepo,
 } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
+import { GITHUB_HOST, withGithubAccount } from "./account.js";
 import { resolveLogin, restList } from "./client.js";
 
 const PAGE = 100;
@@ -164,6 +166,34 @@ function readProjects(
   }
 }
 
+/** The names of the organizations of the signed-in account. Nothing else about them is asked for. */
+const readOrganizations = (runner: GhRunner): GithubWorkOrg[] =>
+  restList(runner, `user/orgs?per_page=${String(PAGE)}`, orgSchema).sort((a, b) =>
+    byText(a.login, b.login),
+  );
+
+/** The names of the organizations of each account on github.com, or null where nobody could read them. */
+export function listOrganizations(
+  context: CliContext,
+  accounts: GithubAccount[],
+): { accounts: (GithubAccount & { organizations: string[] | null })[]; warnings: string[] } {
+  const warnings: string[] = [];
+  const named = accounts.map((account) => {
+    const { host, login, state } = account;
+    try {
+      if (host !== GITHUB_HOST || state !== "success") {
+        throw new CliError(`this sign-in to ${host} does not work here.`);
+      }
+      const runner = { context: withGithubAccount(context, login), root: context.cwd };
+      return { ...account, organizations: readOrganizations(runner).map((org) => org.login) };
+    } catch (error) {
+      warnings.push(`Could not read the organizations of ${login}: ${reasonOf(error)}`);
+      return { ...account, organizations: null };
+    }
+  });
+  return { accounts: named, warnings };
+}
+
 /**
  * Lists organizations, projects, repos, open issues and open pull requests of the signed-in
  * account. Ignored owners and repos are skipped before any request about them is sent to GitHub.
@@ -186,11 +216,7 @@ export function listGithubWork(context: CliContext, ignore: string[] = []): Gith
   const unreadable: GithubWorkFailure[] = [];
 
   try {
-    const found = restList(runner, `user/orgs?per_page=${String(PAGE)}`, orgSchema);
-    const kept = found
-      .filter(({ login }) => !isOwnerIgnored(login))
-      .sort((a, b) => byText(a.login, b.login));
-    organizations.push(...kept);
+    organizations.push(...readOrganizations(runner).filter(({ login }) => !isOwnerIgnored(login)));
   } catch (error) {
     unreadable.push({ what: "organizations", target: account, reason: reasonOf(error) });
   }

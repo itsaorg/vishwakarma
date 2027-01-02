@@ -13,7 +13,7 @@ import { openGithub } from "../github/client.js";
 import { applyLabel, planLabels, readLabels } from "../github/labels.js";
 import { auditOwner, planGuard } from "../github/org.js";
 import { applyBoard, findProject, planBoard, readBoardSpec } from "../github/project.js";
-import { listGithubWork } from "../github/work.js";
+import { listGithubWork, listOrganizations } from "../github/work.js";
 import { parseGithubRemote } from "../mode/detect.js";
 import type {
   Board,
@@ -26,18 +26,25 @@ import { findRepoRoot } from "../util/repo-root.js";
 import { createGit } from "../vcs/git.js";
 
 /** `vk gh:account:list` */
-export function accountList(context: CliContext): CommandResult {
-  const accounts = listAccounts(context);
+export function accountList(withOrganizations: boolean, context: CliContext): CommandResult {
+  const signedIn = listAccounts(context);
+  const { accounts, warnings } = withOrganizations
+    ? listOrganizations(context, signedIn)
+    : { accounts: signedIn, warnings: [] };
   const text =
     accounts.length === 0
       ? ["No GitHub account is signed in."]
-      : accounts.map(({ host, login, active, state, scopes }) => {
+      : accounts.flatMap(({ host, login, active, state, scopes, ...more }) => {
           const mark = active ? "*" : " ";
           const status = state === "success" ? "" : ` [${state}]`;
           const list = scopes.length > 0 ? ` (${scopes.join(", ")})` : "";
-          return `${mark} ${host}  ${login}${status}${list}`;
+          const names = "organizations" in more ? (more.organizations ?? []) : [];
+          return [
+            `${mark} ${host}  ${login}${status}${list}`,
+            ...names.map((name) => `    ${name}`),
+          ];
         });
-  return { data: { accounts }, text };
+  return { data: { accounts }, text, warnings };
 }
 
 /** `vk gh:work:list` */
