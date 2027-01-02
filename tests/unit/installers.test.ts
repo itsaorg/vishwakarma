@@ -429,6 +429,15 @@ describe("updating", () => {
     expect(gone.part?.detail).toMatch(/most likely.*Close terminals.*0x8a150006/);
   });
 
+  it("names the programs that loaded a part of an app", async () => {
+    const name = "OBSProject.OBSStudio";
+    const busy = await updateWith("obs-studio", name, [0x8a150111], "brave\r\n");
+    expect(busy.part?.detail).toMatch(/These programs use it: brave\. Close them.*0x8a150111/);
+    expect(busy.asked[0]).toContain("Modules");
+    const unknown = await updateWith("obs-studio", name, [0x8a150111]);
+    expect(unknown.part?.detail).toMatch(/An open program uses it/);
+  });
+
   it("tries a download once more, and then blames the connection", async () => {
     const back = await updateWith("gh", "GitHub.cli", [0x80072ee2, 0]);
     expect(back.part?.status).toBe("updated");
