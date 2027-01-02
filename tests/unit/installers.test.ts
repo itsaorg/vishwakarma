@@ -396,6 +396,58 @@ describe("updating", () => {
     }
   });
 
+  /** Updates a tool with a winget that ends with these codes, one after the other. */
+  const updateWith = async (id: string, name: string, codes: number[], users = "") => {
+    const folder = tempTree({ "cmd/git.exe": "" });
+    const { context, installed, bin } = machine(winget, "win32");
+    installed.add(name);
+    const ran: string[][] = [];
+    const said: string[] = [];
+    const asked: string[] = [];
+    const { exec } = context.cli;
+    Object.assign(context.cli, {
+      env: { PATH: id === "git" ? `${bin};${path.join(folder, "cmd")}` : bin },
+      progress: (text: string) => said.push(text),
+      run: (command: string[]) => codes[ran.push(command) - 1] ?? 0,
+      exec: (file: string, args: string[], cwd: string) => {
+        if (file !== "powershell.exe") return exec(file, args, cwd);
+        asked.push(args.at(-1) ?? "");
+        return { code: 0, stdout: users, stderr: "" };
+      },
+    });
+    const [result] = await runInstallers([getInstaller(id)], "update", context);
+    return { part: result?.parts[0], ran, said, asked, folder };
+  };
+
+  it.runIf(onWindows)("names the programs that use Git when its installer stops", async () => {
+    const busy = await updateWith("git", "Git.Git", [2316632070], "bash\r\ngit\r\n");
+    expect(busy.part).toMatchObject({ status: "failed" });
+    expect(busy.part?.detail).toMatch(/bash, git\. Close them.*0x8a150006/);
+    expect(busy.asked[0]).toContain(`'${busy.folder}\\'`);
+    expect(busy.ran).toHaveLength(1);
+    const gone = await updateWith("git", "Git.Git", [-1978335226]);
+    expect(gone.part?.detail).toMatch(/most likely.*Close terminals.*0x8a150006/);
+  });
+
+  it("tries a download once more, and then blames the connection", async () => {
+    const back = await updateWith("gh", "GitHub.cli", [0x80072ee2, 0]);
+    expect(back.part?.status).toBe("updated");
+    expect(back.said.join()).toContain("Trying once more");
+    const down = await updateWith("gh", "GitHub.cli", [0x80072ee2, 0x80072ee2, 0]);
+    expect(down.ran).toHaveLength(2);
+    expect(down.part?.detail).toMatch(/server did not answer.*internet.*0x80072ee2/);
+    expect(down.part?.detail).not.toMatch(/close/i);
+  });
+
+  it("asks to close an app only when winget says that it is open", async () => {
+    const open = await updateWith("gh", "GitHub.cli", [0x8a150101]);
+    expect(open.part?.detail).toMatch(/Close that program/);
+    const stopped = await updateWith("gh", "GitHub.cli", [0x8a150006]);
+    expect(stopped.part?.detail).toMatch(/installer stopped/);
+    expect(stopped.part?.detail).not.toMatch(/close/i);
+    expect(stopped.asked).toEqual([]);
+  });
+
   it("uses the tool's own updater, or points at its page", async () => {
     const { context, ran, bin } = machine(winget);
     const folder = tempTree({ "claude.exe": "", "gh.exe": "" });
