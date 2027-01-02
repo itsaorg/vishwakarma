@@ -7,7 +7,7 @@ import { CliError } from "../cli/cli-error.js";
 import type { CliContext, Exec, GithubAccount } from "../types/index.js";
 
 const KEY_URLS = { authentication: "user/keys", signing: "user/ssh_signing_keys" } as const;
-const GITHUB_HOST = "github.com";
+export const GITHUB_HOST = "github.com";
 const LOGIN = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
 
 const accountEntrySchema = z.object({

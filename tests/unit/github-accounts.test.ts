@@ -118,6 +118,44 @@ describe("gh:account:list", () => {
     expect(textContext.out()).not.toContain(BOB_TOKEN);
   });
 
+  it("lists only the names of the organizations of each account, each with its own token", async () => {
+    const asked: string[] = [];
+    const exec: Exec = (file, args, _cwd, _input, _timeoutMs, env) => {
+      const line = args.join(" ");
+      if (file !== "gh") {
+        return { code: 1, stdout: "", stderr: "unexpected" };
+      }
+      if (line.startsWith("auth status")) {
+        return { code: 0, stdout: jsonAccounts(), stderr: "" };
+      }
+      if (line.startsWith("auth token")) {
+        const token = args.at(-1) === "alice" ? ALICE_TOKEN : BOB_TOKEN;
+        return { code: 0, stdout: `${token}\n`, stderr: "" };
+      }
+      asked.push(line);
+      return env?.GH_TOKEN === ALICE_TOKEN
+        ? { code: 0, stdout: JSON.stringify([[{ login: "zeta" }, { login: "acme" }]]), stderr: "" }
+        : { code: 1, stdout: "", stderr: `HTTP 403 for ${BOB_TOKEN}` };
+    };
+    const json = fakeContext({ cwd: trackTemp(), exec });
+    expect(await runCli(["gh:account:list", "--organizations", "--json"], json)).toBe(0);
+    expect(JSON.parse(json.out())).toMatchObject({
+      accounts: [
+        { login: "alice", organizations: ["acme", "zeta"] },
+        { login: "bob", organizations: null },
+      ],
+      warnings: [expect.stringContaining("Could not read the organizations of bob")],
+    });
+    expect(json.out()).not.toContain(ALICE_TOKEN);
+    expect(json.out()).not.toContain(BOB_TOKEN);
+    const list = "api --paginate --slurp user/orgs?per_page=100";
+    expect(asked).toEqual([list, list]);
+
+    const text = fakeContext({ cwd: trackTemp(), exec });
+    expect(await runCli(["gh:account:list", "--organizations"], text)).toBe(0);
+    expect(text.out()).toContain("    acme\n    zeta\n");
+  });
+
   it("keeps valid accounts when gh auth status exits 1 for an expired one", async () => {
     const stdout = JSON.stringify({
       hosts: {

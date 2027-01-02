@@ -29,7 +29,13 @@ export function addGithubCommands(program: Command, context: CliContext, run: Ru
   program
     .command("gh:account:list")
     .description("List the GitHub accounts that GitHub CLI is signed in to")
-    .action(() => run(() => accountList(context)));
+    .option(
+      "--organizations",
+      "Also list the names of their organizations, and nothing else of them",
+    )
+    .action(({ organizations }: { organizations?: boolean }) =>
+      run(() => accountList(organizations === true, context)),
+    );
   program
     .command("gh:work:list")
     .option(

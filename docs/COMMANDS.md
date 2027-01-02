@@ -1092,12 +1092,16 @@ List the GitHub accounts that GitHub CLI is signed in to.
 👀 Only looks
 
 ```text
-vk gh:account:list
+vk gh:account:list [options]
 ```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `--organizations` | No | Also list the names of their organizations, and nothing else of them |
 
 ```bash
 vk gh:account:list
-vk gh:account:list --json
+vk gh:account:list --organizations --json
 ```
 
 ### vk gh:work:list
