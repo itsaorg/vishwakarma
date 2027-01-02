@@ -13,6 +13,8 @@ import type {
   DetectedDeployTarget,
 } from "../types/index.js";
 import { isRecord } from "../util/read-json.js";
+import { cloudflareChanges } from "./cloudflare-changes.js";
+import { extractJsonArray, targetArgs } from "./wrangler-json.js";
 
 const WRANGLER_FILES = ["wrangler.jsonc", "wrangler.json", "wrangler.toml"] as const;
 const TAIL_BANNER = /^(?:Successfully created tail\b|Connected to\b)/i;
@@ -221,43 +223,6 @@ function findWranglerConfig(root: string, configPath?: string): string | null {
   return null;
 }
 
-/** Builds target selection flags for Wrangler commands. */
-function targetArgs(target: DeployTarget, environment?: string): string[] {
-  const args = target.config ? ["--config", target.config] : ["--name", target.app];
-  return environment ? [...args, "--env", environment] : args;
-}
-
-/** Extracts a JSON array from stdout, tolerating `{ result: [...] }` or banner lines. */
-function extractJsonArray(output: string): unknown[] | null {
-  const trimmed = output.trim();
-  if (!trimmed) {
-    return null;
-  }
-  const unwrap = (value: unknown): unknown[] | null => {
-    if (Array.isArray(value)) {
-      return value as unknown[];
-    }
-    if (isRecord(value) && Array.isArray(value.result)) {
-      return value.result as unknown[];
-    }
-    return null;
-  };
-  try {
-    return unwrap(JSON.parse(trimmed));
-  } catch {
-    const start = trimmed.indexOf("[");
-    const end = trimmed.lastIndexOf("]");
-    if (start === -1 || end <= start) {
-      return null;
-    }
-    try {
-      return unwrap(JSON.parse(trimmed.slice(start, end + 1)));
-    } catch {
-      return null;
-    }
-  }
-}
-
 function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
@@ -338,6 +303,7 @@ export const cloudflareWorkers: DeployProvider = {
   id: "cloudflare-workers",
   title: "Cloudflare Workers",
   command: "wrangler",
+  change: cloudflareChanges,
 
   detect(root: string, configPath?: string): DetectedDeployTarget | null {
     const file = findWranglerConfig(root, configPath);

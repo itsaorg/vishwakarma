@@ -1049,6 +1049,66 @@ export interface DeployProvider {
   ) => [string, ...string[]];
   /** Parses the output of `logsCommand`. */
   parseLogs: (output: string, limit?: number) => DeployLogEntry[];
+  /** How to change a deployment. Without it, vk only reads from this provider. */
+  change?: DeployChanges;
+}
+
+/** How a command asks a person. Tests pass fake ones. */
+export interface Asking {
+  confirm: (message: string) => Promise<boolean>;
+  ask: (message: string, fallback: string) => Promise<string>;
+}
+
+/** The target and the environment that a command changes. */
+export interface DeployPlace {
+  root: string;
+  name: string;
+  target: DeployTarget;
+  environment: string | undefined;
+  change: DeployChanges;
+  /** Such as `api (staging)`. */
+  label: string;
+}
+
+/** What a change of a deployment does, and what a person should know before it. */
+export interface DeployPlan {
+  plan: string[];
+  notes: string[];
+  app: string;
+  environment: string | undefined;
+}
+
+/** The commands of a provider that change something. */
+export interface DeployChanges {
+  /** What a rollback leaves as it is. */
+  keeps: string;
+  /** The name of a test address, made from the branch. Null when none can be made. */
+  aliasOf: (branch: string, target: DeployTarget, environment?: string) => string | null;
+  previewCommand: (
+    target: DeployTarget,
+    options: { environment?: string | undefined; alias: string; message: string },
+  ) => [string, ...string[]];
+  /** The test address in the output of `previewCommand`. */
+  parsePreview: (output: string) => string | null;
+  deployCommand: (
+    target: DeployTarget,
+    options: { environment?: string | undefined; message: string },
+  ) => [string, ...string[]];
+  historyCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** The version that ran alone before the current one, and the current ones. */
+  parseHistory: (output: string) => { current: string[]; previous: string | null };
+  rollbackCommand: (
+    target: DeployTarget,
+    options: { environment?: string | undefined; version: string; message: string },
+  ) => [string, ...string[]];
+  secretsCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** Only the names. */
+  parseSecrets: (output: string) => string[];
+  setSecretCommand: (
+    target: DeployTarget,
+    name: string,
+    environment?: string,
+  ) => [string, ...string[]];
 }
 
 /** Runs one command: reads the global options, prints the result and keeps the exit code. */
