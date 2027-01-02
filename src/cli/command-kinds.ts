@@ -12,6 +12,7 @@ const LOOKS = new Set([
   "config schema",
   "guide status",
   "git:tag:verify",
+  "gh:account:list",
   "gh:project:inspect",
   "gh:issue:list",
   "gh:issue:view",

@@ -57,6 +57,7 @@ New here? Start with the [step-by-step guide](GUIDE.md). [USAGE.md](USAGE.md) ex
 | [`vk gf:support:publish`](#vk-gfsupportpublish) | Push a support branch and open its pull request |
 | [`vk gf:support:finish`](#vk-gfsupportfinish) | Clean up a merged support branch, or merge it when there is no GitHub |
 | [`vk gf:release:backmerge`](#vk-gfreleasebackmerge) | Bring main back into develop with a pull request |
+| [`vk gh:account:list`](#vk-ghaccountlist) | List the GitHub accounts that GitHub CLI is signed in to |
 | [`vk gh:codeowners`](#vk-ghcodeowners) | Write .github/CODEOWNERS from vk.json |
 | [`vk gh:project:init`](#vk-ghprojectinit) | Create the board, or add what is missing |
 | [`vk gh:project:inspect`](#vk-ghprojectinspect) | Show the board and what it misses |
@@ -112,8 +113,12 @@ Show the repo, its config and its GitHub mode.
 👀 Only looks
 
 ```text
-vk info
+vk info [options]
 ```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk info --json
@@ -1058,6 +1063,21 @@ vk gf:release:backmerge --yes
 
 ## gh
 
+### vk gh:account:list
+
+List the GitHub accounts that GitHub CLI is signed in to.
+
+👀 Only looks
+
+```text
+vk gh:account:list
+```
+
+```bash
+vk gh:account:list
+vk gh:account:list --json
+```
+
 ### vk gh:codeowners
 
 Write .github/CODEOWNERS from vk.json.
@@ -1104,6 +1124,7 @@ vk gh:project:inspect [options]
 | Takes | Needed | What it is |
 | --- | --- | --- |
 | `--owner <login>` | No | User or organization that owns the board |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:project:inspect
@@ -1146,6 +1167,7 @@ vk gh:issue:list [options]
 | `--repo <name>` | No | Only cards of this repo |
 | `--assignee <login>` | No | Only cards of this person. @me is you |
 | `--if-changed <etag>` | No | The etag of an earlier list. Asks for the cards only if they changed |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:issue:list
@@ -1169,6 +1191,7 @@ vk gh:issue:view <number> [options]
 | --- | --- | --- |
 | `number` | Yes | Required |
 | `--repo <name>` | No | Another repo of the same owner |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:issue:view 12
@@ -1246,8 +1269,12 @@ Show how the branches of each repo are guarded.
 👀 Only looks
 
 ```text
-vk gh:org:audit
+vk gh:org:audit [options]
 ```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:org:audit --json
@@ -1283,6 +1310,7 @@ vk gh:pr:list [options]
 | `--assignee <login>` | No | Only the ones assigned to this person. @me is you |
 | `--author <login>` | No | Only the ones this person opened |
 | `--reviewer <login>` | No | Only the ones that wait for a review by this person |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:pr:list --assignee @me
@@ -1303,6 +1331,7 @@ vk gh:pr:checks <number> [options]
 | `number` | Yes | Required |
 | `--watch` | No | Wait until the checks are done |
 | `--minutes <n>` | No | Stop waiting after this many minutes. Without it: `30` |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:pr:checks 34 --watch
@@ -1378,8 +1407,12 @@ List the open ones, with their checks.
 👀 Only looks
 
 ```text
-vk gh:pr:dependabot list
+vk gh:pr:dependabot list [options]
 ```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:pr:dependabot list
@@ -1439,6 +1472,7 @@ vk gh:run:watch <run> [ref] [options]
 | `run` | Yes | The id of a run, or a workflow file such as ci.yml |
 | `ref` | No | With a workflow file: the branch or tag |
 | `--minutes <n>` | No | Stop waiting after this many minutes. Without it: `60` |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:run:watch ci.yml develop
@@ -1459,6 +1493,7 @@ vk gh:run:logs <run> [ref] [options]
 | `run` | Yes | The id of a run, or a workflow file such as ci.yml |
 | `ref` | No | With a workflow file: the branch or tag |
 | `--all` | No | Show every step, not only the failed ones |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:run:logs ci.yml develop
@@ -1503,6 +1538,7 @@ vk gh:release:status [tag] [options]
 | `--watch` | No | Wait for the workflow first |
 | `--workflow <file>` | No | The workflow that releases. Without it: `release.yml` |
 | `--minutes <n>` | No | Stop waiting after this many minutes. Without it: `20` |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
 
 ```bash
 vk gh:release:status v1.2.0 --watch

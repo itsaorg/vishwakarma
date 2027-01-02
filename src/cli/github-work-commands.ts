@@ -16,6 +16,7 @@ import {
 } from "../commands/pull-requests.js";
 import { repoCreate, repoVisibility } from "../commands/repository.js";
 import { releaseStatus, runLogs, runRerun, runWatch } from "../commands/runs.js";
+import { withGithubAccount } from "../github/account.js";
 import type {
   CliContext,
   IssueRequest,
@@ -24,6 +25,7 @@ import type {
   Runner,
 } from "../types/index.js";
 import { collect } from "./collect.js";
+import { ACCOUNT_DESCRIPTION } from "./github-commands.js";
 import { askConfirm } from "./prompts.js";
 
 const BODY = "File with the text, in Markdown";
@@ -36,16 +38,23 @@ function addPullCommands(program: Command, context: CliContext, run: Runner): vo
     .option("--assignee <login>", "Only the ones assigned to this person. @me is you")
     .option("--author <login>", "Only the ones this person opened")
     .option("--reviewer <login>", "Only the ones that wait for a review by this person")
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
     .description("List the open pull requests, with their checks, review and conflicts")
-    .action((filter: PullFilter) => run(() => pullList(filter, context)));
+    .action(({ account, ...filter }: PullFilter & { account?: string }) =>
+      run(() => pullList(filter, withGithubAccount(context, account))),
+    );
   program
     .command("gh:pr:checks")
     .argument("<number>")
     .option("--watch", "Wait until the checks are done", false)
     .option("--minutes <n>", MINUTES, "30")
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
     .description("Show the checks of a pull request. Exits with 1 when one failed")
-    .action((number: string, request: { watch?: boolean; minutes: string }) =>
-      run(() => pullChecks(number, request, context)),
+    .action(
+      (
+        number: string,
+        { account, ...request }: { watch?: boolean; minutes: string; account?: string },
+      ) => run(() => pullChecks(number, request, withGithubAccount(context, account))),
     );
   program
     .command("gh:pr:edit")
@@ -81,8 +90,11 @@ function addPullCommands(program: Command, context: CliContext, run: Runner): vo
     .description("List, merge or close the pull requests of Dependabot");
   dependabot
     .command("list")
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
     .description("List the open ones, with their checks")
-    .action(() => run(() => dependabotList(context)));
+    .action(({ account }: { account?: string }) =>
+      run(() => dependabotList(withGithubAccount(context, account))),
+    );
   dependabot
     .command("merge")
     .argument("<number>")
@@ -111,18 +123,28 @@ function addRunCommands(program: Command, context: CliContext, run: Runner): voi
     .argument("<run>", RUN)
     .argument("[ref]", REF)
     .option("--minutes <n>", MINUTES, "60")
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
     .description("Wait for a workflow run. Exits with 1 when it failed")
-    .action((given: string, ref: string | undefined, request: { minutes: string }) =>
-      run(() => runWatch(given, ref, request, context)),
+    .action(
+      (
+        given: string,
+        ref: string | undefined,
+        { account, ...request }: { minutes: string; account?: string },
+      ) => run(() => runWatch(given, ref, request, withGithubAccount(context, account))),
     );
   program
     .command("gh:run:logs")
     .argument("<run>", RUN)
     .argument("[ref]", REF)
     .option("--all", "Show every step, not only the failed ones", false)
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
     .description("Show the logs of a workflow run")
-    .action((given: string, ref: string | undefined, request: { all?: boolean }) =>
-      run(() => runLogs(given, ref, request, context)),
+    .action(
+      (
+        given: string,
+        ref: string | undefined,
+        { account, ...request }: { all?: boolean; account?: string },
+      ) => run(() => runLogs(given, ref, request, withGithubAccount(context, account))),
     );
   program
     .command("gh:run:rerun")
@@ -145,10 +167,16 @@ function addRunCommands(program: Command, context: CliContext, run: Runner): voi
     .option("--watch", "Wait for the workflow first", false)
     .option("--workflow <file>", "The workflow that releases", "release.yml")
     .option("--minutes <n>", MINUTES, "20")
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
     .description("Show the workflow run, the GitHub Release and the image of a tag")
     .action(
-      (tag: string | undefined, request: { watch?: boolean; workflow: string; minutes: string }) =>
-        run(() => releaseStatus(tag, request, context)),
+      (
+        tag: string | undefined,
+        {
+          account,
+          ...request
+        }: { watch?: boolean; workflow: string; minutes: string; account?: string },
+      ) => run(() => releaseStatus(tag, request, withGithubAccount(context, account))),
     );
 }
 

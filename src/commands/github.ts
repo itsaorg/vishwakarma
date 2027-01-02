@@ -8,6 +8,7 @@ import { assertClaimable, assertMove, parseStatus } from "../board/status.js";
 import { allowed, NOTHING, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
+import { listAccounts } from "../github/account.js";
 import { openGithub } from "../github/client.js";
 import { applyLabel, planLabels, readLabels } from "../github/labels.js";
 import { auditOwner, planGuard } from "../github/org.js";
@@ -22,6 +23,21 @@ import type {
 } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
 import { createGit } from "../vcs/git.js";
+
+/** `vk gh:account:list` */
+export function accountList(context: CliContext): CommandResult {
+  const accounts = listAccounts(context);
+  const text =
+    accounts.length === 0
+      ? ["No GitHub account is signed in."]
+      : accounts.map(({ host, login, active, state, scopes }) => {
+          const mark = active ? "*" : " ";
+          const status = state === "success" ? "" : ` [${state}]`;
+          const list = scopes.length > 0 ? ` (${scopes.join(", ")})` : "";
+          return `${mark} ${host}  ${login}${status}${list}`;
+        });
+  return { data: { accounts }, text };
+}
 
 /** Reads the board and works out what it misses. */
 function inspect(login: string | undefined, context: CliContext) {

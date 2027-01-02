@@ -607,6 +607,8 @@ flowchart LR
 ## 🐙 GitHub settings as code
 
 ```bash
+vk gh:account:list
+vk gh:account:list --json
 vk gh:codeowners --dry-run
 vk gh:label:sync --dry-run
 vk gh:label:sync --migrate --yes --json
@@ -616,6 +618,8 @@ vk gh:org:ruleset --yes
 vk gh:repo:create acme/app --private --dry-run
 vk gh:repo:visibility --public --dry-run
 ```
+
+`gh:account:list` shows the accounts that GitHub CLI is signed in to, and never prints a token. Commands that read GitHub take `--account <login>` to use one of them for that run without changing the active account of `gh` (for example `vk gh:pr:list --account work` or `vk gh:issue:list --account work --assignee @me`). The token goes only to the started `gh` process via `GH_TOKEN`, never into a file, a log or an error.
 
 `gh:repo:create` pushes `main` and `develop` and allows merge commits only. Both `gh:repo` commands need `--public` or `--private`, and `gh:repo:visibility` says what the change means before it asks.
 

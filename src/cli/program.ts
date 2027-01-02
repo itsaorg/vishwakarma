@@ -21,10 +21,11 @@ import type {
   SshRequest,
 } from "../types/index.js";
 import { createReporter } from "../output/reporter.js";
+import { withGithubAccount } from "../github/account.js";
 import { askGuide } from "../guide/ask.js";
 import { ownRoot, ownVersion } from "../util/own-package.js";
 import { CliError } from "./cli-error.js";
-import { addGithubCommands } from "./github-commands.js";
+import { ACCOUNT_DESCRIPTION, addGithubCommands } from "./github-commands.js";
 import { addGithubWorkCommands } from "./github-work-commands.js";
 import { addNpmCommands } from "./npm-commands.js";
 import { addRepoCommands } from "./repo-commands.js";
@@ -86,8 +87,11 @@ export function createProgram(base: CliContext): {
 
   program
     .command("info")
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
     .description("Show the repo, its config and its GitHub mode")
-    .action(() => run(() => info(context)));
+    .action(({ account }: { account?: string }) =>
+      run(() => info(withGithubAccount(context, account))),
+    );
 
   program
     .command("doctor")

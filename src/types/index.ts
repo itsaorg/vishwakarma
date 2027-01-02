@@ -59,10 +59,15 @@ export type Exec = (
   cwd: string,
   input?: string,
   timeoutMs?: number,
+  env?: NodeJS.ProcessEnv,
 ) => ExecResult;
 
 /** Runs a program a person can watch, and returns its exit code. Null means it did not start. */
-export type Run = (command: [string, ...string[]], cwd: string) => number | null;
+export type Run = (
+  command: [string, ...string[]],
+  cwd: string,
+  env?: NodeJS.ProcessEnv,
+) => number | null;
 
 /** Runs a command line in the system shell, and returns its exit code. */
 export type Shell = (command: string, cwd: string) => number | null;
@@ -596,6 +601,16 @@ export interface BoardSpec {
   template: boolean;
   fields: BoardField[];
   views: { name: string; layout: string; filter?: string | undefined }[];
+}
+
+/** One signed-in GitHub CLI account, never with its token. */
+export interface GithubAccount {
+  host: string;
+  login: string;
+  active: boolean;
+  state: string;
+  scopes: string[];
+  gitProtocol: string | null;
 }
 
 /** Where a program such as `gh` or `npm` runs. */
