@@ -259,6 +259,38 @@ export interface Gpu {
   vramBytes: number | null;
 }
 
+/** Live load of one graphics card. A missing value is null and `reasons` says why. */
+export interface GpuLoad {
+  name: string;
+  utilizationPercent: number | null;
+  memoryUsedBytes: number | null;
+  memoryTotalBytes: number | null;
+  temperatureC: number | null;
+  source: string | null;
+  reasons: {
+    utilization?: string;
+    memory?: string;
+    temperature?: string;
+  };
+}
+
+/** Live load of the processor, memory and graphics cards. */
+export interface MachineLoad {
+  cpu: {
+    percent: number | null;
+    threads: number;
+    reason: string | null;
+  };
+  memory: {
+    usedBytes: number;
+    totalBytes: number;
+    percent: number | null;
+    reason: string | null;
+  };
+  gpus: GpuLoad[];
+  gpuReason: string | null;
+}
+
 /** Free space on one drive. */
 export interface DiskSpace {
   mount: string;

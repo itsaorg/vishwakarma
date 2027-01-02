@@ -75,12 +75,31 @@ vk doctor
 vk doctor --json
 vk machine profile
 vk machine profile --json
+vk machine load
+vk machine load --json
 vk info --json
 ```
 
 `vk doctor` checks runtimes, tools, PATH, Git, GitHub sign-in and disk space. It exits with `1` when a check fails. Warnings do not change the exit code. The JSON also has the hardware profile, with the video memory tier for local models.
 
 `vk machine profile` prints only that profile, under the same `hardware` key. It runs no checks, so a missing tool or sign-in does not change its exit code.
+
+`vk machine load` shows the current load of the processor, memory and each graphics card, under the `load` key with `--json`:
+
+- CPU load comes from two `os.cpus()` snapshots 250 ms apart. Memory comes from `os.totalmem()` and `os.freemem()`.
+- On Windows it reads `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine`, `Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory` and current adapter names from `HKLM:\SOFTWARE\Microsoft\DirectX` (matching each key's `LastSeen` to the parent key's `LastSeen` and joining `AdapterLuid` to `luid_0xHIGH_0xLOW` as `HIGH * 2^32 + LOW`) in one PowerShell call without administrator rights. It leaves out `Microsoft Basic Render Driver`, merges `nvidia-smi` memory and temperature into the counter entry with the same unique name, keeps duplicate-named entries separate with a reason, uses `DedicatedUsage` for non-NVIDIA cards with dedicated memory, and leaves memory `null` for cards that share system memory. Any LUID without a matching DirectX name is still listed as `GPU (luid_…)`.
+- On Linux it uses `nvidia-smi` and AMD's `gpu_busy_percent` under `/sys/class/drm/card*/device/` (with optional VRAM and `hwmon` temperature files).
+- On macOS it reads `ioreg -r -d 1 -w 0 -c IOAccelerator`.
+- Any value that cannot be read stays `null` in JSON and empty in text, with the reason next to it. It is never guessed.
+
+Where GPU load has been tested:
+
+| System | Status |
+| --- | --- |
+| Windows 11 (dual-GPU laptop, Intel Iris Xe + NVIDIA GeForce RTX 2050) | Tested live without administrator rights: returns exactly two named cards (`Intel(R) Iris(R) Xe Graphics` from Windows counters with shared-memory reason, and `NVIDIA GeForce RTX 2050` merged with `nvidia-smi` memory and temperature); `Microsoft Basic Render Driver` is omitted. |
+| Windows single-GPU and Windows AMD/Intel-only (including dedicated `DedicatedUsage`) | Unit tests only. |
+| Linux `nvidia-smi` and AMD `gpu_busy_percent` | Unit tests only. |
+| macOS `ioreg` | Unit tests only. |
 
 ```mermaid
 flowchart LR

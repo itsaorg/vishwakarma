@@ -14,6 +14,7 @@ New here? Start with the [step-by-step guide](GUIDE.md). [USAGE.md](USAGE.md) ex
 | [`vk machine uninstall`](#vk-machine-uninstall) | Remove tools and apps with the package manager that installed them |
 | [`vk machine list`](#vk-machine-list) | List every tool and app that vk can install, with its version and its update |
 | [`vk machine profile`](#vk-machine-profile) | Show the CPU, RAM, GPUs, free disk space and the size of local models that fit |
+| [`vk machine load`](#vk-machine-load) | Show the current CPU, memory and graphics card load |
 | [`vk machine ssh`](#vk-machine-ssh) | Create an SSH key, sign commits with it and add it to GitHub |
 | [`vk machine signin`](#vk-machine-signin) | Sign in to the installed tools. Exits with 2 while one is not signed in |
 | [`vk config init`](#vk-config-init) | Write a first .vishwakarma/vk.json |
@@ -369,6 +370,21 @@ vk machine profile
 ```bash
 vk machine profile
 vk machine profile --json
+```
+
+### vk machine load
+
+Show the current CPU, memory and graphics card load.
+
+👀 Only looks
+
+```text
+vk machine load
+```
+
+```bash
+vk machine load
+vk machine load --json
 ```
 
 ### vk machine ssh
