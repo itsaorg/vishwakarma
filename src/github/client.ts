@@ -53,7 +53,7 @@ export function rest(repo: GithubRepo, method: string, path: string, body?: obje
 }
 
 /** Reads every page of a REST list and checks its shape. */
-export function restList<T>(repo: GithubRepo, path: string, item: z.ZodType<T>): T[] {
+export function restList<T>(repo: GhRunner, path: string, item: z.ZodType<T>): T[] {
   const text = gh(repo, ["api", "--paginate", "--slurp", path]);
   return z.array(z.array(item)).parse(JSON.parse(text)).flat();
 }

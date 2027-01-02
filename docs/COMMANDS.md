@@ -58,6 +58,7 @@ New here? Start with the [step-by-step guide](GUIDE.md). [USAGE.md](USAGE.md) ex
 | [`vk gf:support:finish`](#vk-gfsupportfinish) | Clean up a merged support branch, or merge it when there is no GitHub |
 | [`vk gf:release:backmerge`](#vk-gfreleasebackmerge) | Bring main back into develop with a pull request |
 | [`vk gh:account:list`](#vk-ghaccountlist) | List the GitHub accounts that GitHub CLI is signed in to |
+| [`vk gh:work:list`](#vk-ghworklist) | List organizations, projects, repos, open issues and open pull requests of an account |
 | [`vk gh:codeowners`](#vk-ghcodeowners) | Write .github/CODEOWNERS from vk.json |
 | [`vk gh:project:init`](#vk-ghprojectinit) | Create the board, or add what is missing |
 | [`vk gh:project:inspect`](#vk-ghprojectinspect) | Show the board and what it misses |
@@ -1076,6 +1077,26 @@ vk gh:account:list
 ```bash
 vk gh:account:list
 vk gh:account:list --json
+```
+
+### vk gh:work:list
+
+List organizations, projects, repos, open issues and open pull requests of an account.
+
+👀 Only looks
+
+```text
+vk gh:work:list [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `--ignore <owner>` | No | Leave out an organization or a repo (owner or owner/repo). Can be repeated |
+| `--account <login>` | No | GitHub CLI account to use, without changing the active one |
+
+```bash
+vk gh:work:list
+vk gh:work:list --account work --ignore secret-org --ignore acme/sandbox --json
 ```
 
 ### vk gh:codeowners
