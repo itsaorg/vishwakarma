@@ -24,7 +24,7 @@ export default defineConfig({
     pool: "vmForks",
     globalSetup: "tests/global-setup.ts",
     // Tests with real Git repos start many processes, which is slow on Windows.
-    testTimeout: 60_000,
+    testTimeout: process.env.CI ? 60_000 : 180_000,
     // As fast as all of them on a laptop, and agents can test two repos at the same time.
     ...(process.env.CI ? {} : { maxWorkers: "50%" }),
     include: [

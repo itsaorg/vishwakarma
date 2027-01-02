@@ -71,6 +71,23 @@ export function findProviderCommand(
   return findCommand(context.env, context.platform, name);
 }
 
+/** The program to start for a provider command, with repo-local programs first. */
+function programFor(
+  context: CliContext,
+  root: string,
+  command: [string, ...string[]],
+): [string, ...string[]] {
+  const [file, ...args] = command;
+  assertSafeArgs([file, ...args]);
+  const found = findProviderCommand(context, root, file);
+  if (found && context.platform === "win32" && /\.(?:cmd|bat)$/i.test(found)) {
+    // The folder goes through cmd.exe too, and with "call" it may hold spaces.
+    assertSafeArgs([found]);
+    return ["cmd.exe", "/d", "/c", "call", found, ...args];
+  }
+  return [found && isInsideFolder(found, localBinFolder(root)) ? found : file, ...args];
+}
+
 /** Runs a provider CLI command, preferring repo-local bins and rejecting unsafe arguments. */
 export function runProviderCommand(
   context: CliContext,
@@ -78,18 +95,25 @@ export function runProviderCommand(
   command: [string, ...string[]],
   timeoutMs = READ_TIMEOUT_MS,
 ): ExecResult {
-  const [file, ...args] = command;
-  assertSafeArgs([file, ...args]);
-  const found = findProviderCommand(context, root, file);
-  if (found) {
-    if (context.platform === "win32" && /\.(?:cmd|bat)$/i.test(found)) {
-      return context.exec("cmd.exe", ["/d", "/c", found, ...args], root, undefined, timeoutMs);
-    }
-    if (isInsideFolder(found, localBinFolder(root))) {
-      return context.exec(found, args, root, undefined, timeoutMs);
-    }
-  }
+  const [file, ...args] = programFor(context, root, command);
   return context.exec(file, args, root, undefined, timeoutMs);
+}
+
+/** Runs a provider CLI command that a person watches, and that may ask something itself. */
+export function watchProviderCommand(
+  context: CliContext,
+  root: string,
+  command: [string, ...string[]],
+): void {
+  const code = context.run(programFor(context, root, command), root);
+  if (code === null) {
+    throw new CliError(
+      `${command[0]} is not installed. Install it with: vk machine install ${command[0]}`,
+    );
+  }
+  if (code !== 0) {
+    throw new CliError(`${command[0]} ended with code ${String(code)}. Its output says why.`);
+  }
 }
 
 /** Returns a concise failure message from a provider command result. */

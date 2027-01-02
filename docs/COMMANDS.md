@@ -109,6 +109,11 @@ New here? Start with the [step-by-step guide](GUIDE.md). [USAGE.md](USAGE.md) ex
 | [`vk deploy:init`](#vk-deployinit) | Write a deployment target from the provider config in this repo |
 | [`vk deploy:list`](#vk-deploylist) | Show deployment targets, apps and their versions |
 | [`vk deploy:logs`](#vk-deploylogs) | Show recent logs of a deployment target |
+| [`vk deploy:preview`](#vk-deploypreview) | Put this branch on a test address |
+| [`vk deploy:run`](#vk-deployrun) | Deploy an environment. Production asks a person in a terminal each time |
+| [`vk deploy:rollback`](#vk-deployrollback) | Go back to an earlier version. Data is not undone |
+| [`vk deploy:secret list`](#vk-deploysecret-list) | Show the names of the secrets, never a value |
+| [`vk deploy:secret set`](#vk-deploysecret-set) | Set a secret. The program of the provider asks for the value |
 
 ## Basics
 
@@ -2084,4 +2089,104 @@ vk deploy:logs [target] [options]
 vk deploy:logs
 vk deploy:logs api --env production --limit 20 --seconds 5 --json
 vk deploy:logs web --context work --limit 20 --json
+```
+
+### vk deploy:preview
+
+Put this branch on a test address.
+
+✏️ Changes something. Try it with `--dry-run` first
+
+```text
+vk deploy:preview [target] [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `target` | No | Target name from vk.json. Can be left out when there is only one |
+| `--env <name>` | No | Environment name |
+
+```bash
+vk deploy:preview --env staging
+```
+
+### vk deploy:run
+
+Deploy an environment. Production asks a person in a terminal each time.
+
+✏️ Changes something. Try it with `--dry-run` first
+
+```text
+vk deploy:run [target] [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `target` | No | Target name from vk.json. Can be left out when there is only one |
+| `--env <name>` | No | Environment name |
+
+```bash
+vk deploy:run --env staging --dry-run
+vk deploy:run --env staging --yes
+vk deploy:run --env production
+```
+
+### vk deploy:rollback
+
+Go back to an earlier version. Data is not undone.
+
+✏️ Changes something. Try it with `--dry-run` first
+
+```text
+vk deploy:rollback [target] [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `target` | No | Target name from vk.json. Can be left out when there is only one |
+| `--env <name>` | No | Environment name |
+| `--to <version>` | No | Id of the version. Without it: the one before |
+
+```bash
+vk deploy:rollback --env staging
+vk deploy:rollback --env production --to 11111111-1111-4111-8111-111111111111
+```
+
+### vk deploy:secret list
+
+Show the names of the secrets, never a value.
+
+👀 Only looks
+
+```text
+vk deploy:secret list [target] [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `target` | No | Target name from vk.json. Can be left out when there is only one |
+| `--env <name>` | No | Environment name |
+
+```bash
+vk deploy:secret list --env staging
+```
+
+### vk deploy:secret set
+
+Set a secret. The program of the provider asks for the value.
+
+⌨️ Needs a person in a terminal
+
+```text
+vk deploy:secret set <name> [target] [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `name` | Yes | Name of the secret |
+| `target` | No | Target name from vk.json. Can be left out when there is only one |
+| `--env <name>` | No | Environment name |
+
+```bash
+vk deploy:secret set API_KEY --env staging
 ```

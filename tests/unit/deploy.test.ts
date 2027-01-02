@@ -518,6 +518,7 @@ describe("provider command safety and resolution", () => {
         [
           "/d",
           "/c",
+          "call",
           path.join(repo, "node_modules", ".bin", "wrangler.cmd"),
           "versions",
           "list",

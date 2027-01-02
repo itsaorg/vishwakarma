@@ -690,7 +690,7 @@ vk deploy:logs api --env production --limit 20 --seconds 5 --json
 vk deploy:logs web --context work --limit 20 --json
 ```
 
-`vk.json` can name deployment targets under `deployments`, each with a provider, an app, an optional config path, an optional CLI context and its environments. Providers sit behind one interface: `cloudflare-workers` and `digitalocean-app-platform`. None of these commands creates or deploys anything.
+`vk.json` can name deployment targets under `deployments`, each with a provider, an app, an optional config path, an optional CLI context and its environments. Providers sit behind one interface: `cloudflare-workers` and `digitalocean-app-platform`. `deploy:init`, `deploy:list` and `deploy:logs` never deploy anything. [The commands that do](#deploy-and-roll-back) work for `cloudflare-workers` so far.
 
 ```json
 {
@@ -731,6 +731,39 @@ When a target has multiple environments, pass `--env <name>`. When a repo has mo
 `vk` looks for `wrangler` and `doctl` first in `node_modules/.bin` of the repo root and then on `PATH`.
 
 > **Tested with pretend answers only**: Automated tests mock `wrangler` and `doctl` output. Running `vk deploy:list` and `vk deploy:logs` against live Cloudflare or DigitalOcean accounts has not been verified yet.
+
+### Deploy and roll back
+
+```bash
+vk deploy:preview --env staging
+vk deploy:run --env staging --dry-run
+vk deploy:run --env staging --yes
+vk deploy:run --env production
+vk deploy:rollback --env staging
+vk deploy:rollback --env production --to 11111111-1111-4111-8111-111111111111
+vk deploy:secret list --env staging
+vk deploy:secret set API_KEY --env staging
+```
+
+```mermaid
+flowchart TD
+    C["A change"] --> P{"Production?"}
+    P -- no --> Y["Your yes, or --yes"]
+    P -- yes --> A{"Does an agent run it?"}
+    A -- yes --> X["Refused"]
+    A -- no --> T["You type the name of the app, in a terminal, each time"]
+    Y --> W["Wrangler runs"]
+    T --> W
+```
+
+- **Production** is every environment whose name does not clearly say otherwise, such as `staging`, `dev`, `test`, `qa`, `preview`, `sandbox` or `demo`, also with more behind a dash. A target without environments is production too. `--yes` does not replace the typed name.
+- **The environment** is never guessed. When a target has environments, pass `--env`.
+- **`deploy:preview`** uploads the branch to a test address that is made from its name. No visitor sees it. A preview of production uses the data and the secrets of production, so it says so and refuses an agent.
+- **`deploy:run`** deploys what is in the folder. Production only gets what is committed. Wrangler stops when somebody changed the app on the website of Cloudflare in the meantime.
+- **`deploy:rollback`** goes to the last version that ran alone, or to the one in `--to`. Only the code goes back. Data in KV, D1, R2, queues and Durable Objects, and the secrets, stay as they are.
+- **`deploy:secret`** lists names only. For a new value Wrangler itself asks in your terminal, so `vk` never has it, and no log or file does either.
+- `--dry-run` shows the exact command of Wrangler and starts nothing.
+- An agent is known by the variables that its tool sets, such as `CLAUDECODE`. This stops mistakes, not somebody who removes them, so give agents no sign-in that can deploy to production.
 
 ## 🔁 Global and pinned copies
 
