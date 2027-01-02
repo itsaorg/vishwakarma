@@ -1,7 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { tempTree } from "../helpers.js";
@@ -101,6 +101,69 @@ describe("hooks in a real repo", () => {
     expect(await push(`refs/tags/v1 ${own} refs/tags/v1 ${zero}`)).toBe(1);
     expect(await push(gone, `x ${own} refs/heads/feature/y ${zero}`)).toBe(1);
     expect(await push("")).toBe(1);
+  });
+
+  it("does not repeat at the push what passed for the same files at the commit", async () => {
+    const { root, vk } = setup("remote", {
+      hooks: { "pre-commit": ["lint", "check"], "pre-push": ["check", "smoke"] },
+    });
+    git(root, "switch", "-q", "-c", "feature/x");
+    const ran: string[] = [];
+    const run = async (hook: string, code = 0): Promise<string[]> => {
+      ran.length = 0;
+      const shell = (command: string): number => (ran.push(command) ? code : 1);
+      const head = git(root, "rev-parse", "HEAD");
+      const stdin = (): string => `x ${head} refs/heads/feature/x ${"0".repeat(40)}\n`;
+      await vk(["hook", "run", hook], root, { shell, stdin });
+      return [...ran];
+    };
+    const change = (name: string): void => {
+      writeFileSync(path.join(root, name), name);
+    };
+    change("a");
+    git(root, "add", "a");
+    expect(await run("pre-commit")).toEqual(["lint", "check"]);
+    git(root, "commit", "-q", "--no-verify", "-m", "a");
+    expect(await run("pre-push")).toEqual(["smoke"]);
+    git(root, "commit", "-q", "--no-verify", "--amend", "-m", "another message");
+    expect(await run("pre-push")).toEqual(["smoke"]);
+
+    // The same files in another commit and another worktree, as when a release goes back.
+    const other = path.join(root, "..", "other");
+    git(root, "worktree", "add", "-q", "--detach", other, "develop");
+    git(other, "merge", "-q", "--no-ff", "-m", "merge", "feature/x");
+    cpSync(path.join(root, ".vishwakarma"), path.join(other, ".vishwakarma"), { recursive: true });
+    ran.length = 0;
+    const merged = git(other, "rev-parse", "HEAD");
+    await vk(["hook", "run", "pre-push"], other, {
+      shell: (command) => ran.push(command) && 0,
+      stdin: () => `x ${merged} refs/heads/feature/y ${"0".repeat(40)}\n`,
+    });
+    expect(ran).toEqual(["smoke"]);
+
+    // These files were never checked.
+    change("b");
+    git(root, "add", "b");
+    git(root, "commit", "-q", "--no-verify", "-m", "b");
+    expect(await run("pre-push")).toEqual(["check", "smoke"]);
+
+    // A file beside the commit may be why the check passed.
+    change("c");
+    git(root, "add", "c");
+    change("d");
+    await run("pre-commit");
+    git(root, "commit", "-q", "--no-verify", "-m", "c");
+    expect(await run("pre-push")).toEqual(["check", "smoke"]);
+
+    // A failed check proves nothing, and neither does a broken file.
+    git(root, "add", "d");
+    await run("pre-commit", 1);
+    git(root, "commit", "-q", "--no-verify", "-m", "d");
+    expect(await run("pre-push")).toEqual(["check", "smoke"]);
+    await run("pre-commit");
+    expect(await run("pre-push")).toEqual(["smoke"]);
+    writeFileSync(path.join(root, ".git", "vk-checked.json"), "{");
+    expect(await run("pre-push")).toEqual(["check", "smoke"]);
   });
 
   it("guards pushes that change or delete a protected branch", async () => {

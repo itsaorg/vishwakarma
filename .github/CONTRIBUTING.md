@@ -75,34 +75,36 @@ Put product types under `src/`. Do not add a root `types/` directory. The publis
 
 `package.json` holds the commands of this repo. Every name starts with the tool, then an action (`tsc:typecheck`, `vitest:run`). Call them with `npm run`, not `tsc`, `eslint` or `vitest` directly. Every code file starts with the boxed banner: emoji title, what the file does, how to run or load it, and the Apache-2.0 copyright.
 
-| Script                                                  | What it does                                                                                                   | Writes files?                       |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `npm run setup`                                         | `npm clean-install` (runs `prepare`), then `check`                                                             | Yes, `node_modules/` and `dist/`    |
-| `npm run check`                                         | CI gate, in order: `tsc:typecheck`, `prettier:check`, `eslint:lint`, `layout:check`, `vitest:run`, `tsc:build` | Yes. The last step rebuilds `dist/` |
-| `npm run vk -- <command>`                               | Runs the built `vk` of this repo                                                                               | Depends on the command              |
-| `npm run tsc:typecheck`                                 | Typecheck only (`tsc --noEmit`)                                                                                | No                                  |
-| `npm run tsc:emit`                                      | Emit JavaScript and declarations into `dist/`                                                                  | Yes, `dist/`                        |
-| `npm run tsc:build`                                     | `clean:dist`, then `tsc:emit`                                                                                  | Yes, replaces `dist/`               |
-| `npm run prettier:check`                                | Check formatting                                                                                               | No                                  |
-| `npm run prettier:write`                                | Rewrite formatting                                                                                             | Yes, source and docs                |
-| `npm run eslint:lint`                                   | Lint                                                                                                           | No                                  |
-| `npm run eslint:fix`                                    | Lint and autofix                                                                                               | Yes, source                         |
-| `npm run layout:check`                                  | One principal export per source file                                                                           | No                                  |
-| `npm run format:check`                                  | `prettier:check`, `eslint:lint`, then `layout:check`                                                           | No                                  |
-| `npm run format:write`                                  | `prettier:write`, `eslint:fix`, then `layout:check`                                                            | Yes, source and docs                |
-| `npm run vitest`                                        | Vitest in watch mode                                                                                           | No                                  |
-| `npm run vitest:run`                                    | Tests once                                                                                                     | No                                  |
-| `npm run vitest:verbose`                                | Tests once, verbose reporter                                                                                   | No                                  |
-| `npm run vitest:coverage`                               | Tests plus a coverage report                                                                                   | Yes, `coverage/`                    |
-| `npm run commitlint`                                    | Check a commit message                                                                                         | No                                  |
-| `npm run lint-staged`                                   | Prettier and ESLint on staged files                                                                            | Yes, staged files                   |
-| `npm run clean:dist`, `clean:coverage`, `clean:modules` | Delete `dist/`, `coverage/` or `node_modules/`                                                                 | Yes, deletes it                     |
-| `npm run clean:all`                                     | Delete all three                                                                                               | Yes, deletes them                   |
-| `npm run schema:build`                                  | Write `schema/vk.schema.json` from the zod schema (run `tsc:build` first)                                      | Yes, `schema/`                      |
-| `npm run docker:ci:linux`                               | Run every CI step on Linux in a throwaway Docker container, against the last commit (`--dry-run`)              | No                                  |
-| `npm run docker:try -- "machine install gh --yes"`      | Try real `vk` commands as root in a throwaway Linux container                                                  | No                                  |
-| `npm run gh:project:init`                               | Build or repair the itsaorg board from `.github/project.json`, with its views (`--dry-run`, `--yes`)           | Yes, GitHub Project                 |
-| `npm run gh:project:sync`                               | Link the org repos to the board, add their issues and pull requests, and move cards (`--dry-run`, `--yes`)     | Yes, GitHub Project                 |
+| Script                                                  | What it does                                                                                                                  | Writes files?                       |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `npm run setup`                                         | `npm clean-install`, which runs `prepare`                                                                                     | Yes, `node_modules/` and `dist/`    |
+| `npm run check`                                         | The full gate: `check:fast`, then `vitest:coverage`, then `tsc:build`                                                         | Yes. The last step rebuilds `dist/` |
+| `npm run check:fast`                                    | `tsc:typecheck`, `prettier:check`, `eslint:lint`, `layout:check`. They run at the same time, and remember what did not change | Only its cache in `node_modules/`   |
+| `npm run vitest:changed -- origin/develop`              | Only the tests that the files you changed reach                                                                               | No                                  |
+| `npm run vk -- <command>`                               | Runs the built `vk` of this repo                                                                                              | Depends on the command              |
+| `npm run tsc:typecheck`                                 | Typecheck only (`tsc --noEmit`)                                                                                               | No                                  |
+| `npm run tsc:emit`                                      | Emit JavaScript and declarations into `dist/`                                                                                 | Yes, `dist/`                        |
+| `npm run tsc:build`                                     | `clean:dist`, then `tsc:emit`                                                                                                 | Yes, replaces `dist/`               |
+| `npm run prettier:check`                                | Check formatting                                                                                                              | No                                  |
+| `npm run prettier:write`                                | Rewrite formatting                                                                                                            | Yes, source and docs                |
+| `npm run eslint:lint`                                   | Lint                                                                                                                          | No                                  |
+| `npm run eslint:fix`                                    | Lint and autofix                                                                                                              | Yes, source                         |
+| `npm run layout:check`                                  | One principal export per source file                                                                                          | No                                  |
+| `npm run format:check`                                  | `prettier:check`, `eslint:lint`, then `layout:check`                                                                          | No                                  |
+| `npm run format:write`                                  | `prettier:write`, `eslint:fix`, then `layout:check`                                                                           | Yes, source and docs                |
+| `npm run vitest`                                        | Vitest in watch mode                                                                                                          | No                                  |
+| `npm run vitest:run`                                    | Tests once                                                                                                                    | No                                  |
+| `npm run vitest:verbose`                                | Tests once, verbose reporter                                                                                                  | No                                  |
+| `npm run vitest:coverage`                               | Tests plus a coverage report                                                                                                  | Yes, `coverage/`                    |
+| `npm run commitlint`                                    | Check a commit message                                                                                                        | No                                  |
+| `npm run lint-staged`                                   | Prettier and ESLint on staged files                                                                                           | Yes, staged files                   |
+| `npm run clean:dist`, `clean:coverage`, `clean:modules` | Delete `dist/`, `coverage/` or `node_modules/`                                                                                | Yes, deletes it                     |
+| `npm run clean:all`                                     | Delete all three                                                                                                              | Yes, deletes them                   |
+| `npm run schema:build`                                  | Write `schema/vk.schema.json` from the zod schema (run `tsc:build` first)                                                     | Yes, `schema/`                      |
+| `npm run docker:ci:linux`                               | Run every CI step on Linux in a throwaway Docker container, against the last commit (`--dry-run`)                             | No                                  |
+| `npm run docker:try -- "machine install gh --yes"`      | Try real `vk` commands as root in a throwaway Linux container                                                                 | No                                  |
+| `npm run gh:project:init`                               | Build or repair the itsaorg board from `.github/project.json`, with its views (`--dry-run`, `--yes`)                          | Yes, GitHub Project                 |
+| `npm run gh:project:sync`                               | Link the org repos to the board, add their issues and pull requests, and move cards (`--dry-run`, `--yes`)                    | Yes, GitHub Project                 |
 
 `docs/` holds the guides I write by hand. No script rewrites it.
 
@@ -161,7 +163,7 @@ It never signs in to anything and changes nothing on GitHub or npm.
 
 ## 🚀 Setup (after clone)
 
-`npm run setup` runs `npm clean-install`, then `npm run check`. When a tool is missing, `vk doctor` says how to fix it.
+`npm run setup` runs `npm clean-install`, which also builds `vk` and installs the hooks. When a tool is missing, `vk doctor` says how to fix it.
 
 ## 💬 Commit messages
 
@@ -193,11 +195,11 @@ The command should print `.github/COMMIT_TEMPLATE/commit.txt`. Lines in that fil
 
 Hooks install through `prepare`. `vk` runs the commands under `hooks` in `.vishwakarma/vk.json`.
 
-| Hook         | What it runs                                                            |
-| ------------ | ----------------------------------------------------------------------- |
-| `pre-commit` | Refuses a commit on `main` or `develop`, then `lint-staged` and `check` |
-| `commit-msg` | `commitlint` on the message                                             |
-| `pre-push`   | Refuses a push to `main` or `develop`, then `check`                     |
+| Hook         | What it runs                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| `pre-commit` | Refuses a commit on `main` or `develop`, then `lint-staged` and `check`                                |
+| `commit-msg` | `commitlint` on the message                                                                            |
+| `pre-push`   | Refuses a push to `main` or `develop`, then `check`, unless it passed for the same files at the commit |
 
 Skip every hook for a single command:
 
@@ -248,17 +250,28 @@ Add a changeset (`vk changeset:add`), then run the matching **publish** command,
 3. **Test plan.** Commands you ran. Code changes should include `npm run check`.
 4. **Checklist.** Conventional Commits, public contract notes, and docs.
 
-Wait for the `ci` workflow. It runs `npm run check` on the pull request. After the merge, run the matching **finish** command. Full procedures for each Git Flow type are in [HOW-TO.md](HOW-TO.md).
+Wait for the `ci` workflow. [Where the checks run](#-required-check) says what it runs. After the merge, run the matching **finish** command. Full procedures for each Git Flow type are in [HOW-TO.md](HOW-TO.md).
 
 ## ✅ Required check
 
-Before you ask for review, run the same gate CI runs:
+The commit is the gate. The `pre-commit` hook runs this, so the tests run on your computer before GitHub sees the change:
 
 ```bash
 npm run check
 ```
 
-That command typechecks, checks formatting, lints, checks layout, runs tests, then rebuilds `dist/`. It does not collect coverage. Coverage is optional:
+That command typechecks, checks formatting, lints, checks layout, runs every test once with coverage, then rebuilds `dist/`. A push does not repeat it: `vk` remembers that it passed for exactly these files. A push does repeat it after `git commit --no-verify`, a rebase or a merge.
+
+| Where                                       | What runs                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------- |
+| Your commit                                 | `npm run check`: everything                                                 |
+| Your push                                   | The same, only when a commit was not checked yet                            |
+| Pull request into `develop`                 | On Linux: `check:fast`, the build, and the tests of the changed files       |
+| Pull request from a fork or from Dependabot | `npm run check` on Linux, and every test on Windows                         |
+| Release or hotfix, a pull request to `main` | `npm run check` on Linux, every test on Windows, and on a Mac for a release |
+| Tag                                         | `npm run check` once more, right before the publish                         |
+
+For coverage alone:
 
 ```bash
 npm run vitest:coverage

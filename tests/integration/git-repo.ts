@@ -16,9 +16,12 @@ beforeAll(() => {
   for (const key of Object.keys(process.env)) {
     if (key.startsWith("GIT_")) Reflect.deleteProperty(process.env, key);
   }
+  // Each start of Git is slow on Windows, so it starts nothing by itself, and copies no samples.
+  const quiet =
+    "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n[init]\n\ttemplateDir =\n";
   const config =
     "[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n";
-  process.env.GIT_CONFIG_GLOBAL = path.join(tempTree({ gitconfig: config }), "gitconfig");
+  process.env.GIT_CONFIG_GLOBAL = path.join(tempTree({ gitconfig: config + quiet }), "gitconfig");
   process.env.GIT_CONFIG_NOSYSTEM = "1";
 });
 afterAll(() => {
@@ -57,11 +60,14 @@ function template(withOrigin: boolean): string {
   const root = path.join(top, "app");
   mkdirSync(root);
   git(root, "init", "-q");
+  mkdirSync(path.join(root, ".git", "hooks"), { recursive: true });
+  mkdirSync(path.join(root, ".git", "info"), { recursive: true });
   commit(root, "a");
   git(root, "switch", "-q", "-c", "develop");
   if (withOrigin) {
     const origin = path.join(top, "origin.git").replaceAll("\\", "/");
     git(top, "init", "-q", "--bare", origin);
+    mkdirSync(path.join(origin, "hooks"), { recursive: true });
     git(root, "remote", "add", "origin", origin);
     git(root, "push", "-q", "-u", "origin", "main", "develop");
   }
@@ -119,3 +125,27 @@ export const branches = (root: string): string[] =>
   git(root, "branch", "--format=%(refname:short)")
     .split("\n")
     .filter((name) => !name.startsWith("("));
+
+/** Adds a commit to a branch on origin, as somebody else would. */
+export const pushElsewhere = ({ origin }: Setup, branch: string, file: string): string => {
+  const clone = path.join(tempTree(), "clone");
+  git(path.dirname(clone), "clone", "-q", "-b", branch, origin ?? "", clone);
+  commit(clone, file);
+  git(clone, "push", "-q", "origin", branch);
+  return git(clone, "rev-parse", "HEAD");
+};
+
+/** Merges a branch on origin the way GitHub does. */
+export const mergeOnGithub = ({ origin, gh }: Setup, branch: string, target: string): void => {
+  const clone = path.join(tempTree(), "clone");
+  git(path.dirname(clone), "clone", "-q", "-b", target, origin ?? "", clone);
+  git(clone, "merge", "-q", "--no-ff", "-m", "Merge pull request #1", `origin/${branch}`);
+  git(clone, "push", "-q", "origin", target);
+  const pull = {
+    url: "https://x/1",
+    state: "MERGED",
+    headRefOid: git(clone, "rev-parse", `origin/${branch}`),
+    mergeCommit: { oid: git(clone, "rev-parse", "HEAD") },
+  };
+  gh["pr list"] = { code: 0, stdout: JSON.stringify([pull]) };
+};

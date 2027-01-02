@@ -1,17 +1,17 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CliContext, Exec, ExecResult } from "../src/types/index.js";
 
 /**
  * Creates a temp folder with the given files. Objects are written as JSON.
- * `native` also expands Windows short names such as `RUNNER~1`, which Git does too.
+ * `global-setup.ts` already gave the real path of the temp folder, without links or short names.
  */
 export function tempTree(files: Record<string, unknown> = {}): string {
-  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "vk-")));
+  const root = mkdtempSync(path.join(tmpdir(), "vk-"));
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(root, name);
     mkdirSync(path.dirname(file), { recursive: true });

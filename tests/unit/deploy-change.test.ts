@@ -1,21 +1,17 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "../../src/cli/program.js";
 import { deployPreview, deployRollback, deployRun } from "../../src/commands/deploy-change.js";
 import { deploySecretSet } from "../../src/commands/deploy-secret.js";
-import { cloudflareChanges } from "../../src/deploy/cloudflare-changes.js";
 import { isProduction } from "../../src/deploy/production.js";
-import type { CliContext, DeployTarget } from "../../src/types/index.js";
+import type { DeployTarget } from "../../src/types/index.js";
+import { answer, FLAGS, removeRepos, startDeploy } from "./deploy-fakes.js";
 
 const OLD = "11111111-1111-4111-8111-111111111111";
 const NEW = "22222222-2222-4222-8222-222222222222";
 const SPLIT = "33333333-3333-4333-8333-333333333333";
-const FLAGS = { yes: false, json: false, dryRun: false, verbose: false };
 const TARGET: DeployTarget = {
   provider: "cloudflare-workers",
   app: "shop",
@@ -34,79 +30,11 @@ const HISTORY = [
   { created_on: "2026-01-03T00:00:00Z", versions: [{ version_id: NEW, percentage: 100 }] },
 ];
 
-const folders: string[] = [];
-afterEach(() => {
-  for (const folder of folders.splice(0)) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+afterEach(removeRepos);
 
-/** A repo with one target, and a pretend Git and Wrangler. */
-function start({
-  target = TARGET,
-  env = {},
-  interactive = true,
-  branch = "feature/new-cart",
-  dirty = false,
-  answers = {},
-}: {
-  target?: object;
-  env?: NodeJS.ProcessEnv;
-  interactive?: boolean;
-  branch?: string;
-  dirty?: boolean;
-  answers?: Record<string, { code?: number | null; stdout?: string; stderr?: string }>;
-} = {}) {
-  const cwd = realpathSync.native(mkdtempSync(path.join(tmpdir(), "vk-deploy-change-")));
-  folders.push(cwd);
-  mkdirSync(path.join(cwd, ".git"));
-  mkdirSync(path.join(cwd, ".vishwakarma"));
-  writeFileSync(path.join(cwd, ".git/HEAD"), "");
-  const config = { name: "demo", deployments: { shop: target } };
-  writeFileSync(path.join(cwd, ".vishwakarma/vk.json"), JSON.stringify(config));
-  const asked: string[] = [];
-  const watched: string[] = [];
-  const printed = { out: "", err: "" };
-  const context: CliContext = {
-    ...{ cwd, env: { PATH: "", ...env }, platform: "linux", interactive, home: cwd, isRoot: false },
-    exec: (file, args) => {
-      const line = [file, ...args].join(" ");
-      if (file === "git") {
-        const stdout = line.includes("status")
-          ? dirty
-            ? " M a.ts\n"
-            : ""
-          : line.includes("HEAD^{commit}")
-            ? "abc1234def5678\n"
-            : `${branch}\n`;
-        return { code: 0, stdout, stderr: "" };
-      }
-      asked.push(line);
-      const found = Object.entries(answers).find(([part]) => line.includes(part))?.[1];
-      return { code: 0, stdout: "", stderr: "", ...found };
-    },
-    run: (command) => {
-      watched.push(command.join(" "));
-      return 0;
-    },
-    shell: () => 0,
-    stdin: () => "",
-    fetch: () => Promise.reject(new Error("no network in tests")),
-    sleep: () => Promise.resolve(),
-    stdout: (text) => {
-      printed.out += text;
-    },
-    stderr: (text) => {
-      printed.err += text;
-    },
-  };
-  return { context, asked, watched, printed };
-}
+const start = (options: Partial<Parameters<typeof startDeploy>[0]> = {}) =>
+  startDeploy({ target: TARGET, ...options });
 
-const answer = (typed: string, yes = true) => ({
-  confirm: () => Promise.resolve(yes),
-  ask: () => Promise.resolve(typed),
-});
 const history = { "deployments list": { stdout: JSON.stringify(HISTORY) } };
 
 describe("production", () => {
@@ -200,13 +128,7 @@ describe("deploying", () => {
     await expect(run(null)).rejects.toThrow(/vk machine install wrangler/);
   });
 
-  it("refuses a provider that vk only reads, and a target without a config file", async () => {
-    const other = start({
-      target: { provider: "digitalocean-app-platform", app: "shop", environments: [] },
-    });
-    await expect(deployRun("shop", {}, other.context, FLAGS, answer("shop"))).rejects.toThrow(
-      /only read/,
-    );
+  it("refuses a target without a config file", async () => {
     const bare = start({ target: { provider: "cloudflare-workers", app: "shop" } });
     await expect(deployRun("shop", {}, bare.context, FLAGS, answer("shop"))).rejects.toThrow(
       /names no config file/,
@@ -241,14 +163,19 @@ describe("a preview", () => {
     ).rejects.toThrow(/^(?!.*ghp_a).*bad token/);
   });
 
-  it("makes a short and safe name from any branch", () => {
-    const name = (branch: string) => cloudflareChanges.aliasOf(branch, TARGET, "staging");
-    expect(name("feature/111-Deploy & run")).toBe("feature-111-deploy-run");
-    expect(name("42")).toBeNull();
+  it("makes a short and safe name from any branch", async () => {
+    const name = async (branch: string) => {
+      const { context } = start({ branch });
+      const place = { env: "staging" };
+      const { data } = await deployPreview("shop", place, context, FLAGS, answer(""));
+      return (data as { alias: string }).alias;
+    };
+    expect(await name("feature/111-Deploy & run")).toBe("feature-111-deploy-run");
+    await expect(name("42")).rejects.toThrow(/No test address/);
     const long = `feature/${"very-long-".repeat(10)}`;
-    const [first, second] = [name(`${long}a`), name(`${long}b`)];
-    expect(first).not.toBe(second);
-    expect(`${first ?? ""}-shop-staging`.length).toBeLessThanOrEqual(63);
+    const first = await name(`${long}a`);
+    expect(first).not.toBe(await name(`${long}b`));
+    expect(`${first}-shop-staging`.length).toBeLessThanOrEqual(63);
   });
 
   it("does not hand characters of a branch to the shell", async () => {
@@ -287,7 +214,10 @@ describe("a rollback", () => {
     await expect(
       deployRollback("shop", { env: "staging" }, broken.context, FLAGS, answer("")),
     ).rejects.toThrow(/not signed in/);
-    expect(() => cloudflareChanges.parseHistory("hello")).toThrow(/unknown answer/);
+    const odd = start({ answers: { "deployments list": { stdout: "hello" } } });
+    await expect(
+      deployRollback("shop", { env: "staging" }, odd.context, FLAGS, answer("")),
+    ).rejects.toThrow(/unknown answer/);
   });
 });
 

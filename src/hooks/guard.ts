@@ -61,6 +61,10 @@ export function isChecked(
   );
 }
 
+/** The commits that a push brings. */
+export const pushedCommits = (pushed: string): string[] =>
+  refsOf(pushed).flatMap(([, sha = ""]) => (isZero(sha) ? [] : [sha]));
+
 /** Refuses a push that changes or deletes a protected branch. Creating one is fine. */
 function guardPush(context: CliContext, branches: string[], pushed: string): void {
   for (const [, localSha, remoteRef = "", remoteSha] of refsOf(pushed)) {

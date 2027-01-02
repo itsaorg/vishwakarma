@@ -176,12 +176,16 @@ describe("statusOption", () => {
 });
 
 describe("docker:ci:linux", () => {
-  it("runs every npm step of the CI workflow", () => {
+  it("runs every npm step of the full check in the CI workflow", () => {
     const workflow = readFileSync(
       new URL("../../.github/workflows/ci.yml", import.meta.url),
       "utf8",
     );
-    const steps = [...workflow.matchAll(/^ +- run: (npm run .+)$/gm)].map((match) => match[1]);
+    const full = workflow.slice(
+      workflow.indexOf("\n  check:\n"),
+      workflow.indexOf("\n  windows:\n"),
+    );
+    const steps = [...full.matchAll(/^ +- run: (npm run .+)$/gm)].map((match) => match[1]);
     expect(CI_STEPS).toEqual(["npm clean-install", ...steps]);
   });
 });

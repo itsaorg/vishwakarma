@@ -94,9 +94,10 @@ export function runProviderCommand(
   root: string,
   command: [string, ...string[]],
   timeoutMs = READ_TIMEOUT_MS,
+  input?: string,
 ): ExecResult {
   const [file, ...args] = programFor(context, root, command);
-  return context.exec(file, args, root, undefined, timeoutMs);
+  return context.exec(file, args, root, input, timeoutMs);
 }
 
 /** Runs a provider CLI command that a person watches, and that may ask something itself. */
