@@ -17,6 +17,7 @@ import { isRecord } from "../util/read-json.js";
 import { compareVersions } from "../util/version.js";
 import { VENDORS } from "../provisioner/vendor-script.js";
 import { findFile, findProbe, locate } from "./find-part.js";
+import { PROTECTED, removalOf, uvToolOf } from "./removal.js";
 
 const LIST_MS = 90_000;
 const VERSION = /\d+(?:\.\d+)+/;
@@ -49,6 +50,13 @@ function readNpm(cli: CliContext): Packages {
       return [name, { version, latest }];
     }),
   );
+}
+
+/** The tools that uv installed. */
+function readUv(cli: CliContext): Set<string> {
+  const uv = locate(cli, "uv");
+  const { stdout } = uv ? cli.exec(uv, ["tool", "list"], cli.cwd) : { stdout: "" };
+  return new Set([...stdout.matchAll(/^([\w.-]+) v\d/gm)].map(([, name]) => name ?? ""));
 }
 
 /** Asks every package manager of this machine once, because one question per app takes minutes. */
@@ -112,6 +120,10 @@ export function takeInventory(
     ? readNpm(cli)
     : (new Map() as Packages);
 
+  const uvTools = all.some(({ parts }) => parts.some((part) => uvToolOf(part) !== null))
+    ? readUv(cli)
+    : new Set<string>();
+
   const lookAt = (part: ToolPart, isApp: boolean): PartState => {
     const { name } = part;
     for (const [id, packages] of managers) {
@@ -161,7 +173,8 @@ export function takeInventory(
       ? npm(cli, cli.cwd, ["view", part.registry, "version"]).stdout.trim() || null
       : null;
     const hasUpdate = isNewer(latest, version);
-    return { name, isInstalled: true, version, latest, hasUpdate, source: "itself" };
+    const source = uvTools.has(uvToolOf(part) ?? "") ? "uv" : "itself";
+    return { name, isInstalled: true, version, latest, hasUpdate, source };
   };
 
   /** Whether `vk machine install` can do it here, and does not only show a page. */
@@ -187,6 +200,12 @@ export function takeInventory(
       hasUpdate: first?.hasUpdate ?? false,
       source: first?.source ?? null,
       canInstall: parts.some(canInstall),
+      canUninstall:
+        !PROTECTED.has(id) &&
+        parts.some((part, at) => {
+          const state = states[at];
+          return state !== undefined && removalOf(part, state, cli) !== null;
+        }),
       page: parts[0]?.page ?? "",
       parts: states,
     };

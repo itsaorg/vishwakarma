@@ -98,6 +98,7 @@ vk machine install rust docker-desktop --yes --json
 vk machine install --profile full --dry-run
 vk machine update
 vk machine update gh --yes --json
+vk machine uninstall vlc --dry-run
 ```
 
 Without tool names, `install` takes the base set and the `tools` in `vk.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv`, `python` and `barbarik`.
@@ -143,6 +144,23 @@ vk machine install vlc spotify --dry-run
 `vk machine list` shows what `vk` can install, which of it is there, its version and whether there is a newer one. It asks each package manager once, so it takes seconds, and it changes nothing. `vk machine update` installs the updates that you name.
 
 When `winget` fails, `vk` says why in plain words. A download that stopped is tried once more. Git cannot be updated while a program uses it, so `vk` names the ones that do, such as Git Bash, an editor or a coding agent. When another installer put an app there, winget can know a newer version and still not install it. `vk` then points at the app itself.
+
+### Remove a tool or an app
+
+```bash
+vk machine uninstall vlc --dry-run
+vk machine uninstall vlc spotify
+vk machine uninstall vlc --yes --json
+```
+
+`vk` shows the exact commands first and asks. `--dry-run` only shows them. In `vk machine list --json`, `canUninstall` says what it can remove.
+
+- It only removes what a package manager reports as installed: `winget`, `choco`, `scoop`, `brew`, `apt`, `dnf`, `pacman`, npm or uv. For anything else, such as an app of the Microsoft Store, it says how to remove it by hand.
+- It never removes Node.js, Git, `vk` or `brk`, because `vk` and `brk` do not work without them.
+- It removes one package at a time, and never the ones that need it. On Linux the command then fails and names them.
+- Files and settings of an app can stay behind, for example in your home folder.
+
+### Apps by name
 
 An app has a window, and everything else is a tool. These popular apps are in no profile, so only their id installs them:
 

@@ -11,6 +11,7 @@ import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
 import { machineList } from "../commands/machine-list.js";
 import { machineSignin } from "../commands/machine-signin.js";
+import { machineUninstall } from "../commands/machine-uninstall.js";
 import { machineSsh } from "../commands/machine-ssh.js";
 import { buildJsonSchema } from "../config/schema.js";
 import type {
@@ -116,6 +117,13 @@ export function createProgram(base: CliContext): {
         run((options) => machine(action, { ids, profile }, context, options, askConfirm)),
       );
   }
+  machineCommand
+    .command("uninstall")
+    .argument("<tools...>", "Tool ids, as vk machine list shows them")
+    .description("Remove tools and apps with the package manager that installed them")
+    .action((ids: string[]) =>
+      run((options) => machineUninstall(ids, context, options, askConfirm)),
+    );
   machineCommand
     .command("list")
     .argument("[tools...]", "Tool ids. Without any: everything that vk can install")

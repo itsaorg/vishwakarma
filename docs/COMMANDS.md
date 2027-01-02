@@ -11,6 +11,7 @@ New here? Start with the [step-by-step guide](GUIDE.md). [USAGE.md](USAGE.md) ex
 | [`vk commands`](#vk-commands) | List every command. With --json also its arguments and options, for programs |
 | [`vk machine install`](#vk-machine-install) | Install the tools that are missing |
 | [`vk machine update`](#vk-machine-update) | Update installed tools |
+| [`vk machine uninstall`](#vk-machine-uninstall) | Remove tools and apps with the package manager that installed them |
 | [`vk machine list`](#vk-machine-list) | List every tool and app that vk can install, with its version and its update |
 | [`vk machine profile`](#vk-machine-profile) | Show the CPU, RAM, GPUs, free disk space and the size of local models that fit |
 | [`vk machine ssh`](#vk-machine-ssh) | Create an SSH key, sign commits with it and add it to GitHub |
@@ -307,6 +308,26 @@ vk machine update [tools...] [options]
 ```bash
 vk machine update
 vk machine update gh --yes --json
+```
+
+### vk machine uninstall
+
+Remove tools and apps with the package manager that installed them.
+
+✏️ Changes something. Try it with `--dry-run` first
+
+```text
+vk machine uninstall <tools...>
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `tools` | Yes | Tool ids, as vk machine list shows them. Can be several |
+
+```bash
+vk machine uninstall vlc --dry-run
+vk machine uninstall vlc spotify
+vk machine uninstall vlc --yes --json
 ```
 
 ### vk machine list

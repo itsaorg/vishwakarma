@@ -24,7 +24,7 @@ export function availableManagers(context: Pick<CliContext, "env" | "platform">)
  */
 export function planPackage(
   names: PackageNames,
-  action: "install" | "update",
+  action: "install" | "update" | "remove",
   context: Pick<CliContext, "env" | "platform" | "isRoot">,
 ): PackagePlan | null {
   for (const manager of availableManagers(context)) {
