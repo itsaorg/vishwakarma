@@ -152,9 +152,11 @@ An app has a window, and everything else is a tool. These popular apps are in no
 | Creative | `figma`, `drawio`, `godot`, `inkscape`, `gimp`, `unity-hub`, `krita` |
 | Games | `steam`, `epic-games` |
 | Utilities | `7zip`, `powertoys`, `winrar`, `everything`, `sharex`, `rufus`, `balena-etcher`, `tailscale`, `localsend`, `qbittorrent`, `anydesk`, `teamviewer`, `raycast`, `rectangle` |
-| Dev apps | `cursor`, `zed`, `android-studio`, `intellij-idea`, `pycharm`, `jetbrains-toolbox`, `sublime-text`, `notepad-plus-plus`, `windows-terminal`, `warp`, `dbeaver`, `bruno`, `insomnia`, `wireshark`, `winscp`, `putty` |
-| AI | `chatgpt`, `lm-studio` |
+| Dev apps | `zed`, `android-studio`, `intellij-idea`, `pycharm`, `jetbrains-toolbox`, `sublime-text`, `notepad-plus-plus`, `windows-terminal`, `warp`, `dbeaver`, `bruno`, `insomnia`, `wireshark`, `winscp`, `putty` |
+| AI | `grok-build-desktop`, `chatgpt`, `lm-studio` |
 
+- `claude-desktop` and `agy-desktop` are optional in the same way. Agents and `brk` work with `claude-cli` and `agy-cli`.
+- `grok-build-desktop` is the app that was named Cursor. `grok-build` is the tool for the terminal.
 - `vishwakarma` is `vk` itself. `vk machine update vishwakarma` updates the copy for the whole machine.
 - An app from the Microsoft Store is shown, and the Store updates it.
 - `raycast` and `rectangle` are only for macOS. An app that no package manager has here gives its download page.

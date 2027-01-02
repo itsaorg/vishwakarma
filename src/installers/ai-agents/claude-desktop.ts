@@ -9,6 +9,8 @@ export const claudeDesktop = defineInstaller({
   title: "Claude Desktop",
   about: "The app of Anthropic",
   kind: "app",
+  // Agents work with the command-line tool, so the app is a choice of the person.
+  onRequest: true,
   parts: () => [
     {
       name: "claude-desktop",

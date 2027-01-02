@@ -735,16 +735,16 @@ const APPS: readonly App[] = [
     page: "https://rectangleapp.com/",
   },
   {
-    id: "cursor",
-    title: "Cursor",
-    about: "Code editor with AI, now also named Grok Build",
-    category: "dev-apps",
+    id: "grok-build-desktop",
+    title: "Grok Build Desktop",
+    about: "Code editor with agents, named Cursor before",
+    category: "ai-agents",
     packages: {
       winget: "Anysphere.Cursor",
       choco: "cursoride",
       brew: "grok-build-app",
     },
-    paths: ["/Applications/Grok Build.app"],
+    paths: ["/Applications/Grok Build.app", "/Applications/Cursor.app"],
     page: "https://www.cursor.com/",
   },
   {

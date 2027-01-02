@@ -28,7 +28,7 @@ const TABLES: Record<string, [string, string][]> = {
         "Git and more    Git.Git     2.55.0    2.56.1    winget",
         "VLC media player  VideoLAN.VLC   > 3.0.20  winget",
         "Cursor 0.45   Anysphere.Cursor  0.45.14   winget",
-        "Cursor (User)   Anysphere.Cursor  3.33.23  3.37.9  winget",
+        "Grok Build (User)   Anysphere.Cursor  3.33.23  3.37.9  winget",
         "Spotify   MSIX\\SpotifyAB.SpotifyMusic_1.314.0_x64__zpdnekdrzrea0  1.314.0",
         "Brave   ARP\\Machine\\X86\\BraveSoftware Brave-Browser  159.1",
       ].join("\r\n"),
@@ -112,9 +112,21 @@ describe("vk machine list", () => {
   });
 
   it("takes the copy that winget would update, and leaves the Store alone", async () => {
-    const { items } = await list(computer("win32 winget"), "cursor", "spotify", "--kind", "app");
+    const { items } = await list(
+      computer("win32 winget"),
+      "grok-build-desktop",
+      "spotify",
+      "--kind",
+      "app",
+    );
     expect(items).toMatchObject([
-      { id: "cursor", version: "3.33.23", latest: "3.37.9", hasUpdate: true, source: "winget" },
+      {
+        id: "grok-build-desktop",
+        version: "3.33.23",
+        latest: "3.37.9",
+        hasUpdate: true,
+        source: "winget",
+      },
       { id: "spotify", version: "1.314.0", latest: null, hasUpdate: false, source: "store" },
     ]);
   });
