@@ -181,7 +181,10 @@ describe("docker:ci:linux", () => {
       new URL("../../.github/workflows/ci.yml", import.meta.url),
       "utf8",
     );
-    const full = workflow.slice(workflow.indexOf("\n  check:\n"), workflow.indexOf("\n  ci:\n"));
+    const full = workflow.slice(
+      workflow.indexOf("\n  check:\n"),
+      workflow.indexOf("\n  windows:\n"),
+    );
     const steps = [...full.matchAll(/^ +- run: (npm run .+)$/gm)].map((match) => match[1]);
     expect(CI_STEPS).toEqual(["npm clean-install", ...steps]);
   });

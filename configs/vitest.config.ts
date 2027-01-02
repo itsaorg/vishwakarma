@@ -25,8 +25,8 @@ export default defineConfig({
     globalSetup: "tests/global-setup.ts",
     // Tests with real Git repos start many processes, which is slow on Windows.
     testTimeout: process.env.CI ? 60_000 : 180_000,
-    // As fast as all of them on a laptop, and agents can test two repos at the same time.
-    ...(process.env.CI ? {} : { maxWorkers: "50%" }),
+    // Measured on a laptop: 78 seconds with 75%, 97 with 50%. Some cores stay free for other work.
+    ...(process.env.CI ? {} : { maxWorkers: "75%" }),
     include: [
       "tests/unit/**/*.test.ts",
       "tests/integration/**/*.test.ts",

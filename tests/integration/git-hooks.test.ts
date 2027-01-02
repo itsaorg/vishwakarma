@@ -1,7 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { tempTree } from "../helpers.js";
@@ -127,6 +127,19 @@ describe("hooks in a real repo", () => {
     expect(await run("pre-push")).toEqual(["smoke"]);
     git(root, "commit", "-q", "--no-verify", "--amend", "-m", "another message");
     expect(await run("pre-push")).toEqual(["smoke"]);
+
+    // The same files in another commit and another worktree, as when a release goes back.
+    const other = path.join(root, "..", "other");
+    git(root, "worktree", "add", "-q", "--detach", other, "develop");
+    git(other, "merge", "-q", "--no-ff", "-m", "merge", "feature/x");
+    cpSync(path.join(root, ".vishwakarma"), path.join(other, ".vishwakarma"), { recursive: true });
+    ran.length = 0;
+    const merged = git(other, "rev-parse", "HEAD");
+    await vk(["hook", "run", "pre-push"], other, {
+      shell: (command) => ran.push(command) && 0,
+      stdin: () => `x ${merged} refs/heads/feature/y ${"0".repeat(40)}\n`,
+    });
+    expect(ran).toEqual(["smoke"]);
 
     // These files were never checked.
     change("b");

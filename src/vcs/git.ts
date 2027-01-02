@@ -134,8 +134,8 @@ export function createGit(
     hasUnstaged: () =>
       !ok("diff", "--quiet") || git("ls-files", "--others", "--exclude-standard") !== "",
     ownFile: (name) => {
-      const { code, stdout } = ask("rev-parse", "--path-format=absolute", "--git-path", name);
-      return code === 0 ? path.normalize(stdout.trim()) : null;
+      const { code, stdout } = ask("rev-parse", "--path-format=absolute", "--git-common-dir");
+      return code === 0 ? path.join(path.normalize(stdout.trim()), name) : null;
     },
     contains: (branch, commit) => ok("merge-base", "--is-ancestor", commit, branch),
     subjects: (from, to) => lines(git("log", "--reverse", "--format=%s", `${from}..${to}`)),
