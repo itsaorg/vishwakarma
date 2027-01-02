@@ -8,10 +8,12 @@ import { assertClaimable, assertMove, parseStatus } from "../board/status.js";
 import { allowed, NOTHING, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
+import { listAccounts } from "../github/account.js";
 import { openGithub } from "../github/client.js";
 import { applyLabel, planLabels, readLabels } from "../github/labels.js";
 import { auditOwner, planGuard } from "../github/org.js";
 import { applyBoard, findProject, planBoard, readBoardSpec } from "../github/project.js";
+import { listGithubWork, listOrganizations } from "../github/work.js";
 import { parseGithubRemote } from "../mode/detect.js";
 import type {
   Board,
@@ -22,6 +24,83 @@ import type {
 } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
 import { createGit } from "../vcs/git.js";
+
+/** `vk gh:account:list` */
+export function accountList(withOrganizations: boolean, context: CliContext): CommandResult {
+  const signedIn = listAccounts(context);
+  const { accounts, warnings } = withOrganizations
+    ? listOrganizations(context, signedIn)
+    : { accounts: signedIn, warnings: [] };
+  const text =
+    accounts.length === 0
+      ? ["No GitHub account is signed in."]
+      : accounts.flatMap(({ host, login, active, state, scopes, ...more }) => {
+          const mark = active ? "*" : " ";
+          const status = state === "success" ? "" : ` [${state}]`;
+          const list = scopes.length > 0 ? ` (${scopes.join(", ")})` : "";
+          const names = "organizations" in more ? (more.organizations ?? []) : [];
+          return [
+            `${mark} ${host}  ${login}${status}${list}`,
+            ...names.map((name) => `    ${name}`),
+          ];
+        });
+  return { data: { accounts }, text, warnings };
+}
+
+/** `vk gh:work:list` */
+export function workList(ignore: string[], context: CliContext): CommandResult {
+  const work = listGithubWork(context, ignore);
+  const { account, organizations, projects, repos, issues, pullRequests, unreadable } = work;
+  const warnings = unreadable.map(
+    ({ what, target, reason }) => `Could not read ${what} of ${target}: ${reason}`,
+  );
+  const section = (title: string, lines: string[]): string[] =>
+    lines.length === 0
+      ? [`${title}: none`]
+      : [`${title} (${String(lines.length)}):`, ...lines.map((line) => `  ${line}`)];
+  const text = [
+    `Account: ${account}`,
+    organizations.length === 0
+      ? "Organizations: none"
+      : `Organizations (${String(organizations.length)}): ${organizations.map(({ login }) => login).join(", ")}`,
+    ...section(
+      "Projects",
+      projects.map(
+        ({ owner, number, title, url, closed }) =>
+          `${owner}#${String(number)} ${title}${closed ? " [closed]" : ""} (${url})`,
+      ),
+    ),
+    ...section(
+      "Repos",
+      repos.map(({ name, private: isPrivate, archived }) => {
+        const flags = [isPrivate ? "private" : "public", ...(archived ? ["archived"] : [])];
+        return `${name} (${flags.join(", ")})`;
+      }),
+    ),
+    ...section(
+      "Open issues",
+      issues.map(({ repo, number, title, labels }) => {
+        const extra = labels.length > 0 ? ` (${labels.join(", ")})` : "";
+        return `${repo}#${String(number)} ${title}${extra}`;
+      }),
+    ),
+    ...section(
+      "Open pull requests",
+      pullRequests.map(({ repo, number, title, draft, labels }) => {
+        const tags = [...(draft ? ["draft"] : []), ...labels];
+        const extra = tags.length > 0 ? ` (${tags.join(", ")})` : "";
+        return `${repo}#${String(number)} ${title}${extra}`;
+      }),
+    ),
+    ...(unreadable.length > 0
+      ? section(
+          "Unreadable",
+          unreadable.map(({ what, target, reason }) => `${what} of ${target}: ${reason}`),
+        )
+      : []),
+  ];
+  return { data: { ...work }, text, warnings };
+}
 
 /** Reads the board and works out what it misses. */
 function inspect(login: string | undefined, context: CliContext) {

@@ -61,6 +61,11 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["winget", ...wingetArgs("install", name)],
     update: (name) => ["winget", ...wingetArgs("upgrade", name)],
+    remove: (name) =>
+      [
+        ...["winget", "uninstall", "--id", name, "--exact", "--source", "winget"],
+        ...["--accept-source-agreements", "--disable-interactivity"],
+      ] as [string, ...string[]],
     query: (name) => [
       "winget",
       "list",
@@ -91,6 +96,7 @@ export const MANAGERS: readonly PackageManager[] = [
       "--no-progress",
       "--fail-on-not-installed",
     ],
+    remove: (name) => ["choco", "uninstall", name, "--yes", "--no-progress"],
     query: (name) => ["choco", "list", name, "--exact", "--limit-output"],
     inventory: [
       { command: ["choco", "list", "--limit-output"], read: columns(/^([^|]+)\|([^|]+)$/) },
@@ -108,6 +114,7 @@ export const MANAGERS: readonly PackageManager[] = [
     // Scoop is a .cmd file, which Node only starts through cmd.exe.
     install: (name) => ["cmd.exe", "/d", "/c", "scoop", "install", name],
     update: (name) => ["cmd.exe", "/d", "/c", "scoop", "update", name],
+    remove: (name) => ["cmd.exe", "/d", "/c", "scoop", "uninstall", name],
     query: (name) => ["cmd.exe", "/d", "/c", "scoop", "prefix", name],
     inventory: [
       {
@@ -127,6 +134,7 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: (name) => name.startsWith(UCRT64),
     install: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
     update: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
+    remove: (name) => ["pacman", "-R", "--noconfirm", name],
     query: (name) => ["pacman", "-Q", name],
     inventory: PACMAN,
     needsRoot: false,
@@ -137,6 +145,8 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["brew", "install", name],
     update: (name) => ["brew", "upgrade", name],
+    // Without this, Homebrew also removes other packages that it thinks nobody needs.
+    remove: (name) => ["env", "HOMEBREW_NO_AUTOREMOVE=1", "brew", "uninstall", name],
     query: (name) => ["brew", "list", "--versions", name],
     inventory: [
       { command: ["brew", "list", "--versions"], read: columns(/^(\S+) (?:.* )?(\S+)$/) },
@@ -153,6 +163,8 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["apt-get", "install", "-y", name],
     update: (name) => ["apt-get", "install", "-y", "--only-upgrade", name],
+    // `apt-get remove` would also remove every package that needs this one. This one refuses.
+    remove: (name) => ["dpkg", "--remove", name],
     query: (name) => ["dpkg-query", "--show", "--showformat=${db:Status-Status}", name],
     inventory: [
       {
@@ -181,6 +193,8 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["dnf", "install", "-y", name],
     update: (name) => ["dnf", "upgrade", "-y", name],
+    // The same as with apt: `dnf remove` would take other packages with it.
+    remove: (name) => ["rpm", "--erase", name],
     query: (name) => ["rpm", "-q", name],
     inventory: [
       {
@@ -200,6 +214,7 @@ export const MANAGERS: readonly PackageManager[] = [
     accepts: any,
     install: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
     update: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
+    remove: (name) => ["pacman", "-R", "--noconfirm", name],
     query: (name) => ["pacman", "-Q", name],
     inventory: PACMAN,
     needsRoot: true,

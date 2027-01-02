@@ -75,12 +75,31 @@ vk doctor
 vk doctor --json
 vk machine profile
 vk machine profile --json
+vk machine load
+vk machine load --json
 vk info --json
 ```
 
 `vk doctor` checks runtimes, tools, PATH, Git, GitHub sign-in and disk space. It exits with `1` when a check fails. Warnings do not change the exit code. The JSON also has the hardware profile, with the video memory tier for local models.
 
 `vk machine profile` prints only that profile, under the same `hardware` key. It runs no checks, so a missing tool or sign-in does not change its exit code.
+
+`vk machine load` shows the current load of the processor, memory and each graphics card, under the `load` key with `--json`:
+
+- CPU load comes from two `os.cpus()` snapshots 250 ms apart. Memory comes from `os.totalmem()` and `os.freemem()`.
+- On Windows it reads `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine`, `Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory` and current adapter names from `HKLM:\SOFTWARE\Microsoft\DirectX` (matching each key's `LastSeen` to the parent key's `LastSeen` and joining `AdapterLuid` to `luid_0xHIGH_0xLOW` as `HIGH * 2^32 + LOW`) in one PowerShell call without administrator rights. It leaves out `Microsoft Basic Render Driver`, merges `nvidia-smi` memory and temperature into the counter entry with the same unique name, keeps duplicate-named entries separate with a reason, uses `DedicatedUsage` for non-NVIDIA cards with dedicated memory, and leaves memory `null` for cards that share system memory. Any LUID without a matching DirectX name is still listed as `GPU (luid_…)`.
+- On Linux it uses `nvidia-smi` and AMD's `gpu_busy_percent` under `/sys/class/drm/card*/device/` (with optional VRAM and `hwmon` temperature files).
+- On macOS it reads `ioreg -r -d 1 -w 0 -c IOAccelerator`.
+- Any value that cannot be read stays `null` in JSON and empty in text, with the reason next to it. It is never guessed.
+
+Where GPU load has been tested:
+
+| System | Status |
+| --- | --- |
+| Windows 11 (dual-GPU laptop, Intel Iris Xe + NVIDIA GeForce RTX 2050) | Tested live without administrator rights: returns exactly two named cards (`Intel(R) Iris(R) Xe Graphics` from Windows counters with shared-memory reason, and `NVIDIA GeForce RTX 2050` merged with `nvidia-smi` memory and temperature); `Microsoft Basic Render Driver` is omitted. |
+| Windows single-GPU and Windows AMD/Intel-only (including dedicated `DedicatedUsage`) | Unit tests only. |
+| Linux `nvidia-smi` and AMD `gpu_busy_percent` | Unit tests only. |
+| macOS `ioreg` | Unit tests only. |
 
 ```mermaid
 flowchart LR
@@ -98,6 +117,7 @@ vk machine install rust docker-desktop --yes --json
 vk machine install --profile full --dry-run
 vk machine update
 vk machine update gh --yes --json
+vk machine uninstall vlc --dry-run
 ```
 
 Without tool names, `install` takes the base set and the `tools` in `vk.json`. The base set is `node`, `git`, `git-flow`, `gh`, `uv`, `python` and `barbarik`.
@@ -143,6 +163,23 @@ vk machine install vlc spotify --dry-run
 `vk machine list` shows what `vk` can install, which of it is there, its version and whether there is a newer one. It asks each package manager once, so it takes seconds, and it changes nothing. `vk machine update` installs the updates that you name.
 
 When `winget` fails, `vk` says why in plain words. A download that stopped is tried once more. Git cannot be updated while a program uses it, so `vk` names the ones that do, such as Git Bash, an editor or a coding agent. When another installer put an app there, winget can know a newer version and still not install it. `vk` then points at the app itself.
+
+### Remove a tool or an app
+
+```bash
+vk machine uninstall vlc --dry-run
+vk machine uninstall vlc spotify
+vk machine uninstall vlc --yes --json
+```
+
+`vk` shows the exact commands first and asks. `--dry-run` only shows them. In `vk machine list --json`, `canUninstall` says what it can remove.
+
+- It only removes what a package manager reports as installed: `winget`, `choco`, `scoop`, `brew`, `apt`, `dnf`, `pacman`, npm or uv. For anything else, such as an app of the Microsoft Store, it says how to remove it by hand.
+- It never removes Node.js, Git, `vk` or `brk`, because `vk` and `brk` do not work without them.
+- It removes one package at a time, and never the ones that need it. On Linux the command then fails and names them.
+- Files and settings of an app can stay behind, for example in your home folder.
+
+### Apps by name
 
 An app has a window, and everything else is a tool. These popular apps are in no profile, so only their id installs them:
 
@@ -607,6 +644,10 @@ flowchart LR
 ## 🐙 GitHub settings as code
 
 ```bash
+vk gh:account:list
+vk gh:account:list --organizations --json
+vk gh:work:list
+vk gh:work:list --account work --ignore secret-org --ignore acme/sandbox --json
 vk gh:codeowners --dry-run
 vk gh:label:sync --dry-run
 vk gh:label:sync --migrate --yes --json
@@ -616,6 +657,10 @@ vk gh:org:ruleset --yes
 vk gh:repo:create acme/app --private --dry-run
 vk gh:repo:visibility --public --dry-run
 ```
+
+`gh:account:list` shows the accounts that GitHub CLI is signed in to, and never prints a token. With `--organizations` it also reads the names of the organizations of each account, and nothing else about them, so a person can choose what to leave out before `gh:work:list` reads the rest. `organizations` is `null` where the names could not be read, with the reason as a warning. Commands that read GitHub take `--account <login>` to use one of them for that run without changing the active account of `gh` (for example `vk gh:pr:list --account work` or `vk gh:issue:list --account work --assignee @me`). The token goes only to the started `gh` process via `GH_TOKEN`, never into a file, a log or an error.
+
+`gh:work:list` reads the organizations, projects, repos, open issues and open pull requests of the account in pages, and skips archived repos and repos with no open items. Repeat `--ignore <owner>` to leave out an organization (`secret-org`) or a repo (`acme/sandbox`). Nothing about an ignored organization is requested from GitHub apart from its name in `user/orgs`, and nothing about an ignored repo is requested apart from its entry in its owner's repo list. When a part cannot be read (for example because a token lacks `read:project`), it keeps going and reports what it could not read and why in `unreadable` and as warnings.
 
 `gh:repo:create` pushes `main` and `develop` and allows merge commits only. Both `gh:repo` commands need `--public` or `--private`, and `gh:repo:visibility` says what the change means before it asks.
 

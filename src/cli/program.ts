@@ -10,7 +10,9 @@ import { guideOff, guideOn, guideStatus } from "../commands/guide.js";
 import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
 import { machineList } from "../commands/machine-list.js";
+import { machineLoad } from "../commands/machine-load.js";
 import { machineSignin } from "../commands/machine-signin.js";
+import { machineUninstall } from "../commands/machine-uninstall.js";
 import { machineSsh } from "../commands/machine-ssh.js";
 import { buildJsonSchema } from "../config/schema.js";
 import type {
@@ -21,10 +23,11 @@ import type {
   SshRequest,
 } from "../types/index.js";
 import { createReporter } from "../output/reporter.js";
+import { withGithubAccount } from "../github/account.js";
 import { askGuide } from "../guide/ask.js";
 import { ownRoot, ownVersion } from "../util/own-package.js";
 import { CliError } from "./cli-error.js";
-import { addGithubCommands } from "./github-commands.js";
+import { ACCOUNT_DESCRIPTION, addGithubCommands } from "./github-commands.js";
 import { addGithubWorkCommands } from "./github-work-commands.js";
 import { addNpmCommands } from "./npm-commands.js";
 import { addRepoCommands } from "./repo-commands.js";
@@ -86,8 +89,11 @@ export function createProgram(base: CliContext): {
 
   program
     .command("info")
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
     .description("Show the repo, its config and its GitHub mode")
-    .action(() => run(() => info(context)));
+    .action(({ account }: { account?: string }) =>
+      run(() => info(withGithubAccount(context, account))),
+    );
 
   program
     .command("doctor")
@@ -113,6 +119,13 @@ export function createProgram(base: CliContext): {
       );
   }
   machineCommand
+    .command("uninstall")
+    .argument("<tools...>", "Tool ids, as vk machine list shows them")
+    .description("Remove tools and apps with the package manager that installed them")
+    .action((ids: string[]) =>
+      run((options) => machineUninstall(ids, context, options, askConfirm)),
+    );
+  machineCommand
     .command("list")
     .argument("[tools...]", "Tool ids. Without any: everything that vk can install")
     .option("--kind <kind>", "tool, app or all", "all")
@@ -126,6 +139,10 @@ export function createProgram(base: CliContext): {
     .command("profile")
     .description("Show the CPU, RAM, GPUs, free disk space and the size of local models that fit")
     .action(() => run(() => machineProfile(context)));
+  machineCommand
+    .command("load")
+    .description("Show the current CPU, memory and graphics card load")
+    .action(() => run(() => machineLoad(context)));
   machineCommand
     .command("ssh")
     .description("Create an SSH key, sign commits with it and add it to GitHub")

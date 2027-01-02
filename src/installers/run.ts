@@ -10,9 +10,14 @@ const ORDER: PartResult["status"][] = [
   "planned",
   "installed",
   "updated",
+  "removed",
   "missing",
   "present",
 ];
+
+/** What became of a tool, from what became of its parts. */
+export const statusOf = (parts: readonly PartResult[]): PartResult["status"] =>
+  ORDER.find((item) => parts.some((part) => part.status === item)) ?? "present";
 
 /** Runs each installer in turn. One that fails does not stop the others. */
 export async function runInstallers(
@@ -30,7 +35,7 @@ export async function runInstallers(
       continue;
     }
     const parts = await installer[action](context);
-    const status = ORDER.find((item) => parts.some((part) => part.status === item)) ?? "present";
+    const status = statusOf(parts);
     const changed = parts.some((part) => ["installed", "planned", "manual"].includes(part.status));
     const notes =
       action === "install" && changed

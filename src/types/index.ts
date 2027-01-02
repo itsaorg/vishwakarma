@@ -59,10 +59,15 @@ export type Exec = (
   cwd: string,
   input?: string,
   timeoutMs?: number,
+  env?: NodeJS.ProcessEnv,
 ) => ExecResult;
 
 /** Runs a program a person can watch, and returns its exit code. Null means it did not start. */
-export type Run = (command: [string, ...string[]], cwd: string) => number | null;
+export type Run = (
+  command: [string, ...string[]],
+  cwd: string,
+  env?: NodeJS.ProcessEnv,
+) => number | null;
 
 /** Runs a command line in the system shell, and returns its exit code. */
 export type Shell = (command: string, cwd: string) => number | null;
@@ -204,6 +209,8 @@ export interface PackageManager {
   accepts: (name: string) => boolean;
   install: (name: string) => [string, ...string[]];
   update: (name: string) => [string, ...string[]];
+  /** Removes only this package, and refuses when other packages need it. */
+  remove: (name: string) => [string, ...string[]];
   /** Succeeds with some output when this manager installed the package. */
   query: (name: string) => [string, ...string[]];
   /** Commands that list every installed package at once, and how to read each. */
@@ -217,7 +224,7 @@ export interface PackageManager {
 /** The name of one tool in each package manager that has it. */
 export type PackageNames = Partial<Record<PackageManagerId, string>>;
 
-/** The command that installs or updates a package. */
+/** The command that installs, updates or removes a package. */
 export interface PackagePlan {
   manager: PackageManagerId;
   name: string;
@@ -250,6 +257,38 @@ export interface PathChange {
 export interface Gpu {
   name: string;
   vramBytes: number | null;
+}
+
+/** Live load of one graphics card. A missing value is null and `reasons` says why. */
+export interface GpuLoad {
+  name: string;
+  utilizationPercent: number | null;
+  memoryUsedBytes: number | null;
+  memoryTotalBytes: number | null;
+  temperatureC: number | null;
+  source: string | null;
+  reasons: {
+    utilization?: string;
+    memory?: string;
+    temperature?: string;
+  };
+}
+
+/** Live load of the processor, memory and graphics cards. */
+export interface MachineLoad {
+  cpu: {
+    percent: number | null;
+    threads: number;
+    reason: string | null;
+  };
+  memory: {
+    usedBytes: number;
+    totalBytes: number;
+    percent: number | null;
+    reason: string | null;
+  };
+  gpus: GpuLoad[];
+  gpuReason: string | null;
 }
 
 /** Free space on one drive. */
@@ -366,7 +405,8 @@ export interface InstallContext {
 /** What happened to one program. */
 export interface PartResult {
   name: string;
-  status: "present" | "missing" | "installed" | "updated" | "planned" | "manual" | "failed";
+  status:
+    "present" | "missing" | "installed" | "updated" | "removed" | "planned" | "manual" | "failed";
   detail: string;
 }
 
@@ -413,6 +453,8 @@ export interface InventoryItem extends Omit<PartState, "name"> {
   kind: "tool" | "app";
   /** Whether vk can install it here. Otherwise its page has to do. */
   canInstall: boolean;
+  /** Whether vk can remove it. Only what a package manager reports, and nothing that vk needs. */
+  canUninstall: boolean;
   page: string;
   parts: PartState[];
 }
@@ -596,6 +638,72 @@ export interface BoardSpec {
   template: boolean;
   fields: BoardField[];
   views: { name: string; layout: string; filter?: string | undefined }[];
+}
+
+/** One signed-in GitHub CLI account, never with its token. */
+export interface GithubAccount {
+  host: string;
+  login: string;
+  active: boolean;
+  state: string;
+  scopes: string[];
+  gitProtocol: string | null;
+}
+
+/** One GitHub organization returned by `vk gh:work:list`. */
+export interface GithubWorkOrg {
+  login: string;
+}
+
+/** One GitHub Project v2 returned by `vk gh:work:list`. */
+export interface GithubWorkProject {
+  owner: string;
+  number: number;
+  title: string;
+  url: string;
+  closed: boolean;
+}
+
+/** One GitHub repository returned by `vk gh:work:list`. */
+export interface GithubWorkRepo {
+  owner: string;
+  /** `owner/repo` */
+  name: string;
+  url: string;
+  private: boolean;
+  archived: boolean;
+}
+
+/** One open issue or pull request returned by `vk gh:work:list`. */
+export interface GithubWorkItem {
+  owner: string;
+  /** `owner/repo` */
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  author: string | null;
+  labels: string[];
+  assignees: string[];
+  draft?: boolean;
+}
+
+/** One resource that `vk gh:work:list` could not read and why. */
+export interface GithubWorkFailure {
+  what: "organizations" | "projects" | "repos" | "issues";
+  target: string;
+  reason: string;
+}
+
+/** Everything `vk gh:work:list` read for one account. */
+export interface GithubWork {
+  account: string;
+  organizations: GithubWorkOrg[];
+  projects: GithubWorkProject[];
+  repos: GithubWorkRepo[];
+  issues: GithubWorkItem[];
+  pullRequests: GithubWorkItem[];
+  unreadable: GithubWorkFailure[];
 }
 
 /** Where a program such as `gh` or `npm` runs. */

@@ -140,7 +140,7 @@ function fromUv(args: string[], context: InstallContext, done: "installed" | "up
 }
 
 /** Whether this person may write to the folder that npm keeps global packages in. */
-function mayInstallGlobally(cli: InstallContext["cli"]): boolean {
+export function mayInstallGlobally(cli: InstallContext["cli"]): boolean {
   const prefix = npm(cli, cli.cwd, ["prefix", "--global"]).stdout.trim();
   const folder = [path.join(prefix, "lib", "node_modules"), prefix].find((item) =>
     existsSync(item),
