@@ -694,7 +694,7 @@ vk deploy:logs api --env production --limit 20 --seconds 5 --json
 vk deploy:logs web --context work --limit 20 --json
 ```
 
-`vk.json` can name deployment targets under `deployments`, each with a provider, an app, an optional config path, an optional CLI context and its environments. Providers sit behind one interface: `cloudflare-workers` and `digitalocean-app-platform`. `deploy:init`, `deploy:list` and `deploy:logs` never deploy anything. [The commands that do](#deploy-and-roll-back) work for `cloudflare-workers` so far.
+`vk.json` can name deployment targets under `deployments`, each with a provider, an app, an optional config path, an optional CLI context and its environments. Providers sit behind one interface: `cloudflare-workers` and `digitalocean-app-platform`. `deploy:init`, `deploy:list` and `deploy:logs` never deploy anything. [Other commands do](#deploy-and-roll-back).
 
 ```json
 {
@@ -767,6 +767,11 @@ flowchart TD
 - **`deploy:rollback`** goes to the last version that ran alone, or to the one in `--to`. Only the code goes back. Data in KV, D1, R2, queues and Durable Objects, and the secrets, stay as they are.
 - **`deploy:secret`** lists names only. For a new value Wrangler itself asks in your terminal, so `vk` never has it, and no log or file does either.
 - `--dry-run` shows the exact command of Wrangler and starts nothing.
+- **On `digitalocean-app-platform`** the same commands work, with these differences. `vk` does not handle secrets there yet.
+  - `deploy:run` builds the branch or the image that the app is set to, not your folder. When there is no app yet, it creates one from the spec.
+  - `deploy:preview` creates a second app for the pushed branch, without the domains, the secrets and the alerts of the first one. It refuses an app with a real database. `vk deploy:preview --remove` deletes it again.
+  - `deploy:rollback` deploys the earlier image tag again. An app that is built from a branch, or from the tag `latest`, has no such tag, so `vk` says what to do instead.
+  - What costs money is said first. A person types the name of the app each time, and `--yes` does not replace that.
 - An agent is known by the variables that its tool sets, such as `CLAUDECODE`. This stops mistakes, not somebody who removes them, so give agents no sign-in that can deploy to production.
 
 ## 🔁 Global and pinned copies

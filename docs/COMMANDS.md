@@ -2105,6 +2105,7 @@ vk deploy:preview [target] [options]
 | --- | --- | --- |
 | `target` | No | Target name from vk.json. Can be left out when there is only one |
 | `--env <name>` | No | Environment name |
+| `--remove` | No | Take the test address of this branch away |
 
 ```bash
 vk deploy:preview --env staging
