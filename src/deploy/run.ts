@@ -173,7 +173,12 @@ export function readEnvironmentStatus(
       }
     }
   }
-  return { environment: environment ?? null, app: target.app, versions, error: null };
+  return {
+    environment: environment ?? null,
+    app: target.app,
+    versions,
+    error: null,
+  };
 }
 
 /** Reads recent logs for one target and optional environment. */
@@ -188,12 +193,16 @@ export function readTargetLogs(
   const result = runProviderCommand(
     context,
     root,
-    provider.logsCommand(target, { environment: options.environment, limit: options.limit }),
+    provider.logsCommand(target, {
+      environment: options.environment,
+      limit: options.limit,
+    }),
     timeoutMs,
   );
   // A streaming log command like `wrangler tail` ends on timeout with code === null and captured output.
   if (result.code === null) {
-    if (!result.stdout.trim() && !result.stderr.trim()) {
+    // An app without visitors prints nothing, so only a missing program is an error here.
+    if (!result.stdout.trim() && !findProviderCommand(context, root, provider.command)) {
       throw new CliError(describeFailure(context, root, provider, result, timeoutMs));
     }
     return provider.parseLogs(result.stdout, options.limit);

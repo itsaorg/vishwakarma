@@ -117,7 +117,10 @@ describe("deployments schema", () => {
   it("rejects unknown providers, empty apps, invalid names and unsafe values", () => {
     const parse = (raw: unknown) => () => parseConfig(raw, "vk.json");
     expect(
-      parse({ name: "demo", deployments: { api: { provider: "unknown", app: "demo-api" } } }),
+      parse({
+        name: "demo",
+        deployments: { api: { provider: "unknown", app: "demo-api" } },
+      }),
     ).toThrow(/deployments\.api\.provider/);
     expect(
       parse({
@@ -128,7 +131,9 @@ describe("deployments schema", () => {
     expect(
       parse({
         name: "demo",
-        deployments: { "Bad Name": { provider: "cloudflare-workers", app: "demo-api" } },
+        deployments: {
+          "Bad Name": { provider: "cloudflare-workers", app: "demo-api" },
+        },
       }),
     ).toThrow(/deployments/);
     expect(
@@ -155,7 +160,9 @@ describe("deployments schema", () => {
     expect(
       parse({
         name: "demo",
-        deployments: { api: { provider: "cloudflare-workers", app: "_demo_api-1" } },
+        deployments: {
+          api: { provider: "cloudflare-workers", app: "_demo_api-1" },
+        },
       })(),
     ).toBeDefined();
 
@@ -173,7 +180,11 @@ describe("deployments schema", () => {
         parse({
           name: "demo",
           deployments: {
-            api: { provider: "cloudflare-workers", app: "demo-api", config: badConfig },
+            api: {
+              provider: "cloudflare-workers",
+              app: "demo-api",
+              config: badConfig,
+            },
           },
         }),
       ).toThrow(/deployments\.api\.config/);
@@ -361,7 +372,13 @@ describe("cloudflare-workers config detection and parsing", () => {
               timestamp: 1700000000100,
             },
           ],
-          exceptions: [{ name: "TypeError", message: "bad input", timestamp: 1700000000200 }],
+          exceptions: [
+            {
+              name: "TypeError",
+              message: "bad input",
+              timestamp: 1700000000200,
+            },
+          ],
         },
         null,
         2,
@@ -370,7 +387,9 @@ describe("cloudflare-workers config detection and parsing", () => {
         {
           outcome: "ok",
           eventTimestamp: 1700000001000,
-          event: { request: { method: "GET", url: "https://api.example.com/health" } },
+          event: {
+            request: { method: "GET", url: "https://api.example.com/health" },
+          },
         },
         null,
         2,
@@ -617,7 +636,11 @@ describe("vk deploy:init", () => {
 
     const write = makeContext(cwd, { exec });
     expect(await runCli(["deploy:init", "--yes", "--json"], write)).toBe(0);
-    expect(JSON.parse(write.out())).toMatchObject({ ok: true, created: true, updated: false });
+    expect(JSON.parse(write.out())).toMatchObject({
+      ok: true,
+      created: true,
+      updated: false,
+    });
     expect(JSON.parse(readFileSync(configPath, "utf8"))).toEqual({
       name: "demo",
       tools: ["wrangler"],
@@ -633,17 +656,27 @@ describe("vk deploy:init", () => {
 
     const again = makeContext(cwd, { exec });
     expect(await runCli(["deploy:init", "--yes", "--json"], again)).toBe(0);
-    expect(JSON.parse(again.out())).toMatchObject({ ok: true, created: false, updated: false });
+    expect(JSON.parse(again.out())).toMatchObject({
+      ok: true,
+      created: false,
+      updated: false,
+    });
     expect(calls).toEqual([]);
   });
 
   it("supports --name, --config and fails cleanly without vk.json or wrangler config", async () => {
-    const noVk = makeTempDir({ ".git/HEAD": "", "wrangler.toml": 'name = "api"\n' });
+    const noVk = makeTempDir({
+      ".git/HEAD": "",
+      "wrangler.toml": 'name = "api"\n',
+    });
     const c1 = makeContext(noVk);
     expect(await runCli(["deploy:init", "--yes", "--json"], c1)).toBe(1);
     expect(c1.err()).toMatch(/vk config init/);
 
-    const noWrangler = makeTempDir({ ".git/HEAD": "", ".vishwakarma/vk.json": { name: "demo" } });
+    const noWrangler = makeTempDir({
+      ".git/HEAD": "",
+      ".vishwakarma/vk.json": { name: "demo" },
+    });
     const c2 = makeContext(noWrangler);
     expect(await runCli(["deploy:init", "--yes", "--json"], c2)).toBe(1);
     expect(c2.err()).toMatch(/No deployment config found/);
@@ -706,7 +739,9 @@ describe("vk deploy:list", () => {
                 created_on: "2026-01-02T00:00:00.000Z",
                 author_email: "dev@example.com",
               },
-              annotations: { "workers/message": isProd ? "prod release" : "stg build" },
+              annotations: {
+                "workers/message": isProd ? "prod release" : "stg build",
+              },
             },
           ]),
           stderr: "",
@@ -762,7 +797,10 @@ describe("vk deploy:list", () => {
   });
 
   it("reports empty config, partial failures and missing wrangler", async () => {
-    const empty = makeTempDir({ ".git/HEAD": "", ".vishwakarma/vk.json": { name: "demo" } });
+    const empty = makeTempDir({
+      ".git/HEAD": "",
+      ".vishwakarma/vk.json": { name: "demo" },
+    });
     const c1 = makeContext(empty);
     expect(await runCli(["deploy:list", "--json"], c1)).toBe(0);
     expect(JSON.parse(c1.out())).toMatchObject({ ok: true, targets: [] });
@@ -794,7 +832,11 @@ describe("vk deploy:list", () => {
       ok: boolean;
       warnings: string[];
       targets: {
-        environments: { environment: string; error: string | null; versions: unknown[] }[];
+        environments: {
+          environment: string;
+          error: string | null;
+          versions: unknown[];
+        }[];
       }[];
     };
     expect(data.ok).toBe(false);
@@ -850,7 +892,9 @@ describe("vk deploy:list", () => {
     const data = JSON.parse(ctx.out()) as {
       ok: boolean;
       warnings: string[];
-      targets: { environments: { error: string | null; versions: unknown[] }[] }[];
+      targets: {
+        environments: { error: string | null; versions: unknown[] }[];
+      }[];
     };
     expect(data.ok).toBe(false);
     expect(data.targets[0]?.environments[0]?.error).toMatch(/invalid JSON.*Not JSON from wrangler/);
@@ -883,7 +927,13 @@ describe("vk deploy:logs", () => {
           {
             outcome: "ok",
             eventTimestamp: 1700000000000,
-            logs: [{ level: "log", message: ["hello from worker"], timestamp: 1700000000100 }],
+            logs: [
+              {
+                level: "log",
+                message: ["hello from worker"],
+                timestamp: 1700000000100,
+              },
+            ],
           },
           null,
           2,
@@ -978,7 +1028,8 @@ describe("vk deploy:logs", () => {
     const c4 = makeContext(withLocal, {
       exec: () => ({ code: null, stdout: "", stderr: "" }),
     });
-    expect(await runCli(["deploy:logs", "web", "--seconds", "3", "--json"], c4)).toBe(1);
-    expect(c4.err()).toMatch(/wrangler timed out after 3s/);
+    expect(await runCli(["deploy:logs", "web", "--seconds", "3", "--json"], c4)).toBe(0);
+    // An app without visitors prints nothing. That is no error.
+    expect(JSON.parse(c4.out())).toMatchObject({ ok: true, logs: [] });
   });
 });
