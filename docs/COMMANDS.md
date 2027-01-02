@@ -106,6 +106,9 @@ New here? Start with the [step-by-step guide](GUIDE.md). [USAGE.md](USAGE.md) ex
 | [`vk changeset:status`](#vk-changesetstatus) | Show the changesets and the version they lead to |
 | [`vk changeset:version`](#vk-changesetversion) | Turn the changesets into a version, on a release or hotfix branch |
 | [`vk changeset:notes`](#vk-changesetnotes) | Print the changelog text of one version, for its GitHub Release page |
+| [`vk deploy:init`](#vk-deployinit) | Write a deployment target from the provider config in this repo |
+| [`vk deploy:list`](#vk-deploylist) | Show deployment targets, apps and their versions |
+| [`vk deploy:logs`](#vk-deploylogs) | Show recent logs of a deployment target |
 
 ## Basics
 
@@ -2010,4 +2013,69 @@ vk changeset:notes [version]
 
 ```bash
 vk changeset:notes v1.2.0
+```
+
+## deploy
+
+### vk deploy:init
+
+Write a deployment target from the provider config in this repo.
+
+✏️ Changes something. Try it with `--dry-run` first
+
+```text
+vk deploy:init [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `--provider <id>` | No | Deployment provider, such as cloudflare-workers |
+| `--name <name>` | No | Target name in vk.json |
+| `--config <path>` | No | Path to the provider config file, relative to the repo root |
+
+```bash
+vk deploy:init --dry-run
+vk deploy:init --yes --json
+```
+
+### vk deploy:list
+
+Show deployment targets, apps and their versions.
+
+👀 Only looks
+
+```text
+vk deploy:list [target] [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `target` | No | Target name from vk.json. Without it: every target |
+| `--env <name>` | No | Only this environment |
+
+```bash
+vk deploy:list
+vk deploy:list --env production --json
+```
+
+### vk deploy:logs
+
+Show recent logs of a deployment target.
+
+👀 Only looks
+
+```text
+vk deploy:logs [target] [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `target` | No | Target name from vk.json. Can be left out when there is only one |
+| `--env <name>` | No | Environment name |
+| `--limit <n>` | No | Maximum number of log entries to show. Without it: `50` |
+| `--seconds <n>` | No | How many seconds to listen for live logs. Without it: `5` |
+
+```bash
+vk deploy:logs
+vk deploy:logs api --env production --limit 20 --seconds 5 --json
 ```

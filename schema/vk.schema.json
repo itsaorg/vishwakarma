@@ -228,6 +228,48 @@
       },
       "additionalProperties": false
     },
+    "deployments": {
+      "default": {},
+      "description": "Deployment targets, keyed by name.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["cloudflare-workers"],
+            "description": "Deployment provider that runs this target."
+          },
+          "app": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*$",
+            "description": "App or Worker name in the provider."
+          },
+          "config": {
+            "description": "Path to the provider config file, relative to the repo root.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._ ][a-zA-Z0-9._ /-]*$"
+          },
+          "environments": {
+            "default": [],
+            "description": "Named environments of this target, for example [\"staging\", \"production\"].",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+            }
+          }
+        },
+        "required": ["provider", "app"],
+        "additionalProperties": false
+      }
+    },
     "agents": {
       "default": [],
       "description": "Agents that work in this repo.",

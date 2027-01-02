@@ -31,6 +31,8 @@ const LOOKS = new Set([
   "npm:pack:smoke",
   "changeset:status",
   "changeset:notes",
+  "deploy:list",
+  "deploy:logs",
 ]);
 
 /** Commands that ask a person for a password, or that run until somebody stops them. */

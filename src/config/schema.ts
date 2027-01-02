@@ -27,6 +27,59 @@ const owner = z
   );
 const branch = z.string().regex(/^[^\s~^:?*[\\]+$/, "This is not a valid branch name.");
 
+/** Allowed characters for a deployment target's app name. */
+export const DEPLOY_APP_PATTERN = /^[a-zA-Z0-9_][a-zA-Z0-9_-]*$/;
+
+/** Allowed characters for a deployment environment name. */
+export const DEPLOY_ENV_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
+
+/** Allowed characters for a relative deployment config path. */
+export const DEPLOY_CONFIG_PATTERN = /^[a-zA-Z0-9._ ][a-zA-Z0-9._ /-]*$/;
+
+/** Checks that a deployment config path stays relative, inside the repo and shell-safe. */
+export function isSafeDeployConfig(value: string): boolean {
+  const trimmedStart = value.trimStart();
+  return (
+    value.trim().length > 0 &&
+    DEPLOY_CONFIG_PATTERN.test(value) &&
+    !trimmedStart.startsWith("-") &&
+    !trimmedStart.startsWith("/") &&
+    !value.split("/").includes("..")
+  );
+}
+
+const environment = z
+  .string()
+  .regex(DEPLOY_ENV_PATTERN, "Use letters, digits, dashes and underscores.");
+const deploymentTarget = z.strictObject({
+  provider: z.enum(["cloudflare-workers"]).describe("Deployment provider that runs this target."),
+  app: z
+    .string()
+    .min(1)
+    .regex(
+      DEPLOY_APP_PATTERN,
+      "Use letters, digits, dashes and underscores, and do not start with a dash.",
+    )
+    .describe("App or Worker name in the provider."),
+  config: z
+    .string()
+    .min(1)
+    .regex(
+      DEPLOY_CONFIG_PATTERN,
+      "Use a relative path with letters, digits, spaces and . _ - /, not starting with -.",
+    )
+    .refine(
+      isSafeDeployConfig,
+      "Use a relative path inside the repo without '..', not starting with -.",
+    )
+    .optional()
+    .describe("Path to the provider config file, relative to the repo root."),
+  environments: z
+    .array(environment)
+    .default([])
+    .describe('Named environments of this target, for example ["staging", "production"].'),
+});
+
 /** The shape of `.vishwakarma/vk.json` and of the `vishwakarma` key in `package.json`. */
 export const vkConfigSchema = z
   .strictObject({
@@ -101,6 +154,10 @@ export const vkConfigSchema = z
       })
       .prefault({})
       .describe("How this repo uses GitHub."),
+    deployments: z
+      .record(id, deploymentTarget)
+      .default({})
+      .describe("Deployment targets, keyed by name."),
     agents: z.array(id).default([]).describe("Agents that work in this repo."),
   })
   .meta({ title: "vk.json", description: "Repo config for @itsaorg/vishwakarma." });
