@@ -108,8 +108,12 @@ describe("registry", () => {
     expect(ids("base", ["rust"])).toContain("rust");
     expect(ids("none", ["kaggle"])).toEqual(["uv", "kaggle"]);
     const full = ids("full");
-    expect(full).toHaveLength(INSTALLERS.length - catalog.length - 1);
-    expect(full).not.toContain("vishwakarma");
+    expect(full).toHaveLength(INSTALLERS.length - catalog.length - 3);
+    for (const id of ["vishwakarma", "claude-desktop", "agy-desktop"]) {
+      expect(full).not.toContain(id);
+    }
+    expect(full).toEqual(expect.arrayContaining(["claude-cli", "agy-cli"]));
+    expect(ids("none", ["claude-desktop"])).toEqual(["claude-desktop"]);
     expect(ids("none", ["vlc"])).toEqual(["vlc"]);
   });
 
