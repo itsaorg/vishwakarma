@@ -315,11 +315,15 @@ The hooks refuse a direct commit or push to `main` and `develop`, then run the c
 
 `commit-msg` is written when `hooks` has commands for it. Each of them gets the file with the message as its last argument, so `"commit-msg": ["npx commitlint --edit"]` checks the message.
 
+A push does not repeat a command that passed for the same files at the commit. `vk` remembers this inside `.git`, only when the command is the same in `pre-commit` and `pre-push`, and only when no other new or changed file lay beside the commit. So `git commit --no-verify`, a rebase or a merge runs the commands at the push.
+
 ```mermaid
 flowchart LR
     G["git commit or git push"] --> Q{"To main or develop?"}
     Q -- yes --> X["Refused, exit code 2"]
-    Q -- no --> R["Commands of the repo"]
+    Q -- no --> P{"Passed for these files at the commit?"}
+    P -- no --> R["Commands of the repo"]
+    P -- yes --> N["Nothing to repeat"]
 ```
 
 ## 📥 Get a repo

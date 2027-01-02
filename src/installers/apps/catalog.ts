@@ -5,7 +5,7 @@ import type { Installer, InstallerSpec, ToolPart } from "../../types/index.js";
 import { defineInstaller } from "../define.js";
 
 type App = Pick<InstallerSpec, "id" | "title" | "about" | "category"> &
-  Pick<ToolPart, "packages" | "paths" | "store" | "page">;
+  Pick<ToolPart, "packages" | "paths" | "store" | "page" | "closeFirst" | "uninstallKey">;
 
 /**
  * Popular apps, the most installed ones of each group first. They need nothing but a package
@@ -53,6 +53,7 @@ const APPS: readonly App[] = [
     },
     paths: ["/Applications/Microsoft Edge.app"],
     page: "https://www.microsoft.com/edge",
+    uninstallKey: "Microsoft Edge",
   },
   {
     id: "zen-browser",
@@ -395,6 +396,8 @@ const APPS: readonly App[] = [
       pacman: "obs-studio",
     },
     paths: ["/Applications/OBS.app"],
+    // Its virtual camera is loaded by every program that looked for a camera.
+    closeFirst: () => "C:\\Program Files\\obs-studio",
     page: "https://obsproject.com/",
   },
   {

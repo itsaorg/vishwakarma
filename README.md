@@ -1,6 +1,6 @@
 # @itsaorg/vishwakarma
 
-[![CI](https://github.com/itsaorg/vishwakarma/actions/workflows/ci.yml/badge.svg)](https://github.com/itsaorg/vishwakarma/actions/workflows/ci.yml)
+[![CI](https://github.com/itsaorg/vishwakarma/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/itsaorg/vishwakarma/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-26-brightgreen.svg)](https://nodejs.org/)
 
