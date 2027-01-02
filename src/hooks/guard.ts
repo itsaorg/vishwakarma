@@ -29,10 +29,41 @@ function guardCommit(context: CliContext, root: string, branches: string[]): voi
   throw blocked(`Do not commit to ${branch} directly. Start a branch: vk gf:feature:start <name>`);
 }
 
+/** What Git tells the hook about a push: the local name and commit, then those of the remote. */
+const refsOf = (pushed: string): string[][] =>
+  pushed
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/))
+    .filter((words) => words.length >= 4);
+
+/**
+ * Whether a push brings nothing that still has to be checked: it only deletes, or it only adds
+ * tags to commits that are on the main branch of the remote already.
+ */
+export function isChecked(
+  context: CliContext,
+  root: string,
+  config: VkConfig | null,
+  pushed: string,
+): boolean {
+  const refs = refsOf(pushed);
+  const vcs = createGit(context, root);
+  const main = config?.gitFlow.branches.main ?? "main";
+  return (
+    refs.length > 0 &&
+    refs.every(
+      ([, localSha = "", remoteRef = ""]) =>
+        isZero(localSha) ||
+        (remoteRef.startsWith("refs/tags/") &&
+          vcs.hasRemoteBranch(main) &&
+          vcs.contains(vcs.remoteBranch(main), localSha)),
+    )
+  );
+}
+
 /** Refuses a push that changes or deletes a protected branch. Creating one is fine. */
-function guardPush(context: CliContext, branches: string[]): void {
-  for (const line of context.stdin().split("\n")) {
-    const [, localSha, remoteRef = "", remoteSha] = line.trim().split(/\s+/);
+function guardPush(context: CliContext, branches: string[], pushed: string): void {
+  for (const [, localSha, remoteRef = "", remoteSha] of refsOf(pushed)) {
     if (localSha && localSha === context.env[FLOW_ENV]) {
       continue;
     }
@@ -49,11 +80,12 @@ export function guard(
   context: CliContext,
   root: string,
   config: VkConfig | null,
+  pushed: string,
 ): void {
   const { main = "main", develop = "develop" } = config?.gitFlow.branches ?? {};
   if (hook === "pre-commit") {
     guardCommit(context, root, [main, develop]);
   } else if (hook === "pre-push") {
-    guardPush(context, [main, develop]);
+    guardPush(context, [main, develop], pushed);
   }
 }

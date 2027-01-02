@@ -216,6 +216,15 @@ describe("gh:issue:create and gh:comment:create", () => {
     expect(data).toMatchObject({ number: 12, name: "12-add-a-login", labels: ["a", "b"] });
     expect(writes[0]).toMatch(/--label a --label b --assignee ana --milestone v1$/);
     expect((await vk([...args, "--dry-run"], server, files)).writes).toEqual([]);
+    const startOf = async (title: string, ...more: string[]): Promise<unknown> => {
+      const answer = ["gh:issue:create", "--title", title, ...BODY, ...more, "--yes"];
+      return (await vk(answer, server, files)).data.start;
+    };
+    expect(await startOf("✨ FR: Add a login")).toBe("vk gf:feature:start 12-add-a-login");
+    expect(await startOf("🐛 BUG: No login")).toBe("vk gf:bugfix:start 12-no-login");
+    expect(await startOf("No login", "--label", "✨ type:bug")).toBe(
+      "vk gf:bugfix:start 12-no-login",
+    );
     const odd = await vk([...args, "--yes"], () => text("done"), files);
     expect(odd.data.error?.message).toMatch(/did not say/);
   });

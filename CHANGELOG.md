@@ -1,12 +1,35 @@
 # @itsaorg/vishwakarma
 
+## 0.7.0
+
+### ✨ Minor Changes
+
+- 519e84f: ✨ Finish a hotfix or a release in one go
+
+  - [✨ Added](#-added)
+  - [🔧 Changed](#-changed)
+  - [🐛 Fixed](#-fixed)
+
+  #### ✨ Added
+  - ✨ A hotfix also goes into every open release branch, or `vk` says which one still needs it
+  - ✨ When `develop` takes only pull requests, `finish` and `gh:pr:review:merge` open the one for the way back, wait for its checks and merge it
+  - ✨ The plan of both commands names the tag, the workflow that it starts, and the way back into `develop`
+
+  #### 🔧 Changed
+  - 🔧 `gh:issue:create` suggests `gf:bugfix:start` for a bug
+  - 🔧 A release or hotfix without an issue gives a warning
+  - 🔧 The commands of the `pre-push` hook do not run for a deleted branch, or for a tag on a commit that is on `main` already
+
+  #### 🐛 Fixed
+  - 🐛 `changeset:version` changes only the versions and dependency ranges of your own packages in `package-lock.json`
+
 ## 0.6.0
 
 ### ✨ Minor Changes
 
 - e3b153f: 📋 List every command for other programs
 
-  - [✨ Added](#-added)
+  - [✨ Added](#-added-1)
 
   #### ✨ Added
   - ✨ `vk commands` lists every command. With `--json` it has the arguments and options too
@@ -28,7 +51,7 @@
 
 - 70d2f7e: 📥 Clone a repo with vk
 
-  - [✨ Added](#-added-1)
+  - [✨ Added](#-added-2)
 
   #### ✨ Added
   - ✨ `vk vcs clone acme/app` clones a repo, starts on `develop`, and sets up the commit template and the hooks
@@ -37,7 +60,7 @@
 
 - 3994f89: 👉 Guide typed Git commands to their vk version
 
-  - [✨ Added](#-added-2)
+  - [✨ Added](#-added-3)
   - [📌 Good to know](#-good-to-know-1)
 
   #### ✨ Added
@@ -49,7 +72,7 @@
 
 - 3b00ce6: 🏹 Install Barbarik with the other tools
 
-  - [✨ Added](#-added-3)
+  - [✨ Added](#-added-4)
   - [📌 Good to know](#-good-to-know-2)
 
   #### ✨ Added
@@ -62,7 +85,7 @@
 
 - 0020ded: 🧩 Put Git and GitHub behind two ports
 
-  - [🔧 Changed](#-changed)
+  - [🔧 Changed](#-changed-1)
   - [📌 Good to know](#-good-to-know-3)
 
   #### 🔧 Changed
@@ -77,7 +100,7 @@
 
 - d2bf42a: ✨ Let a claim end when its agent is gone
 
-  - [✨ Added](#-added-4)
+  - [✨ Added](#-added-5)
   - [📌 Good to know](#-good-to-know-4)
 
   #### ✨ Added
@@ -92,7 +115,7 @@
 
 - 78c00d0: ✨ List issues and pull requests by person
 
-  - [✨ Added](#-added-5)
+  - [✨ Added](#-added-6)
 
   #### ✨ Added
   - ✨ `vk gh:pr:list` lists the open pull requests, with `--assignee`, `--author` and `--reviewer`. It shows the checks, the review and conflicts of each one
@@ -101,7 +124,7 @@
 
 - adca393: ✨ Check and open the sign-ins of the tools
 
-  - [✨ Added](#-added-6)
+  - [✨ Added](#-added-7)
 
   #### ✨ Added
   - ✨ `vk machine signin` shows whether the GitHub CLI, Claude Code, Antigravity and Grok Build are signed in, and opens the sign-in of each one that is not
@@ -110,8 +133,8 @@
 
 - 4418fd0: ✨ Show what each command does
 
-  - [✨ Added](#-added-7)
-  - [🔧 Changed](#-changed-1)
+  - [✨ Added](#-added-8)
+  - [🔧 Changed](#-changed-2)
 
   #### ✨ Added
   - ✨ In a terminal, each command shows a box, its steps, and a closing box with the result and the time
@@ -126,7 +149,7 @@
 
 - 99a89a7: 🩹 Give a card back when a claim fails halfway
 
-  - [🐛 Fixed](#-fixed)
+  - [🐛 Fixed](#-fixed-1)
 
   #### 🐛 Fixed
   - 🐛 `vk gh:issue:claim` undoes its comment and the board status when GitHub fails in the middle
@@ -134,14 +157,14 @@
 
 - df42732: 🩹 Leave no branch behind when a worktree cannot be made
 
-  - [🐛 Fixed](#-fixed-1)
+  - [🐛 Fixed](#-fixed-2)
 
   #### 🐛 Fixed
   - 🐛 `vk gf:<type>:start --worktree` removes the new branch when its folder cannot be made, so the same command works on the second try
 
 - 2730630: 🩹 Clear a lock that a killed process left on the local board
 
-  - [🐛 Fixed](#-fixed-2)
+  - [🐛 Fixed](#-fixed-3)
 
   #### 🐛 Fixed
   - 🐛 A `.agents/tasks.json.lock` whose process is gone, or that is over a minute old, no longer blocks `claim` and `move`
@@ -149,7 +172,7 @@
 
 - 1d0a17f: 🩹 Share one local board between the worktrees of a repo
 
-  - [🐛 Fixed](#-fixed-3)
+  - [🐛 Fixed](#-fixed-4)
 
   #### 🐛 Fixed
   - 🐛 Every worktree reads and changes the `.agents/tasks.json` of the main checkout, so two agents can no longer claim the same card
@@ -160,14 +183,14 @@
 
 - 5192dd6: 📦 Accept a main from another package
 
-  - [🐛 Fixed](#-fixed-4)
+  - [🐛 Fixed](#-fixed-5)
 
   #### 🐛 Fixed
   - 📦 `vk npm:pack:smoke` accepts a `main` that names a file of a dependency, such as `expo-router/entry` in Expo apps. A missing file of the package itself still fails
 
 - 923e49d: 🃏 Read every rule in dependabot.yml
 
-  - [🐛 Fixed](#-fixed-5)
+  - [🐛 Fixed](#-fixed-6)
 
   #### 🐛 Fixed
   - 🃏 `vk npm:deps:outdated` and `vk gf:release:start` understand wildcards in `.github/dependabot.yml`, such as `expo-*` and `@react-native/*`
@@ -180,8 +203,8 @@
 
 - 37a8899: 🧩 Gaps found while moving a repo to vk
 
-  - [✨ Added](#-added-8)
-  - [🐛 Fixed](#-fixed-6)
+  - [✨ Added](#-added-9)
+  - [🐛 Fixed](#-fixed-7)
 
   #### ✨ Added
   - 🏷️ `vk npm:deprecate:reservation` marks the placeholder versions `0.0.0` and `0.0.0-stage` on npm as deprecated. It refuses a version that is still `latest`.
@@ -192,8 +215,8 @@
 
 - 172f996: 📁 vk keeps its files in .vishwakarma
 
-  - [✨ Added](#-added-9)
-  - [🔧 Changed](#-changed-2)
+  - [✨ Added](#-added-10)
+  - [🔧 Changed](#-changed-3)
   - [🗑️ Removed](#️-removed)
   - [📌 Good to know](#-good-to-know-5)
   - [🔁 How it works](#-how-it-works)
@@ -228,7 +251,7 @@
 
 - 4090814: ✨ List and read board cards
 
-  - [✨ Added](#-added-10)
+  - [✨ Added](#-added-11)
   - [📌 Good to know](#-good-to-know-6)
 
   #### ✨ Added
@@ -241,7 +264,7 @@
 
 - 17eac3c: ✨ Show the hardware profile on its own
 
-  - [✨ Added](#-added-11)
+  - [✨ Added](#-added-12)
   - [📌 Good to know](#-good-to-know-7)
 
   #### ✨ Added
@@ -252,7 +275,7 @@
 
 - 6270714: ✨ Create issues from files
 
-  - [✨ Added](#-added-12)
+  - [✨ Added](#-added-13)
   - [📌 Good to know](#-good-to-know-8)
 
   #### ✨ Added
@@ -267,8 +290,8 @@
 
 - 0d068ae: 🚀 Prettified GitHub Release pages
 
-  - [✨ Added](#-added-13)
-  - [🔧 Changed](#-changed-3)
+  - [✨ Added](#-added-14)
+  - [🔧 Changed](#-changed-4)
   - [📌 Good to know](#-good-to-know-9)
   - [🔁 How it works](#-how-it-works-1)
 
@@ -296,9 +319,9 @@
 
 - e5fae11: 🎨 Prettified changesets and changelog
 
-  - [✨ Added](#-added-14)
-  - [🔧 Changed](#-changed-4)
-  - [🐛 Fixed](#-fixed-7)
+  - [✨ Added](#-added-15)
+  - [🔧 Changed](#-changed-5)
+  - [🐛 Fixed](#-fixed-8)
   - [📌 Good to know](#-good-to-know-10)
   - [🔁 How it works](#-how-it-works-2)
 
@@ -330,7 +353,7 @@
 
 - 2b3e244: 🩹 A whole release without help
 
-  - [🐛 Fixed](#-fixed-8)
+  - [🐛 Fixed](#-fixed-9)
   - [🔒 Stricter guard](#-stricter-guard)
   - [🔁 How it works](#-how-it-works-3)
 

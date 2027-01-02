@@ -4,16 +4,27 @@
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { FLOW_ENV } from "../hooks/guard.js";
 import { assertMergeable } from "../code-host/pulls.js";
 import type { CodeHost } from "../code-host/code-host.js";
-import type { CommandResult, FlowBranch, FlowContext, MergeRequest } from "../types/index.js";
+import type {
+  CommandResult,
+  FlowBranch,
+  FlowContext,
+  FlowType,
+  MergeRequest,
+} from "../types/index.js";
 import type { VersionControl } from "../vcs/version-control.js";
 import { assertChangesets } from "./changeset.js";
 import { issueOf } from "./issue.js";
+import { backmerge } from "./backmerge.js";
 import { assertClean } from "./repo.js";
+import { tagWorkflows } from "./tag-workflows.js";
+
+const isTagged = (type: FlowType): boolean => type === "release" || type === "hotfix";
 
 /** The commit that is checked out. */
 function headOf(vcs: VersionControl): string {
@@ -44,13 +55,14 @@ function advance({ vcs }: FlowContext, branch: string, commit: string): void {
 
 /**
  * Merges a commit with a merge commit, in a throwaway checkout, so it works from any
- * worktree. With a remote the result is pushed, otherwise the local branch moves.
+ * worktree. With a remote the result is pushed, otherwise the local branch moves. False when the
+ * remote, or a hook, refused the push.
  */
-function mergeInto(flow: FlowContext, target: string, source: string, message: string): void {
+function mergeInto(flow: FlowContext, target: string, source: string, message: string): boolean {
   const { hasRemote, cli, vcs } = flow;
   const base = hasRemote ? vcs.remoteBranch(target) : target;
   if (vcs.contains(base, source)) {
-    return;
+    return true;
   }
   const holder = vcs.worktrees().find((item) => item.branch === target);
   if (!hasRemote && holder) {
@@ -63,7 +75,7 @@ function mergeInto(flow: FlowContext, target: string, source: string, message: s
     const checkout = vcs.at(folder);
     if (!checkout.merge(source, message)) {
       throw new CliError(
-        `${source} does not merge into ${target} cleanly. Merge it by hand, then run this again.`,
+        `${source} does not merge into ${target} cleanly. Merge it on a branch from ${target}, open a pull request for it, then run this again.`,
         ExitCode.blocked,
       );
     }
@@ -73,20 +85,14 @@ function mergeInto(flow: FlowContext, target: string, source: string, message: s
       try {
         vcs.pushCommit(commit, target);
       } catch {
-        throw new CliError(
-          `The merge into ${target} was not pushed: a hook stopped it, or origin refused it. ${
-            target === flow.config.branches.develop
-              ? "Run vk gf:release:backmerge"
-              : "Open a pull request for it"
-          }, then run this again.`,
-          ExitCode.blocked,
-        );
+        return false;
       } finally {
         Reflect.deleteProperty(cli.env, FLOW_ENV);
       }
     } else {
       advance(flow, target, commit);
     }
+    return true;
   } finally {
     vcs.dropWorktree(folder);
     rmSync(parent, { recursive: true, force: true });
@@ -149,6 +155,72 @@ function tagRelease({ vcs, hasRemote }: FlowContext, tag: string, commit: string
   }
 }
 
+/** Brings a release back into develop: directly, or with a pull request where that is the rule. */
+async function mergeBack(
+  flow: FlowContext,
+  tag: string,
+  confirm: Confirm,
+  { admin = false }: MergeRequest,
+): Promise<string[]> {
+  const { develop } = flow.config.branches;
+  if (mergeInto(flow, develop, tag, `Merge tag '${tag}' into ${develop}`)) {
+    return [];
+  }
+  if (!flow.host) {
+    throw new CliError(
+      `The merge into ${develop} was not pushed: a hook stopped it, or origin refused it. Open a pull request for it, then run this again.`,
+      ExitCode.blocked,
+    );
+  }
+  flow.cli.progress?.(`${develop} takes no direct push, so ${tag} goes there with a pull request.`);
+  const sure = { ...flow, options: { ...flow.options, yes: true } };
+  const { text } = await backmerge(sure, { merge: true, admin }, confirm);
+  flow.vcs.fetch();
+  return text;
+}
+
+/** The release branches that somebody works on now. */
+const openReleases = ({ vcs, config, hasRemote }: FlowContext): string[] =>
+  hasRemote ? vcs.remoteBranches(config.prefixes.release) : [];
+
+/** Gives a hotfix to the releases that are on their way. Returns what a person has to do. */
+function mergeIntoReleases(flow: FlowContext, tag: string): string[] {
+  return openReleases(flow).flatMap((release) => {
+    try {
+      if (mergeInto(flow, release, tag, `Merge tag '${tag}' into ${release}`)) {
+        return [];
+      }
+    } catch {
+      // A release that has its version already changed the same lines. That is the normal case.
+    }
+    return [`${release} does not have ${tag} yet. Merge ${tag} into it before you publish it.`];
+  });
+}
+
+/** What finishing a branch does, in order. */
+export function finishPlan(flow: FlowContext, item: FlowBranch, request: MergeRequest): string[] {
+  const { root, config, hasRemote, host } = flow;
+  const { branch, target, type, name } = item;
+  const { develop } = config.branches;
+  const workflows = hasRemote ? tagWorkflows(root) : [];
+  const starts = workflows.length > 0 ? `, which starts ${workflows.join(" and ")}` : "";
+  const issue = host ? issueOf(flow, item) : null;
+  return [
+    host && !request.merge
+      ? `check that the pull request to ${target} is merged`
+      : `merge ${host ? "the pull request " : ""}into ${target}`,
+    ...(isTagged(type)
+      ? [
+          `${hasRemote ? "push the tag" : "tag"} ${config.tagPrefix}${name}${starts}`,
+          `merge ${target} back into ${develop}`,
+        ]
+      : []),
+    ...(type === "hotfix" ? openReleases(flow).map((release) => `merge it into ${release}`) : []),
+    ...(issue === null ? [] : [`close issue #${String(issue)}`]),
+    `delete ${branch}${hasRemote ? " here and on origin" : ""}`,
+  ];
+}
+
 /** Closes the issue. GitHub only does that for a merge into the default branch. */
 function closeIssue(host: CodeHost, issue: number): string[] {
   try {
@@ -196,13 +268,13 @@ function removeBranch(flow: FlowContext, { branch, target }: FlowBranch): string
 export async function finishBranch(
   flow: FlowContext,
   item: FlowBranch,
-  confirm: (message: string) => Promise<boolean>,
+  confirm: Confirm,
   request: MergeRequest = {},
 ): Promise<CommandResult> {
   const { cli, options, config, hasRemote, host, vcs } = flow;
   const { branch, target, type, name } = item;
   const { develop } = config.branches;
-  const tag = type === "release" || type === "hotfix" ? config.tagPrefix + name : null;
+  const tag = isTagged(type) ? config.tagPrefix + name : null;
   if (!vcs.hasBranch(branch)) {
     throw new CliError(`There is no local branch ${branch}.`);
   }
@@ -211,14 +283,7 @@ export async function finishBranch(
     assertClean(flow, holder.path);
   }
   const issue = host ? issueOf(flow, item) : null;
-  const plan = [
-    host && !request.merge
-      ? `check that the pull request to ${target} is merged`
-      : `merge ${host ? "the pull request " : ""}into ${target}`,
-    ...(tag ? [`tag ${tag}`, `merge ${target} back into ${develop}`] : []),
-    ...(issue === null ? [] : [`close issue #${String(issue)}`]),
-    `delete ${branch}${hasRemote ? " here and on origin" : ""}`,
-  ];
+  const plan = finishPlan(flow, item, request);
   if (options.dryRun) {
     return {
       data: { branch, target, tag, plan, dryRun: true },
@@ -241,15 +306,22 @@ export async function finishBranch(
     if (hasRemote) {
       vcs.fetch();
     }
-    mergeInto(flow, target, branch, `Merge branch '${branch}' into ${target}`);
+    if (!mergeInto(flow, target, branch, `Merge branch '${branch}' into ${target}`)) {
+      throw new CliError(
+        `The merge into ${target} was not pushed: a hook stopped it, or origin refused it. Open a pull request for it, then run this again.`,
+        ExitCode.blocked,
+      );
+    }
     const merged = hasRemote ? vcs.remoteBranch(target) : target;
     commit = vcs.resolve(merged) ?? merged;
   }
+  const done: string[] = [];
+  const warnings: string[] = [];
   if (tag) {
     tagRelease(flow, tag, commit);
-    mergeInto(flow, develop, tag, `Merge tag '${tag}' into ${develop}`);
+    done.push(...(await mergeBack(flow, tag, confirm, request)));
+    warnings.push(...(type === "hotfix" ? mergeIntoReleases(flow, tag) : []));
   }
-  const warnings: string[] = [];
   const local = [...new Set([target, develop])].filter((shared) => vcs.hasBranch(shared));
   for (const shared of hasRemote ? local : []) {
     try {
@@ -264,7 +336,7 @@ export async function finishBranch(
   const notes = removeBranch(flow, item);
   return {
     data: { branch, target, tag, plan, dryRun: false },
-    text: [`Finished ${branch}${tag ? ` as ${tag}` : ""}.`, ...notes],
+    text: [...done, `Finished ${branch}${tag ? ` as ${tag}` : ""}.`, ...notes],
     warnings,
   };
 }

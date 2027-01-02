@@ -35,6 +35,11 @@ export function slugify(title: string): string {
   return slug;
 }
 
+/** Whether an issue is about something broken, by its title or its labels. */
+const isBug = (title: string, labels: string[]): boolean =>
+  /^[^\p{L}\p{N}]*(?:bug|fix|hotfix)\s*:/iu.test(title) ||
+  labels.some((label) => /\bbug\b/i.test(label));
+
 /** `vk gh:issue:create` */
 export function issueCreate(
   { title, bodyFile, label = [], assignee = [], milestone }: IssueRequest,
@@ -55,9 +60,16 @@ export function issueCreate(
       milestone,
     });
     const name = `${String(number)}-${slugify(title)}`;
+    const bug = isBug(title, label);
+    const start = `vk gf:${bug ? "bugfix" : "feature"}:start ${name}`;
+    const urgent = `vk gf:hotfix:start <version> --issue ${String(number)}`;
     return {
-      data: { number, url, name },
-      text: [url, `Start with: vk gf:feature:start ${name}`],
+      data: { number, url, name, start },
+      text: [
+        url,
+        `Start with: ${start}`,
+        ...(bug ? [`Or, when a released version needs it now: ${urgent}`] : []),
+      ],
     };
   });
 }
