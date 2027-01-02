@@ -2029,13 +2029,15 @@ vk deploy:init [options]
 
 | Takes | Needed | What it is |
 | --- | --- | --- |
-| `--provider <id>` | No | Deployment provider, such as cloudflare-workers |
+| `--provider <id>` | No | Deployment provider, such as cloudflare-workers or digitalocean-app-platform |
 | `--name <name>` | No | Target name in vk.json |
 | `--config <path>` | No | Path to the provider config file, relative to the repo root |
+| `--context <name>` | No | Provider CLI account context, such as a doctl auth context |
 
 ```bash
 vk deploy:init --dry-run
 vk deploy:init --yes --json
+vk deploy:init --provider digitalocean-app-platform --context work --yes --json
 ```
 
 ### vk deploy:list
@@ -2052,10 +2054,12 @@ vk deploy:list [target] [options]
 | --- | --- | --- |
 | `target` | No | Target name from vk.json. Without it: every target |
 | `--env <name>` | No | Only this environment |
+| `--context <name>` | No | Provider CLI account context, such as a doctl auth context |
 
 ```bash
 vk deploy:list
 vk deploy:list --env production --json
+vk deploy:list web --context personal --json
 ```
 
 ### vk deploy:logs
@@ -2072,10 +2076,12 @@ vk deploy:logs [target] [options]
 | --- | --- | --- |
 | `target` | No | Target name from vk.json. Can be left out when there is only one |
 | `--env <name>` | No | Environment name |
+| `--context <name>` | No | Provider CLI account context, such as a doctl auth context |
 | `--limit <n>` | No | Maximum number of log entries to show. Without it: `50` |
 | `--seconds <n>` | No | How many seconds to listen for live logs. Without it: `5` |
 
 ```bash
 vk deploy:logs
 vk deploy:logs api --env production --limit 20 --seconds 5 --json
+vk deploy:logs web --context work --limit 20 --json
 ```

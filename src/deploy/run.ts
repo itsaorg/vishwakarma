@@ -113,6 +113,38 @@ function describeFailure(
   return detail || `${provider.command} exited with code ${String(result.code)}.`;
 }
 
+/** Resolves a target's app name to a provider app id when the provider requires it. */
+function resolveTarget(
+  context: CliContext,
+  root: string,
+  provider: DeployProvider,
+  target: DeployTarget,
+): { target: DeployTarget; error: string | null } {
+  if (!provider.resolveAppCommand || !provider.parseAppId) {
+    return { target, error: null };
+  }
+  const command = provider.resolveAppCommand(target);
+  if (!command) {
+    return { target, error: null };
+  }
+  const result = runProviderCommand(context, root, command);
+  if (result.code !== 0) {
+    return {
+      target,
+      error: describeFailure(context, root, provider, result, READ_TIMEOUT_MS),
+    };
+  }
+  try {
+    const app = provider.parseAppId(result.stdout, target);
+    return { target: { ...target, app }, error: null };
+  } catch (error) {
+    if (error instanceof CliError) {
+      return { target, error: error.message };
+    }
+    throw error;
+  }
+}
+
 /** Reads versions (and active traffic percentages when supported) for one environment. */
 export function readEnvironmentStatus(
   context: CliContext,
@@ -121,10 +153,19 @@ export function readEnvironmentStatus(
   target: DeployTarget,
   environment?: string,
 ): DeployEnvironmentStatus {
+  const resolved = resolveTarget(context, root, provider, target);
+  if (resolved.error !== null) {
+    return {
+      environment: environment ?? null,
+      app: target.app,
+      versions: [],
+      error: resolved.error,
+    };
+  }
   const versionResult = runProviderCommand(
     context,
     root,
-    provider.versionsCommand(target, environment),
+    provider.versionsCommand(resolved.target, environment),
   );
   if (versionResult.code !== 0) {
     return {
@@ -152,7 +193,7 @@ export function readEnvironmentStatus(
     const deployResult = runProviderCommand(
       context,
       root,
-      provider.deploymentsCommand(target, environment),
+      provider.deploymentsCommand(resolved.target, environment),
     );
     if (deployResult.code === 0) {
       const active = provider.parseDeployments(deployResult.stdout);
@@ -189,11 +230,15 @@ export function readTargetLogs(
   target: DeployTarget,
   options: { environment?: string | undefined; limit: number; seconds: number },
 ): DeployLogEntry[] {
+  const resolved = resolveTarget(context, root, provider, target);
+  if (resolved.error !== null) {
+    throw new CliError(resolved.error);
+  }
   const timeoutMs = options.seconds * 1000;
   const result = runProviderCommand(
     context,
     root,
-    provider.logsCommand(target, {
+    provider.logsCommand(resolved.target, {
       environment: options.environment,
       limit: options.limit,
     }),

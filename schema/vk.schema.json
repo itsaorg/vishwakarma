@@ -241,7 +241,7 @@
         "properties": {
           "provider": {
             "type": "string",
-            "enum": ["cloudflare-workers"],
+            "enum": ["cloudflare-workers", "digitalocean-app-platform"],
             "description": "Deployment provider that runs this target."
           },
           "app": {
@@ -255,6 +255,12 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^[a-zA-Z0-9._ ][a-zA-Z0-9._ /-]*$"
+          },
+          "context": {
+            "description": "Provider CLI account context, such as a doctl auth context.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
           },
           "environments": {
             "default": [],
