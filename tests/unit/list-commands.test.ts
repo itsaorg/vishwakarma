@@ -19,7 +19,7 @@ const FLOWS = ["feature", "bugfix", "hotfix", "release", "support"];
 const CHANGES = [
   ...FLOWS.flatMap((type) => ["start", "publish", "finish"].map((step) => `gf:${type}:${step}`)),
   ...["gf:release:backmerge", "alias remove", "vcs clone", "guide on", "guide off"],
-  ...["machine install", "machine update", "config init", "config migrate"],
+  ...["machine install", "machine update", "machine uninstall", "config init", "config migrate"],
   ...["setup", "check", "build", "test", "run", "clean", "hook install", "hook run"],
   ...["git:setup", "git:commit", "git:pull", "git:switch", "git:sync:base", "git:upstream:set"],
   ...["git:tag:version", "gh:codeowners", "gh:project:init", "gh:label:sync", "gh:issue:claim"],

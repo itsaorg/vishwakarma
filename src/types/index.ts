@@ -209,6 +209,8 @@ export interface PackageManager {
   accepts: (name: string) => boolean;
   install: (name: string) => [string, ...string[]];
   update: (name: string) => [string, ...string[]];
+  /** Removes only this package, and refuses when other packages need it. */
+  remove: (name: string) => [string, ...string[]];
   /** Succeeds with some output when this manager installed the package. */
   query: (name: string) => [string, ...string[]];
   /** Commands that list every installed package at once, and how to read each. */
@@ -222,7 +224,7 @@ export interface PackageManager {
 /** The name of one tool in each package manager that has it. */
 export type PackageNames = Partial<Record<PackageManagerId, string>>;
 
-/** The command that installs or updates a package. */
+/** The command that installs, updates or removes a package. */
 export interface PackagePlan {
   manager: PackageManagerId;
   name: string;
@@ -371,7 +373,8 @@ export interface InstallContext {
 /** What happened to one program. */
 export interface PartResult {
   name: string;
-  status: "present" | "missing" | "installed" | "updated" | "planned" | "manual" | "failed";
+  status:
+    "present" | "missing" | "installed" | "updated" | "removed" | "planned" | "manual" | "failed";
   detail: string;
 }
 
@@ -418,6 +421,8 @@ export interface InventoryItem extends Omit<PartState, "name"> {
   kind: "tool" | "app";
   /** Whether vk can install it here. Otherwise its page has to do. */
   canInstall: boolean;
+  /** Whether vk can remove it. Only what a package manager reports, and nothing that vk needs. */
+  canUninstall: boolean;
   page: string;
   parts: PartState[];
 }

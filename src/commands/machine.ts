@@ -18,10 +18,11 @@ import type {
 } from "../types/index.js";
 import { findRepoRoot } from "../util/repo-root.js";
 
-const MARKS: Record<InstallerResult["status"], string> = {
+export const MARKS: Record<InstallerResult["status"], string> = {
   present: "✅",
   installed: "✅",
   updated: "✅",
+  removed: "🗑️ ",
   planned: "➡️ ",
   missing: "➖",
   skipped: "➖",
