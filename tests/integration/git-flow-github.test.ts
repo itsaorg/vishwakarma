@@ -46,6 +46,11 @@ describe("issues", () => {
     git(root, "switch", "-q", "develop");
     git(root, "branch", "-D", "release/1.0.0");
     expect(git(root, "config", "--local", "--list")).not.toMatch(/vk-issue/);
+    const hotfix = ["gf:hotfix:start", "1.0.1", "--dry-run"];
+    expect((await vk(hotfix)).data.warnings).toEqual([
+      "hotfix/1.0.1 has no issue. Name it with --issue <number>, or pass --no-issue.",
+    ]);
+    expect((await vk([...hotfix, "--no-issue"])).data.warnings).toEqual([]);
     gh["issue view"] = { code: 1 };
     expect((await vk(["gf:feature:start", "2-factor"])).code).toBe(1);
     expect((await vk(["gf:feature:start", "2-factor", "--no-issue"])).data.issue).toBeNull();

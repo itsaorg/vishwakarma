@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { tempTree } from "../helpers.js";
-import { git, setup } from "./git-repo.js";
+import { commit, git, setup } from "./git-repo.js";
 
 describe("hooks in a real repo", () => {
   it("writes hooks that block develop, keeps foreign ones, and works in Husky", async () => {
@@ -79,6 +79,28 @@ describe("hooks in a real repo", () => {
     const plain = setup("local");
     expect((await plain.vk(["hook", "install", "--yes"])).data.hooks).toHaveLength(2);
     expect((await plain.vk(["hook", "run", "commit-msg"])).code).toBe(0);
+  });
+
+  it("runs no check for a deletion, or for a tag on a commit of main", async () => {
+    const { root, vk } = setup("remote", { hooks: { "pre-push": ["check"] } });
+    const ran: string[] = [];
+    const main = git(root, "rev-parse", "main");
+    commit(root, "b");
+    const own = git(root, "rev-parse", "HEAD");
+    const zero = "0".repeat(40);
+    const push = async (...lines: string[]): Promise<number> => {
+      ran.length = 0;
+      const shell = (command: string): number => ran.push(command) && 0;
+      const stdin = (): string => `${lines.join("\n")}\n`;
+      expect((await vk(["hook", "run", "pre-push"], root, { shell, stdin })).code).toBe(0);
+      return ran.length;
+    };
+    const gone = `(delete) ${zero} refs/heads/feature/x ${main}`;
+    expect(await push(gone)).toBe(0);
+    expect(await push(gone, `refs/tags/v1 ${main} refs/tags/v1 ${zero}`)).toBe(0);
+    expect(await push(`refs/tags/v1 ${own} refs/tags/v1 ${zero}`)).toBe(1);
+    expect(await push(gone, `x ${own} refs/heads/feature/y ${zero}`)).toBe(1);
+    expect(await push("")).toBe(1);
   });
 
   it("guards pushes that change or delete a protected branch", async () => {

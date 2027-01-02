@@ -370,7 +370,11 @@ flowchart LR
 
 A release or hotfix also needs a version above the last tag. Before it is published, its changesets must be used up and `package.json` must have its version.
 
-`finish` merges a pull request only with `--merge`, always with a merge commit, and only when its checks passed and it has an approving review. `--allow-unapproved` is for people who work alone, and `--allow-no-checks` for repos without checks. When `develop` takes no direct push, `gf:release:backmerge` brings `main` back with a pull request.
+`finish` merges a pull request only with `--merge`, always with a merge commit, and only when its checks passed and it has an approving review. `--allow-unapproved` is for people who work alone, and `--allow-no-checks` for repos without checks. When `develop` takes no direct push, `finish` brings `main` back with a pull request: it opens one, waits for its checks and merges it. `gf:release:backmerge` does only this step.
+
+A hotfix also goes into every release branch that is open on GitHub. When the two changed the same lines, which is normal once the release has its new version, `finish` says so, and you merge the tag into the release yourself.
+
+`--dry-run` shows all of it first, such as `push the tag v1.1.1, which starts release.yml`.
 
 Without `--merge`, `finish` stops with exit code `2` until the pull request is merged. In a repo without GitHub it makes the merge commit itself.
 
@@ -420,7 +424,7 @@ It checks every file, label, milestone and field before it creates the first iss
 
 `gh:pr:list` shows the open pull requests of the repo, with their checks, review and conflicts. It takes `--assignee`, `--author` and `--reviewer`, and `@me` is the account that is signed in.
 
-`gh:issue:create` also prints a branch name for `gf:feature:start`. `gh:pr:checks` and `gh:run:watch` exit with `1` when something failed, so a script can wait for them.
+`gh:issue:create` also prints the command that starts the work: `gf:bugfix:start` for a bug, and `gf:feature:start` for the rest. `gh:pr:checks` and `gh:run:watch` exit with `1` when something failed, so a script can wait for them.
 
 ```mermaid
 flowchart LR
@@ -459,7 +463,7 @@ vk npm:release --yes
 vk npm:publish:worker --dry-run
 ```
 
-`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches, where it also updates `package-lock.json`. `npm:deps:outdated --strict` leaves out the updates that `.github/dependabot.yml` skips, wildcards such as `expo-*` included, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
+`changeset:add` works on feature, bugfix, hotfix and support branches, and `changeset:version` on release and hotfix branches, where it also brings the new version into `package-lock.json` and leaves the other lines alone. `npm:deps:outdated --strict` leaves out the updates that `.github/dependabot.yml` skips, wildcards such as `expo-*` included, and `gf:release:start` asks for the same unless you pass `--allow-outdated`.
 
 `changeset:add` writes the whole text for you: an emoji title, a table of contents, and a list for each of `--added`, `--changed`, `--fixed`, `--removed` and `--note`. `--diagram-file` adds a Mermaid diagram. Without options it asks for each part.
 

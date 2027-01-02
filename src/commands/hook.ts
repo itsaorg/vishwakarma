@@ -3,7 +3,7 @@
 
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
-import { guard } from "../hooks/guard.js";
+import { guard, isChecked } from "../hooks/guard.js";
 import { hookCommand, HOOKS, installHooks, neededHooks } from "../hooks/install.js";
 import { quoteArg } from "../tasks/quote.js";
 import { runCommands } from "../tasks/run.js";
@@ -57,8 +57,10 @@ export function hookRun(
   }
   const root = findRepoRoot(context.cwd);
   const { config, warnings } = loadConfig(root);
-  guard(hook, context, root, config);
-  const given = config?.hooks[hook] ?? [];
+  const pushed = hook === "pre-push" ? context.stdin() : "";
+  guard(hook, context, root, config, pushed);
+  const needsNothing = hook === "pre-push" && isChecked(context, root, config, pushed);
+  const given = needsNothing ? [] : (config?.hooks[hook] ?? []);
   const isMessage = hook === "commit-msg";
   if (isMessage && given.length > 0 && file === undefined) {
     throw new CliError("Pass the file with the commit message, as Git does.");
