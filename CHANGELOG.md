@@ -1,12 +1,63 @@
 # @itsaorg/vishwakarma
 
+## 0.10.0
+
+### ✨ Minor Changes
+
+- 6235ca9: 🗑️ Remove tools and apps
+
+  - [✨ Added](#-added)
+  - [📌 Good to know](#-good-to-know)
+
+  #### ✨ Added
+  - ✨ vk machine uninstall removes tools and apps with the package manager that installed them. It shows the exact commands first and asks
+  - ✨ vk machine list --json says with canUninstall what can be removed
+
+  #### 📌 Good to know
+  - 📌 Node.js, Git, vk and brk are never removed, and neither is anything that no package manager reports
+  - 📌 Files and settings of an app can stay behind
+
+- 2df9023: ✨ Show CPU, memory and GPU load with vk machine load
+
+  - [✨ Added](#-added-1)
+
+  #### ✨ Added
+  - ✨ `vk machine load` shows processor, memory and each graphics card, also with `--json`
+  - ✨ Windows reads GPU engine counters without administrator rights and `nvidia-smi` for memory and temperature
+  - ✨ Linux uses `nvidia-smi` or AMD `gpu_busy_percent`, and macOS uses `ioreg`
+  - ✨ Values that cannot be read stay `null` with a reason and are never guessed
+
+- 9d4a3ae: ✨ Work with several GitHub accounts
+
+  - [✨ Added](#-added-2)
+
+  #### ✨ Added
+  - ✨ `vk gh:account:list` shows the signed-in GitHub CLI accounts, also with `--json`, and never a token
+  - ✨ Commands that read GitHub (`info`, `gh:project:inspect`, `gh:issue:list`, `gh:issue:view`, `gh:org:audit`, `gh:pr:list`, `gh:pr:checks`, `gh:pr:dependabot list`, `gh:run:watch`, `gh:run:logs`, `gh:release:status`) take `--account <login>` without changing the active account of `gh`
+
+- b2d8a53: ✨ List all GitHub work with vk gh:work:list
+
+  - [✨ Added](#-added-3)
+
+  #### ✨ Added
+  - ✨ `vk gh:work:list` lists organizations, projects, repos, open issues and open pull requests of an account in pages, also with `--json` and `--account <login>`
+  - ✨ `--ignore <owner>` leaves out an organization or `owner/repo` before anything about it is requested from GitHub (apart from its name in `user/orgs` or its owner's repo list)
+  - ✨ Unreadable resources are reported in `unreadable` and as warnings without stopping the rest of the listing
+
+- b7853ef: 🏢 See the names of your organizations
+
+  - [✨ Added](#-added-4)
+
+  #### ✨ Added
+  - ✨ `vk gh:account:list --organizations` also lists the names of the organizations of each signed-in account, and asks GitHub for nothing else about them
+
 ## 0.9.1
 
 ### 🩹 Patch Changes
 
 - 3dbc3da: 🩹 Say when winget cannot update an app
 
-  - [✨ Added](#-added)
+  - [✨ Added](#-added-5)
   - [🐛 Fixed](#-fixed)
 
   #### ✨ Added
@@ -22,7 +73,7 @@
 
 - 4590609: ✨ Add Wrangler and doctl to the tools
 
-  - [✨ Added](#-added-1)
+  - [✨ Added](#-added-6)
 
   #### ✨ Added
   - ✨ wrangler and doctl installers under the cloud group (on request only)
@@ -56,7 +107,7 @@
 
 - bb4e614: ✨ Popular apps, and one list of everything with its updates
 
-  - [✨ Added](#-added-2)
+  - [✨ Added](#-added-7)
   - [🔧 Changed](#-changed-2)
 
   #### ✨ Added
@@ -73,7 +124,7 @@
 
 - 519e84f: ✨ Finish a hotfix or a release in one go
 
-  - [✨ Added](#-added-3)
+  - [✨ Added](#-added-8)
   - [🔧 Changed](#-changed-3)
   - [🐛 Fixed](#-fixed-2)
 
@@ -96,7 +147,7 @@
 
 - e3b153f: 📋 List every command for other programs
 
-  - [✨ Added](#-added-4)
+  - [✨ Added](#-added-9)
 
   #### ✨ Added
   - ✨ `vk commands` lists every command. With `--json` it has the arguments and options too
@@ -106,7 +157,7 @@
 
 - 7dcdc10: 📚 Guides for every step and every command
 
-  - [📌 Good to know](#-good-to-know)
+  - [📌 Good to know](#-good-to-know-1)
 
   #### 📌 Good to know
   - 🧭 A [step-by-step guide](https://github.com/itsaorg/vishwakarma/blob/main/docs/GUIDE.md) goes from an empty machine to a release
@@ -118,7 +169,7 @@
 
 - 70d2f7e: 📥 Clone a repo with vk
 
-  - [✨ Added](#-added-5)
+  - [✨ Added](#-added-10)
 
   #### ✨ Added
   - ✨ `vk vcs clone acme/app` clones a repo, starts on `develop`, and sets up the commit template and the hooks
@@ -127,8 +178,8 @@
 
 - 3994f89: 👉 Guide typed Git commands to their vk version
 
-  - [✨ Added](#-added-6)
-  - [📌 Good to know](#-good-to-know-1)
+  - [✨ Added](#-added-11)
+  - [📌 Good to know](#-good-to-know-2)
 
   #### ✨ Added
   - ✨ `vk guide on` shows the `vk` command when somebody types the `git` or `gh` one. It works in Bash, Zsh, PowerShell and Claude Code
@@ -139,8 +190,8 @@
 
 - 3b00ce6: 🏹 Install Barbarik with the other tools
 
-  - [✨ Added](#-added-7)
-  - [📌 Good to know](#-good-to-know-2)
+  - [✨ Added](#-added-12)
+  - [📌 Good to know](#-good-to-know-3)
 
   #### ✨ Added
   - ✨ `vk machine install` installs `barbarik` with the base set, and `vk machine update` updates it. CI leaves it out unless you name it
@@ -153,7 +204,7 @@
 - 0020ded: 🧩 Put Git and GitHub behind two ports
 
   - [🔧 Changed](#-changed-4)
-  - [📌 Good to know](#-good-to-know-3)
+  - [📌 Good to know](#-good-to-know-4)
 
   #### 🔧 Changed
   - 🔧 When a pull request or an issue cannot be opened, the message now has the reason from `gh`
@@ -167,8 +218,8 @@
 
 - d2bf42a: ✨ Let a claim end when its agent is gone
 
-  - [✨ Added](#-added-8)
-  - [📌 Good to know](#-good-to-know-4)
+  - [✨ Added](#-added-13)
+  - [📌 Good to know](#-good-to-know-5)
 
   #### ✨ Added
   - ✨ `vk gh:issue:claim --lease <minutes>` makes a claim that ends unless it is renewed
@@ -182,7 +233,7 @@
 
 - 78c00d0: ✨ List issues and pull requests by person
 
-  - [✨ Added](#-added-9)
+  - [✨ Added](#-added-14)
 
   #### ✨ Added
   - ✨ `vk gh:pr:list` lists the open pull requests, with `--assignee`, `--author` and `--reviewer`. It shows the checks, the review and conflicts of each one
@@ -191,7 +242,7 @@
 
 - adca393: ✨ Check and open the sign-ins of the tools
 
-  - [✨ Added](#-added-10)
+  - [✨ Added](#-added-15)
 
   #### ✨ Added
   - ✨ `vk machine signin` shows whether the GitHub CLI, Claude Code, Antigravity and Grok Build are signed in, and opens the sign-in of each one that is not
@@ -200,7 +251,7 @@
 
 - 4418fd0: ✨ Show what each command does
 
-  - [✨ Added](#-added-11)
+  - [✨ Added](#-added-16)
   - [🔧 Changed](#-changed-5)
 
   #### ✨ Added
@@ -270,7 +321,7 @@
 
 - 37a8899: 🧩 Gaps found while moving a repo to vk
 
-  - [✨ Added](#-added-12)
+  - [✨ Added](#-added-17)
   - [🐛 Fixed](#-fixed-9)
 
   #### ✨ Added
@@ -282,10 +333,10 @@
 
 - 172f996: 📁 vk keeps its files in .vishwakarma
 
-  - [✨ Added](#-added-13)
+  - [✨ Added](#-added-18)
   - [🔧 Changed](#-changed-6)
   - [🗑️ Removed](#️-removed)
-  - [📌 Good to know](#-good-to-know-5)
+  - [📌 Good to know](#-good-to-know-6)
   - [🔁 How it works](#-how-it-works)
 
   #### ✨ Added
@@ -318,8 +369,8 @@
 
 - 4090814: ✨ List and read board cards
 
-  - [✨ Added](#-added-14)
-  - [📌 Good to know](#-good-to-know-6)
+  - [✨ Added](#-added-19)
+  - [📌 Good to know](#-good-to-know-7)
 
   #### ✨ Added
   - ✨ `vk gh:issue:list` lists the open cards of every repo on the board, the most urgent first. Filter them with `--status`, `--role`, `--agent` and `--repo`
@@ -331,8 +382,8 @@
 
 - 17eac3c: ✨ Show the hardware profile on its own
 
-  - [✨ Added](#-added-15)
-  - [📌 Good to know](#-good-to-know-7)
+  - [✨ Added](#-added-20)
+  - [📌 Good to know](#-good-to-know-8)
 
   #### ✨ Added
   - ✨ `vk machine profile` prints CPU, RAM, GPUs, free disk space, model folders and the model tier
@@ -342,8 +393,8 @@
 
 - 6270714: ✨ Create issues from files
 
-  - [✨ Added](#-added-16)
-  - [📌 Good to know](#-good-to-know-8)
+  - [✨ Added](#-added-21)
+  - [📌 Good to know](#-good-to-know-9)
 
   #### ✨ Added
   - ✨ `vk gh:issue:seed --dir <folder>` creates one issue for each Markdown file, with labels, people, a milestone and board fields
@@ -357,9 +408,9 @@
 
 - 0d068ae: 🚀 Prettified GitHub Release pages
 
-  - [✨ Added](#-added-17)
+  - [✨ Added](#-added-22)
   - [🔧 Changed](#-changed-7)
-  - [📌 Good to know](#-good-to-know-9)
+  - [📌 Good to know](#-good-to-know-10)
   - [🔁 How it works](#-how-it-works-1)
 
   #### ✨ Added
@@ -386,10 +437,10 @@
 
 - e5fae11: 🎨 Prettified changesets and changelog
 
-  - [✨ Added](#-added-18)
+  - [✨ Added](#-added-23)
   - [🔧 Changed](#-changed-8)
   - [🐛 Fixed](#-fixed-10)
-  - [📌 Good to know](#-good-to-know-10)
+  - [📌 Good to know](#-good-to-know-11)
   - [🔁 How it works](#-how-it-works-2)
 
   #### ✨ Added
