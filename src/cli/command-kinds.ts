@@ -31,10 +31,14 @@ const LOOKS = new Set([
   "npm:pack:smoke",
   "changeset:status",
   "changeset:notes",
+  "deploy:list",
+  "deploy:logs",
+  "deploy:secret list",
 ]);
 
 /** Commands that ask a person for a password, or that run until somebody stops them. */
 const TERMINAL = new Set([
+  "deploy:secret set",
   "dev",
   "machine signin",
   "machine ssh",

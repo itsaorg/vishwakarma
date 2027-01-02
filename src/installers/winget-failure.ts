@@ -43,9 +43,11 @@ const unsigned = (code: number): number => code >>> 0;
 export const isNetworkFailure = (code: number | null): boolean =>
   code !== null && NETWORK.has(unsigned(code));
 
-/** The programs that run from a folder, such as `bash`. Empty when nobody can tell. */
+/** The programs that run from a folder, or that loaded a part of it. Empty when nobody can tell. */
 function programsIn(folder: string, { exec, cwd }: CliContext): string[] {
-  const script = `Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith('${folder.replaceAll("'", "''")}\\', 'OrdinalIgnoreCase') } | Select-Object -ExpandProperty Name -Unique`;
+  const inside = `'${folder.replaceAll("'", "''")}\\', 'OrdinalIgnoreCase'`;
+  // The parts of a program of somebody else are not readable, which is no reason to stop.
+  const script = `Get-Process | Where-Object { try { @($_.Path) + @($_.Modules.FileName) | Where-Object { $_ -and $_.StartsWith(${inside}) } } catch {} } | Select-Object -ExpandProperty Name -Unique`;
   const { code, stdout } = exec(
     "powershell.exe",
     ["-NoProfile", "-NonInteractive", "-Command", script],
@@ -60,7 +62,7 @@ function programsIn(folder: string, { exec, cwd }: CliContext): string[] {
 }
 
 /** Why the installer of a program stopped, when the program is one that must not be in use. */
-function whoUses(part: ToolPart, context: CliContext): string | null {
+function whoUses(part: ToolPart, context: CliContext, isCertain: boolean): string | null {
   const folder = part.closeFirst?.(findPart(part, context) ?? "");
   if (!folder) {
     return null;
@@ -68,7 +70,9 @@ function whoUses(part: ToolPart, context: CliContext): string | null {
   const programs = programsIn(folder, context);
   return programs.length > 0
     ? `These programs use it: ${programs.join(", ")}. Close them, and the terminals, editors and coding agents that started them, then try again.`
-    : "Its own installer stopped, most likely because an open program used it. Close terminals, editors and coding agents, then try again. The lines of winget above name its log.";
+    : isCertain
+      ? null
+      : "Its own installer stopped, most likely because an open program used it. Close terminals, editors and coding agents, then try again. The lines of winget above name its log.";
 }
 
 /** The newer version that winget still offers for a program, or null when there is none. */
@@ -88,7 +92,8 @@ export function offeredByWinget(part: ToolPart, { exec, cwd }: CliContext): stri
 export function explainWinget(part: ToolPart, code: number, context: CliContext): string | null {
   const key = unsigned(code);
   const reason =
-    (key === INSTALLER_STOPPED ? whoUses(part, context) : null) ??
-    (isNetworkFailure(key) ? NO_ANSWER : REASONS.get(key));
+    (key === INSTALLER_STOPPED || REASONS.get(key) === IN_USE
+      ? whoUses(part, context, key !== INSTALLER_STOPPED)
+      : null) ?? (isNetworkFailure(key) ? NO_ANSWER : REASONS.get(key));
   return reason ? `${reason} (winget exit code 0x${key.toString(16)})` : null;
 }

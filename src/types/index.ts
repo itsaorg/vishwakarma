@@ -372,6 +372,8 @@ export interface ToolPart {
   registry?: string;
   /** Its folder on Windows, when its installer stops while a program from there runs. */
   closeFirst?: (found: string) => string | null;
+  /** Its key in the list of installed apps of Windows, when Windows may refuse to remove it. */
+  uninstallKey?: string;
   /** Extra arguments for a first install with winget. */
   wingetArgs?: string[];
   release?: ReleaseAsset;
@@ -961,6 +963,154 @@ export interface Board {
   /** Lists the open cards, or the ones that are done. */
   list: (done: boolean, since?: string) => CardList;
   view: (card: number) => CardDetails;
+}
+
+/** The deployment providers `vk` can read. */
+export type DeployProviderId = "cloudflare-workers" | "digitalocean-app-platform";
+
+/** One deployment target configured in `vk.json`. */
+export interface DeployTarget {
+  provider: DeployProviderId;
+  app: string;
+  config?: string | undefined;
+  context?: string | undefined;
+  environments: string[];
+}
+
+/** A deployment target detected from a provider config file in a repo. */
+export interface DetectedDeployTarget {
+  name: string;
+  target: DeployTarget;
+}
+
+/** One deployed version of an app. */
+export interface DeployVersion {
+  id: string;
+  number: number | null;
+  createdAt: string | null;
+  author: string | null;
+  message: string | null;
+  tag: string | null;
+  active: boolean | null;
+  percentage: number | null;
+  source: string | null;
+}
+
+/** One log entry from a deployed app. */
+export interface DeployLogEntry {
+  timestamp: string | null;
+  level: string | null;
+  message: string;
+  outcome: string | null;
+}
+
+/** What one environment of a deployment target reports. */
+export interface DeployEnvironmentStatus {
+  environment: string | null;
+  app: string;
+  versions: DeployVersion[];
+  error: string | null;
+}
+
+/** What one deployment target reports in `vk deploy:list`. */
+export interface DeployTargetStatus {
+  name: string;
+  provider: DeployProviderId;
+  app: string;
+  config: string | null;
+  context: string | null;
+  environments: DeployEnvironmentStatus[];
+}
+
+/** How to inspect one deployment provider. Read-only: never deploys. */
+export interface DeployProvider {
+  id: DeployProviderId;
+  title: string;
+  /** The CLI command that proves this provider's tool is available. */
+  command: string;
+  /** Whether the provider accepts a CLI account context (such as `doctl --context`). */
+  supportsContext?: boolean;
+  /** Detects a target from a config file in `root`, or null when absent. */
+  detect: (root: string, configPath?: string) => DetectedDeployTarget | null;
+  /** Optional command that maps a target's app name to a provider app id. Returns null when not needed. */
+  resolveAppCommand?: (target: DeployTarget) => [string, ...string[]] | null;
+  /** Parses the output of `resolveAppCommand` into a provider app id. */
+  parseAppId?: (output: string, target: DeployTarget) => string;
+  /** Command that lists versions for a target (and optional environment). */
+  versionsCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** Parses the output of `versionsCommand`. */
+  parseVersions: (output: string) => DeployVersion[];
+  /** Optional command that lists active deployments with traffic splits. */
+  deploymentsCommand?: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** Parses the output of `deploymentsCommand` into version id -> traffic percentage. */
+  parseDeployments?: (output: string) => Map<string, number>;
+  /** Command that reads recent logs for a target (and optional environment). */
+  logsCommand: (
+    target: DeployTarget,
+    options: { environment?: string | undefined; limit?: number | undefined },
+  ) => [string, ...string[]];
+  /** Parses the output of `logsCommand`. */
+  parseLogs: (output: string, limit?: number) => DeployLogEntry[];
+  /** How to change a deployment. Without it, vk only reads from this provider. */
+  change?: DeployChanges;
+}
+
+/** How a command asks a person. Tests pass fake ones. */
+export interface Asking {
+  confirm: (message: string) => Promise<boolean>;
+  ask: (message: string, fallback: string) => Promise<string>;
+}
+
+/** The target and the environment that a command changes. */
+export interface DeployPlace {
+  root: string;
+  name: string;
+  target: DeployTarget;
+  environment: string | undefined;
+  change: DeployChanges;
+  /** Such as `api (staging)`. */
+  label: string;
+}
+
+/** What a change of a deployment does, and what a person should know before it. */
+export interface DeployPlan {
+  plan: string[];
+  notes: string[];
+  app: string;
+  environment: string | undefined;
+}
+
+/** The commands of a provider that change something. */
+export interface DeployChanges {
+  /** What a rollback leaves as it is. */
+  keeps: string;
+  /** The name of a test address, made from the branch. Null when none can be made. */
+  aliasOf: (branch: string, target: DeployTarget, environment?: string) => string | null;
+  previewCommand: (
+    target: DeployTarget,
+    options: { environment?: string | undefined; alias: string; message: string },
+  ) => [string, ...string[]];
+  /** The test address in the output of `previewCommand`. */
+  parsePreview: (output: string) => string | null;
+  deployCommand: (
+    target: DeployTarget,
+    options: { environment?: string | undefined; message: string },
+  ) => [string, ...string[]];
+  historyCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** The version that ran alone before the current one, and the current ones. */
+  parseHistory: (output: string) => { current: string[]; previous: string | null };
+  rollbackCommand: (
+    target: DeployTarget,
+    options: { environment?: string | undefined; version: string; message: string },
+  ) => [string, ...string[]];
+  secretsCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** Only the names. */
+  parseSecrets: (output: string) => string[];
+  setSecretCommand: (
+    target: DeployTarget,
+    name: string,
+    environment?: string,
+  ) => [string, ...string[]];
 }
 
 /** Runs one command: reads the global options, prints the result and keeps the exit code. */

@@ -15,6 +15,7 @@
 - [📦 npm and changesets](#-npm-and-changesets)
 - [📋 The board](#-the-board)
 - [🐙 GitHub settings as code](#-github-settings-as-code)
+- [🚀 Deployments](#-deployments)
 - [🔁 Global and pinned copies](#-global-and-pinned-copies)
 
 ## 🧭 Three ways to run it
@@ -674,6 +675,95 @@ flowchart LR
 ```
 
 These commands use your own `gh` sign-in. `gh:project:init` also needs the `project` permission: `gh auth refresh -s project`.
+
+## 🚀 Deployments
+
+```bash
+vk deploy:init --dry-run
+vk deploy:init --yes --json
+vk deploy:init --provider digitalocean-app-platform --context work --yes --json
+vk deploy:list
+vk deploy:list --env production --json
+vk deploy:list web --context personal --json
+vk deploy:logs
+vk deploy:logs api --env production --limit 20 --seconds 5 --json
+vk deploy:logs web --context work --limit 20 --json
+```
+
+`vk.json` can name deployment targets under `deployments`, each with a provider, an app, an optional config path, an optional CLI context and its environments. Providers sit behind one interface: `cloudflare-workers` and `digitalocean-app-platform`. `deploy:init`, `deploy:list` and `deploy:logs` never deploy anything. [The commands that do](#deploy-and-roll-back) work for `cloudflare-workers` so far.
+
+```json
+{
+  "deployments": {
+    "api": {
+      "provider": "cloudflare-workers",
+      "app": "my-api",
+      "config": "wrangler.jsonc",
+      "environments": ["staging", "production"]
+    },
+    "web": {
+      "provider": "digitalocean-app-platform",
+      "app": "my-web-app",
+      "config": ".do/app.yaml",
+      "context": "work",
+      "environments": []
+    }
+  }
+}
+```
+
+`vk deploy:init` detects `wrangler.jsonc`, `wrangler.json` or `wrangler.toml` for `cloudflare-workers`, or `.do/app.yaml`, `.do/app.yml`, `app.yaml` or `app.yml` for `digitalocean-app-platform` (or `--config <path>`), and writes the matching target into `.vishwakarma/vk.json`. Pass `--name <name>` to pick another target key, `--provider <id>` to select a provider explicitly, or `--context <name>` to store a `doctl` auth context for a DigitalOcean target.
+
+`vk deploy:list` reads the deployed versions of each configured target and environment:
+
+- On `cloudflare-workers`, it runs `wrangler versions list --json` and `wrangler deployments list --json` to mark the active traffic percentage.
+- On `digitalocean-app-platform`, it runs `doctl apps list --output json` when `app` is a name rather than a UUID, and then `doctl apps list-deployments <app-id> --output json` to list deployments and mark the `ACTIVE` deployment.
+
+If one environment or target fails to read, it keeps going and reports the problem as a warning with exit code `1`.
+
+`vk deploy:logs` reads recent logs and hides tokens and secrets in the output:
+
+- On `cloudflare-workers`, it runs `wrangler tail --format json` for `--seconds <n>`, keeping up to `--limit <n>` entries. Raw tail events are not included in the output.
+- On `digitalocean-app-platform`, it runs `doctl apps logs <app-id> --tail <limit>` (resolving an app name with `doctl apps list --output json` first when needed).
+
+When a target has multiple environments, pass `--env <name>`. When a repo has more than one target, pass the target name. For DigitalOcean App Platform, pass `--context <name>` on any `deploy:*` command (or set `context` on the target in `vk.json`) to use another `doctl` auth context. `vk` only passes `--context <name>` to `doctl` and never runs `doctl auth switch`, so the active context never changes.
+
+`vk` looks for `wrangler` and `doctl` first in `node_modules/.bin` of the repo root and then on `PATH`.
+
+> **Tested with pretend answers only**: Automated tests mock `wrangler` and `doctl` output. Running `vk deploy:list` and `vk deploy:logs` against live Cloudflare or DigitalOcean accounts has not been verified yet.
+
+### Deploy and roll back
+
+```bash
+vk deploy:preview --env staging
+vk deploy:run --env staging --dry-run
+vk deploy:run --env staging --yes
+vk deploy:run --env production
+vk deploy:rollback --env staging
+vk deploy:rollback --env production --to 11111111-1111-4111-8111-111111111111
+vk deploy:secret list --env staging
+vk deploy:secret set API_KEY --env staging
+```
+
+```mermaid
+flowchart TD
+    C["A change"] --> P{"Production?"}
+    P -- no --> Y["Your yes, or --yes"]
+    P -- yes --> A{"Does an agent run it?"}
+    A -- yes --> X["Refused"]
+    A -- no --> T["You type the name of the app, in a terminal, each time"]
+    Y --> W["Wrangler runs"]
+    T --> W
+```
+
+- **Production** is every environment whose name does not clearly say otherwise, such as `staging`, `dev`, `test`, `qa`, `preview`, `sandbox` or `demo`, also with more behind a dash. A target without environments is production too. `--yes` does not replace the typed name.
+- **The environment** is never guessed. When a target has environments, pass `--env`.
+- **`deploy:preview`** uploads the branch to a test address that is made from its name. No visitor sees it. A preview of production uses the data and the secrets of production, so it says so and refuses an agent.
+- **`deploy:run`** deploys what is in the folder. Production only gets what is committed. Wrangler stops when somebody changed the app on the website of Cloudflare in the meantime.
+- **`deploy:rollback`** goes to the last version that ran alone, or to the one in `--to`. Only the code goes back. Data in KV, D1, R2, queues and Durable Objects, and the secrets, stay as they are.
+- **`deploy:secret`** lists names only. For a new value Wrangler itself asks in your terminal, so `vk` never has it, and no log or file does either.
+- `--dry-run` shows the exact command of Wrangler and starts nothing.
+- An agent is known by the variables that its tool sets, such as `CLAUDECODE`. This stops mistakes, not somebody who removes them, so give agents no sign-in that can deploy to production.
 
 ## 🔁 Global and pinned copies
 

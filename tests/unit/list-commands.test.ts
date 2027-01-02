@@ -28,6 +28,10 @@ const CHANGES = [
   ...["gh:issue:create", "gh:issue:seed", "gh:comment:create", "gh:milestone:ensure"],
   ...["gh:repo:create", "gh:repo:visibility", "npm:deps:add", "npm:deps:remove"],
   ...["npm:deps:update", "npm:publish:worker", "npm:release", "changeset:add", "changeset:version"],
+  "deploy:init",
+  "deploy:preview",
+  "deploy:rollback",
+  "deploy:run",
 ];
 
 describe("vk commands", () => {
