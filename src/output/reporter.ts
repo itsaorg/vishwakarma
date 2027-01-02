@@ -78,7 +78,7 @@ export function createReporter(base: CliContext, options: () => GlobalOptions): 
 
   const context: CliContext = {
     ...base,
-    exec: (file, args, cwd, input, timeoutMs) => {
+    exec: (file, args, cwd, input, timeoutMs, env) => {
       const text = line(file, args);
       const program = text.split(" ", 1)[0] ?? "";
       // The quick questions to Git and to the system would hide the steps that matter.
@@ -86,16 +86,18 @@ export function createReporter(base: CliContext, options: () => GlobalOptions): 
         base.stderr(`▶️  ${text}\n`);
       }
       const since = Date.now();
-      const answer = base.exec(file, args, cwd, input, timeoutMs);
+      const answer = base.exec(file, args, cwd, input, timeoutMs, env);
       if (isVerbose()) {
         const end = answer.code === null ? "did not start" : `exit code ${String(answer.code)}`;
         // Many questions are allowed to fail, so a failure is no error here.
         base.stderr(`🔎 ${text} (${end}, ${seconds(since)})\n`);
         // Both can be null when the program did not start.
         const output = [answer.stdout, answer.stderr].filter(Boolean).join("\n").trim();
+        const secret = env?.GH_TOKEN;
+        const safe = secret ? output.replaceAll(secret, "[hidden]") : output;
         const lines = isPrivate(program, args)
           ? ["(not shown, because it can name an account)"]
-          : redact(output).split(/\r?\n/);
+          : redact(safe).split(/\r?\n/);
         const shown = lines.slice(0, OUTPUT_LINES);
         const rest = lines.length - shown.length;
         if (output) {
@@ -105,9 +107,9 @@ export function createReporter(base: CliContext, options: () => GlobalOptions): 
       }
       return answer;
     },
-    run: (list, cwd) => {
+    run: (list, cwd, env) => {
       const [file, ...args] = list;
-      return watched(line(file, args), () => base.run(list, cwd));
+      return watched(line(file, args), () => base.run(list, cwd, env));
     },
     shell: (text, cwd) => {
       if (!isPretty() && !isVerbose() && !isQuiet()) {
