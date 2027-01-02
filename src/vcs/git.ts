@@ -123,6 +123,20 @@ export function createGit(
       0,
 
     resolve: commitOf,
+    treeOf: (commit) => {
+      const { code, stdout } = ask("rev-parse", "-q", "--verify", `${commit}^{tree}`);
+      return code === 0 ? stdout.trim() : null;
+    },
+    stagedTree: () => {
+      const { code, stdout } = ask("write-tree");
+      return code === 0 ? stdout.trim() : null;
+    },
+    hasUnstaged: () =>
+      !ok("diff", "--quiet") || git("ls-files", "--others", "--exclude-standard") !== "",
+    ownFile: (name) => {
+      const { code, stdout } = ask("rev-parse", "--path-format=absolute", "--git-path", name);
+      return code === 0 ? path.normalize(stdout.trim()) : null;
+    },
     contains: (branch, commit) => ok("merge-base", "--is-ancestor", commit, branch),
     subjects: (from, to) => lines(git("log", "--reverse", "--format=%s", `${from}..${to}`)),
     filesChangedIn: (place, from, branch) => {
