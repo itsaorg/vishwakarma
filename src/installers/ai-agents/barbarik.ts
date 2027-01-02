@@ -10,6 +10,7 @@ export const barbarik = defineInstaller({
   id: "barbarik",
   category: "ai-agents",
   title: "Barbarik",
+  about: "Decides which agent does which card",
   base: true,
   forPeople: true,
   needs: ["node"],

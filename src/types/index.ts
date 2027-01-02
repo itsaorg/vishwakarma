@@ -206,6 +206,11 @@ export interface PackageManager {
   update: (name: string) => [string, ...string[]];
   /** Succeeds with some output when this manager installed the package. */
   query: (name: string) => [string, ...string[]];
+  /** Commands that list every installed package at once, and how to read each. */
+  inventory: {
+    command: [string, ...string[]];
+    read: (output: string, names: string[]) => [name: string, state: KnownPackage][];
+  }[];
   needsRoot: boolean;
 }
 
@@ -283,9 +288,22 @@ export interface DoctorCheck {
   fix: string | null;
 }
 
-/** Groups of installers. Each one is a folder in `src/installers`. */
+/** Groups of installers. Tools have a folder for each one in `src/installers`. */
 export type InstallerCategory =
-  "vcs" | "runtimes" | "containers" | "ai-agents" | "dev-apps" | "creative" | "data" | "local-ai";
+  | "vcs"
+  | "runtimes"
+  | "containers"
+  | "ai-agents"
+  | "dev-apps"
+  | "creative"
+  | "data"
+  | "local-ai"
+  | "browsers"
+  | "communication"
+  | "office"
+  | "media"
+  | "games"
+  | "utilities";
 
 /** A single-file program on GitHub Releases. GitHub publishes the checksum of each file. */
 export interface ReleaseAsset {
@@ -308,6 +326,10 @@ export interface ToolPart {
   /** Any of these files or folders proves it. `~` and `%NAME%` are filled in. */
   paths?: string[];
   packages?: PackageNames;
+  /** Its name in the Microsoft Store, which updates it by itself. */
+  store?: string;
+  /** Its package on npm, when only that one tells the newest version. */
+  registry?: string;
   /** Extra arguments for a first install with winget. */
   wingetArgs?: string[];
   release?: ReleaseAsset;
@@ -365,11 +387,44 @@ export interface SignInResult {
   command: string;
 }
 
+/** A package that is installed. `latest` is null when its manager does not say. */
+export interface KnownPackage {
+  version: string | null;
+  latest: string | null;
+}
+
+/** How one program of a tool is on this machine. `source` is who installed it. */
+export interface PartState extends KnownPackage {
+  name: string;
+  isInstalled: boolean;
+  hasUpdate: boolean;
+  source: string | null;
+}
+
+/** One line of `vk machine list`. */
+export interface InventoryItem extends Omit<PartState, "name"> {
+  id: string;
+  title: string;
+  about: string;
+  category: InstallerCategory;
+  kind: "tool" | "app";
+  /** Whether vk can install it here. Otherwise its page has to do. */
+  canInstall: boolean;
+  page: string;
+  parts: PartState[];
+}
+
 /** The facts about one tool. `defineInstaller` turns them into an installer. */
 export interface InstallerSpec {
   id: string;
   category: InstallerCategory;
   title: string;
+  /** What it is for, in a few words. */
+  about: string;
+  /** An app has a window. Everything else is a tool. */
+  kind?: "app";
+  /** Left out of every profile. Only its id installs it. */
+  onRequest?: boolean;
   /** Part of the base set, which installs without being asked for by name. */
   base?: boolean;
   /** Left out in CI, unless somebody names it or the repo lists it. */
@@ -386,6 +441,7 @@ export interface InstallerSpec {
 
 /** One tool in the registry. */
 export interface Installer extends Omit<InstallerSpec, "parts"> {
+  partsOf: InstallerSpec["parts"];
   detect: (context: InstallContext) => PartResult[];
   install: (context: InstallContext) => Promise<PartResult[]>;
   update: (context: InstallContext) => Promise<PartResult[]>;

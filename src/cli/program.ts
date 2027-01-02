@@ -9,6 +9,7 @@ import { doctor, machineProfile } from "../commands/doctor.js";
 import { guideOff, guideOn, guideStatus } from "../commands/guide.js";
 import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
+import { machineList } from "../commands/machine-list.js";
 import { machineSignin } from "../commands/machine-signin.js";
 import { machineSsh } from "../commands/machine-ssh.js";
 import { buildJsonSchema } from "../config/schema.js";
@@ -103,7 +104,7 @@ export function createProgram(base: CliContext): {
     machineCommand
       .command(action)
       .argument("[tools...]", "Tool ids. Without any: the base set and the tools in vk.json")
-      .option("--profile <name>", "base, or full for every tool", "base")
+      .option("--profile <name>", "base, or full for every tool of a developer", "base")
       .description(
         action === "install" ? "Install the tools that are missing" : "Update installed tools",
       )
@@ -111,6 +112,16 @@ export function createProgram(base: CliContext): {
         run((options) => machine(action, { ids, profile }, context, options, askConfirm)),
       );
   }
+  machineCommand
+    .command("list")
+    .argument("[tools...]", "Tool ids. Without any: everything that vk can install")
+    .option("--kind <kind>", "tool, app or all", "all")
+    .option("--installed", "Only what is installed", false)
+    .option("--updates", "Only what has a newer version", false)
+    .description("List every tool and app that vk can install, with its version and its update")
+    .action((ids: string[], request: { kind: string; installed: boolean; updates: boolean }) =>
+      run((options) => machineList({ ids, ...request }, context, options)),
+    );
   machineCommand
     .command("profile")
     .description("Show the CPU, RAM, GPUs, free disk space and the size of local models that fit")

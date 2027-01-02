@@ -7,6 +7,7 @@ export const git = defineInstaller({
   id: "git",
   category: "vcs",
   title: "Git",
+  about: "Saves every version of your code",
   base: true,
   parts: () => [
     {

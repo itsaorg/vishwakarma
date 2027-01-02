@@ -7,6 +7,7 @@ export const kaggle = defineInstaller({
   id: "kaggle",
   category: "data",
   title: "Kaggle CLI",
+  about: "Datasets and competitions of Kaggle",
   needs: ["uv"],
   parts: () => [
     {

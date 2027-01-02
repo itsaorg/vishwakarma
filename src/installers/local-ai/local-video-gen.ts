@@ -8,6 +8,7 @@ export const localVideoGen = defineInstaller({
   id: "local-video-gen",
   category: "local-ai",
   title: "Local video generation",
+  about: "Makes videos on this computer",
   minTier: 12,
   parts: () => [COMFYUI],
   notes: () => ["ComfyUI comes without models. Pick a video model inside the app."],

@@ -7,6 +7,7 @@ export const localAudioGen = defineInstaller({
   id: "local-audio-gen",
   category: "local-ai",
   title: "Local speech",
+  about: "Turns text into speech on this computer",
   needs: ["uv"],
   parts: () => [
     {

@@ -1,10 +1,57 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
-import type { PackageManager, PackageManagerId } from "../types/index.js";
+import type { KnownPackage, PackageManager, PackageManagerId } from "../types/index.js";
 
 const UCRT64 = "mingw-w64-ucrt-x86_64-";
 const any = (): boolean => true;
+
+type Read = PackageManager["inventory"][number]["read"];
+
+/** Reads lines by a pattern for the name, the version and, when there is one, the newer version. */
+const columns =
+  (pattern: RegExp) =>
+  (output: string): [string, KnownPackage][] =>
+    output.split(/\r?\n/).flatMap((line) => {
+      const [, name, version, latest] = pattern.exec(line.trim()) ?? [];
+      return name ? [[name, { version: version || null, latest: latest ?? null }]] : [];
+    });
+
+/**
+ * Reads the table of winget. Its headings are in the language of Windows and its columns move, so
+ * only the ids that are asked for tell where the versions are.
+ */
+const readWinget: Read = (output, names) => {
+  const wanted = new Map(names.map((name) => [name.toLowerCase(), name]));
+  const found = new Map<string, KnownPackage>();
+  for (const line of output.split(/[\r\n]+/)) {
+    // Versions such as "< 1.2" and "> 1.2" are one word.
+    const words = line
+      .replace(/([<>]) /g, "$1")
+      .trim()
+      .split(/\s+/);
+    const at = words.findIndex((word) => wanted.has(nameOf(word)));
+    const name = wanted.get(nameOf(words[at] ?? ""));
+    const [version, ...rest] = words.slice(at + 1);
+    if (at < 1 || name === undefined || version === undefined) {
+      continue;
+    }
+    const latest = rest.length > 1 ? (rest[0] ?? null) : null;
+    // The same app can be there twice. The one that winget would update counts.
+    if (!found.has(name) || latest !== null) {
+      found.set(name, { version, latest });
+    }
+  }
+  return [...found];
+};
+
+/** The id of a package. An app of the Microsoft Store has its version and its maker in there too. */
+const nameOf = (word: string): string => word.toLowerCase().replace(/^msix\\([^_]+)_.*$/, "$1");
+
+const PACMAN: PackageManager["inventory"] = [
+  { command: ["pacman", "-Q"], read: columns(/^(\S+) (\S+)$/) },
+  { command: ["pacman", "-Qu"], read: columns(/^(\S+) (\S+) -> (\S+)/) },
+];
 
 /** The native package managers, in the order each system tries them. */
 export const MANAGERS: readonly PackageManager[] = [
@@ -23,6 +70,12 @@ export const MANAGERS: readonly PackageManager[] = [
       "--accept-source-agreements",
       "--disable-interactivity",
     ],
+    inventory: [
+      {
+        command: ["winget", "list", "--accept-source-agreements", "--disable-interactivity"],
+        read: readWinget,
+      },
+    ],
     needsRoot: false,
   },
   {
@@ -39,6 +92,13 @@ export const MANAGERS: readonly PackageManager[] = [
       "--fail-on-not-installed",
     ],
     query: (name) => ["choco", "list", name, "--exact", "--limit-output"],
+    inventory: [
+      { command: ["choco", "list", "--limit-output"], read: columns(/^([^|]+)\|([^|]+)$/) },
+      {
+        command: ["choco", "outdated", "--limit-output"],
+        read: columns(/^([^|]+)\|([^|]+)\|([^|]+)\|/),
+      },
+    ],
     needsRoot: false,
   },
   {
@@ -49,6 +109,16 @@ export const MANAGERS: readonly PackageManager[] = [
     install: (name) => ["cmd.exe", "/d", "/c", "scoop", "install", name],
     update: (name) => ["cmd.exe", "/d", "/c", "scoop", "update", name],
     query: (name) => ["cmd.exe", "/d", "/c", "scoop", "prefix", name],
+    inventory: [
+      {
+        command: ["cmd.exe", "/d", "/c", "scoop", "list"],
+        read: columns(/^([\w.-]+)\s+(\d\S*)\s/),
+      },
+      {
+        command: ["cmd.exe", "/d", "/c", "scoop", "status"],
+        read: columns(/^([\w.-]+)\s+(\d\S*)\s+(\d\S*)/),
+      },
+    ],
     needsRoot: false,
   },
   {
@@ -58,6 +128,7 @@ export const MANAGERS: readonly PackageManager[] = [
     install: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
     update: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
     query: (name) => ["pacman", "-Q", name],
+    inventory: PACMAN,
     needsRoot: false,
   },
   {
@@ -67,6 +138,13 @@ export const MANAGERS: readonly PackageManager[] = [
     install: (name) => ["brew", "install", name],
     update: (name) => ["brew", "upgrade", name],
     query: (name) => ["brew", "list", "--versions", name],
+    inventory: [
+      { command: ["brew", "list", "--versions"], read: columns(/^(\S+) (?:.* )?(\S+)$/) },
+      {
+        command: ["brew", "outdated", "--verbose"],
+        read: columns(/^(\S+) \((?:.*, )?([^)]+)\) (?:<|!=) (\S+)/),
+      },
+    ],
     needsRoot: false,
   },
   {
@@ -76,6 +154,25 @@ export const MANAGERS: readonly PackageManager[] = [
     install: (name) => ["apt-get", "install", "-y", name],
     update: (name) => ["apt-get", "install", "-y", "--only-upgrade", name],
     query: (name) => ["dpkg-query", "--show", "--showformat=${db:Status-Status}", name],
+    inventory: [
+      {
+        command: [
+          "dpkg-query",
+          "--show",
+          "--showformat=${db:Status-Status} ${Package} ${Version}\n",
+        ],
+        read: columns(/^installed (\S+) (\S+)$/),
+      },
+      {
+        command: ["apt", "list", "--upgradable"],
+        // The new version comes first here, so only that one is taken.
+        read: (output) =>
+          columns(/^([^/\s]+)\/\S+ ()(\S+) /)(output).map(([name, { latest }]) => [
+            name,
+            { version: null, latest },
+          ]),
+      },
+    ],
     needsRoot: true,
   },
   {
@@ -85,6 +182,16 @@ export const MANAGERS: readonly PackageManager[] = [
     install: (name) => ["dnf", "install", "-y", name],
     update: (name) => ["dnf", "upgrade", "-y", name],
     query: (name) => ["rpm", "-q", name],
+    inventory: [
+      {
+        command: ["rpm", "--query", "--all", "--queryformat", "%{NAME} %{VERSION}-%{RELEASE}\n"],
+        read: columns(/^(\S+) (\S+)$/),
+      },
+      {
+        command: ["dnf", "check-update", "--quiet"],
+        read: columns(/^(\S+)\.\w+ +()(\S+) +\S+$/),
+      },
+    ],
     needsRoot: true,
   },
   {
@@ -94,6 +201,7 @@ export const MANAGERS: readonly PackageManager[] = [
     install: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
     update: (name) => ["pacman", "-S", "--needed", "--noconfirm", name],
     query: (name) => ["pacman", "-Q", name],
+    inventory: PACMAN,
     needsRoot: true,
   },
 ];

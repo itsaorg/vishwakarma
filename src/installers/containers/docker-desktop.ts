@@ -7,6 +7,8 @@ export const dockerDesktop = defineInstaller({
   id: "docker-desktop",
   category: "containers",
   title: "Docker Desktop",
+  about: "Containers with a window",
+  kind: "app",
   parts: () => [
     {
       name: "docker-desktop",

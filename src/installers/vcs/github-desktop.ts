@@ -7,6 +7,8 @@ export const githubDesktop = defineInstaller({
   id: "github-desktop",
   category: "vcs",
   title: "GitHub Desktop",
+  about: "Git with a window",
+  kind: "app",
   parts: () => [
     {
       name: "github-desktop",
