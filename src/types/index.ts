@@ -293,6 +293,7 @@ export type InstallerCategory =
   | "vcs"
   | "runtimes"
   | "containers"
+  | "cloud"
   | "ai-agents"
   | "dev-apps"
   | "creative"

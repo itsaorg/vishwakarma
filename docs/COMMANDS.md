@@ -377,7 +377,7 @@ vk machine signin [tools...] [options]
 
 | Takes | Needed | What it is |
 | --- | --- | --- |
-| `tools` | No | gh, claude-cli, agy-cli or grok-build. Without any: all of them. Can be several |
+| `tools` | No | gh, wrangler, doctl, claude-cli, agy-cli or grok-build. Without any: all of them. Can be several |
 | `--check` | No | Only show which tools are signed in |
 
 ```bash

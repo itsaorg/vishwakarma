@@ -13,6 +13,7 @@ import { davinciResolve } from "./creative/davinci-resolve.js";
 import { docker } from "./containers/docker.js";
 import { dockerCompose } from "./containers/docker-compose.js";
 import { dockerDesktop } from "./containers/docker-desktop.js";
+import { doctl } from "./cloud/doctl.js";
 import { gh } from "./vcs/gh.js";
 import { git } from "./vcs/git.js";
 import { gitFlow } from "./vcs/git-flow.js";
@@ -33,6 +34,7 @@ import { python } from "./runtimes/python.js";
 import { rust } from "./runtimes/rust.js";
 import { uv } from "./runtimes/uv.js";
 import { vscode } from "./dev-apps/vscode.js";
+import { wrangler } from "./cloud/wrangler.js";
 import { catalog } from "./apps/catalog.js";
 import { vishwakarma } from "./vcs/vishwakarma.js";
 import { CliError } from "../cli/cli-error.js";
@@ -52,6 +54,8 @@ export const INSTALLERS: readonly Installer[] = [
   docker,
   dockerCompose,
   dockerDesktop,
+  wrangler,
+  doctl,
   claudeCli,
   agyCli,
   grokBuild,
