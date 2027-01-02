@@ -45,7 +45,11 @@ afterEach(() => {
 });
 
 const cpuSample = (idle: number, user: number): CpuInfo[] => [
-  { model: "Test CPU", speed: 3000, times: { user, nice: 0, sys: 0, irq: 0, idle } },
+  {
+    model: "Test CPU",
+    speed: 3000,
+    times: { user, nice: 0, sys: 0, irq: 0, idle },
+  },
 ];
 
 const mockExec =
@@ -307,7 +311,11 @@ describe("platform GPU load readers", () => {
         const script = Buffer.from(args[3] ?? "", "base64").toString("utf16le");
         return script.includes("GPUPerformanceCounters_GPUEngine")
           ? { code: 0, stdout: snapshotJson, stderr: "" }
-          : { code: 0, stdout: "NVIDIA GeForce RTX 2050|4294967296\r\n", stderr: "" };
+          : {
+              code: 0,
+              stdout: "NVIDIA GeForce RTX 2050|4294967296\r\n",
+              stderr: "",
+            };
       }
       if (file === "nvidia-smi") {
         return {
@@ -636,7 +644,9 @@ describe("platform GPU load readers", () => {
         ioreg: { code: 1, stderr: "permission denied" },
         system_profiler: {
           code: 0,
-          stdout: JSON.stringify({ SPDisplaysDataType: [{ sppci_model: "Apple M4" }] }),
+          stdout: JSON.stringify({
+            SPDisplaysDataType: [{ sppci_model: "Apple M4" }],
+          }),
         },
       }),
     });
@@ -656,6 +666,151 @@ describe("platform GPU load readers", () => {
         },
       },
     ]);
+  });
+});
+
+describe("answers that are broken or only half there", () => {
+  const LUID = "luid_0x00000000_0x0000D7D0_phys_0";
+  const engine = {
+    Name: `pid_1_${LUID}_eng_0_engtype_3D`,
+    UtilizationPercentage: 7,
+  };
+  const windows = async (snapshot: unknown, nvidia: string | null = null) =>
+    readMachineLoad(
+      fakeContext({
+        platform: "win32",
+        exec: mockExec({
+          "powershell.exe": { code: 0, stdout: JSON.stringify(snapshot) },
+          "nvidia-smi": {
+            code: nvidia === null ? null : 0,
+            stdout: nvidia ?? "",
+          },
+        }),
+      }),
+      { sampleMs: 0 },
+    );
+
+  it("skips rows of nvidia-smi that it does not know", () => {
+    expect(parseNvidiaLoad("\nhello\n , 1, 2, 3, 4\n")).toEqual([]);
+    expect(parseNvidiaLoad("Card, [N/A], [N/A], [N/A], [N/A]")).toMatchObject([
+      {
+        name: "Card",
+        utilizationPercent: null,
+        memoryUsedBytes: null,
+        temperatureC: null,
+        reasons: {
+          utilization: "nvidia-smi did not report utilization for this GPU.",
+          memory: "nvidia-smi did not report memory usage for this GPU.",
+          temperature: "nvidia-smi did not report temperature for this GPU.",
+        },
+      },
+    ]);
+  });
+
+  it("finds nothing in Windows texts that are empty or no object", () => {
+    for (const text of ["", "null", "[]", "3", "{}"]) {
+      const { adapters, memory, names } = parseWindowsGpuSnapshot(text);
+      expect([adapters.length, memory.size, names.size], text).toEqual([0, 0, 0]);
+    }
+    expect(parseWindowsGpuCounters(" ")).toEqual([]);
+  });
+
+  it("skips broken Windows rows, and reads numbers as well as texts", () => {
+    const good = { Description: "Card", AdapterLuid: 55248, LastSeen: 5 };
+    const { adapters, memory, names } = parseWindowsGpuSnapshot(
+      JSON.stringify({
+        engines: [null, { Name: 3 }, engine],
+        memory: [null, { Name: 3 }, { Name: "other" }, { Name: LUID, DedicatedUsage: "12" }],
+        lastSeen: 5,
+        adapters: [
+          ...[
+            null,
+            { AdapterLuid: 1 },
+            { ...good, AdapterLuid: "no" },
+            { ...good, LastSeen: null },
+          ],
+          good,
+        ],
+      }),
+    );
+    expect(adapters).toEqual([{ luid: LUID.toLowerCase(), utilizationPercent: 7 }]);
+    expect([...memory.values()]).toEqual([{ dedicatedUsage: 12, sharedUsage: null }]);
+    expect([...names]).toEqual([[55248n, "Card"]]);
+  });
+
+  it("names no memory of a card that Windows says nothing about", async () => {
+    const named = {
+      ...{ engines: [engine], lastSeen: "5" },
+      adapters: [{ Description: "Card", AdapterLuid: "55248", LastSeen: "5" }],
+    };
+    const reason = async (memory: unknown[]) =>
+      (await windows({ ...named, memory })).gpus[0]?.reasons.memory;
+    expect(await reason([])).toContain("did not report this adapter");
+    expect(await reason([{ Name: LUID, DedicatedUsage: 0, SharedUsage: 0 }])).toContain(
+      "no dedicated memory usage",
+    );
+  });
+
+  it("says what nvidia-smi leaves out, with and without a name from Windows", async () => {
+    const adapters = [{ Description: "Card", AdapterLuid: "55248", LastSeen: "5" }];
+    const line = "Card, 5, [N/A], [N/A], [N/A]";
+    const { gpus } = await windows({ engines: [engine], lastSeen: "5", adapters }, line);
+    expect(gpus).toHaveLength(1);
+    expect(Object.keys(gpus[0]?.reasons ?? {}).sort()).toEqual(["memory", "temperature"]);
+    expect((await windows({ engines: [] }, line)).gpus[0]).toMatchObject({
+      name: "Card",
+      source: "nvidia-smi",
+    });
+  });
+
+  it("gives the reason when nvidia-smi or ioreg ends with an error", async () => {
+    const load = async (platform: NodeJS.Platform, file: string) =>
+      readMachineLoad(
+        fakeContext({
+          platform,
+          exec: mockExec({ [file]: { code: 9, stderr: "no driver" } }),
+        }),
+        { sampleMs: 0, drmRoot: path.join(tmpdir(), "vk-load-none") },
+      );
+    expect((await load("linux", "nvidia-smi")).gpuReason).toContain("no driver");
+    expect(await load("darwin", "ioreg")).toMatchObject({
+      gpus: [],
+      gpuReason: "no driver",
+    });
+  });
+
+  it("gives a reason for each value that ioreg and sysfs leave out", () => {
+    const [bare, empty] = parseMacIoreg(
+      '+-o Bare\n  "model" = "Bare"\n+-o Empty\n  "model" = "Empty"\n  "PerformanceStatistics" = {"x"=1}\n',
+    );
+    expect(bare).toMatchObject({ name: "Bare", utilizationPercent: null });
+    expect(Object.keys(empty?.reasons ?? {})).toEqual(["utilization", "memory", "temperature"]);
+    const drm = makeTempDir({
+      "card0/device/gpu_busy_percent": "many",
+      "card2/device/vendor": "0x8086",
+    });
+    expect(readAmdSysfs(drm).gpus).toMatchObject([
+      {
+        utilizationPercent: null,
+        reasons: { utilization: "Could not parse gpu_busy_percent for card0." },
+      },
+    ]);
+  });
+
+  it("does not guess the processor without counters", async () => {
+    const sleep = () => Promise.resolve();
+    const samples = [cpuSample(1, 1), []];
+    expect(await readCpuLoad(sleep, () => [], 0)).toMatchObject({
+      percent: null,
+      threads: 0,
+    });
+    expect(await readCpuLoad(sleep, () => samples.shift() ?? [], 0)).toMatchObject({
+      ...{
+        percent: null,
+        threads: 1,
+        reason: "No CPU counters were reported.",
+      },
+    });
   });
 });
 

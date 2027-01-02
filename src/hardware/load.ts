@@ -169,12 +169,10 @@ function parseOptionalBytes(raw: unknown): number | null {
   return value !== null && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
 }
 
-/** Parses an integer LUID (decimal or hex string, number, or bigint) as an unsigned 64-bit bigint. */
+/** Parses an integer LUID (decimal or hex string, or number) as an unsigned 64-bit bigint. */
 function parseBigIntValue(raw: unknown): bigint | null {
   let value: bigint | null = null;
-  if (typeof raw === "bigint") {
-    value = raw;
-  } else if (typeof raw === "number") {
+  if (typeof raw === "number") {
     value = Number.isSafeInteger(raw) ? BigInt(raw) : null;
   } else if (typeof raw === "string") {
     const trimmed = raw.trim();
@@ -202,9 +200,6 @@ function normalizeLastSeen(raw: unknown): string | null {
   }
   if (typeof raw === "number" && Number.isFinite(raw)) {
     return String(raw);
-  }
-  if (typeof raw === "bigint") {
-    return raw.toString();
   }
   return null;
 }
@@ -353,7 +348,10 @@ function readWindowsSnapshot(
     const snapshot = parseWindowsGpuSnapshot(output);
     return snapshot.adapters.length > 0
       ? { ...snapshot, reason: null }
-      : { ...snapshot, reason: "Windows GPU counters returned no GPU engine samples." };
+      : {
+          ...snapshot,
+          reason: "Windows GPU counters returned no GPU engine samples.",
+        };
   } catch {
     return {
       adapters: [],
@@ -498,7 +496,10 @@ function readWindowsGpuLoad(
           memoryTotalBytes: null,
           temperatureC: null,
           source: "windows-counters",
-          reasons: { memory: WINDOWS_NO_NAME_REASON, temperature: WINDOWS_NO_NAME_REASON },
+          reasons: {
+            memory: WINDOWS_NO_NAME_REASON,
+            temperature: WINDOWS_NO_NAME_REASON,
+          },
         });
         continue;
       }
@@ -776,7 +777,10 @@ function readMacGpuLoad(exec: Exec, cwd: string): { gpus: GpuLoad[]; gpuReason: 
   const known = readGpus(exec, "darwin", cwd);
   if (known.length > 0) {
     return {
-      gpus: known.map((gpu) => ({ ...unreadableGpu(gpu.name, fallbackReason), source: "ioreg" })),
+      gpus: known.map((gpu) => ({
+        ...unreadableGpu(gpu.name, fallbackReason),
+        source: "ioreg",
+      })),
       gpuReason: null,
     };
   }
@@ -803,12 +807,20 @@ export async function readCpuLoad(
 ): Promise<MachineLoad["cpu"]> {
   const first = sampleCpus();
   if (first.length === 0) {
-    return { percent: null, threads: 0, reason: "No CPU counters were reported." };
+    return {
+      percent: null,
+      threads: 0,
+      reason: "No CPU counters were reported.",
+    };
   }
   await sleep(sampleMs);
   const second = sampleCpus();
   if (second.length === 0) {
-    return { percent: null, threads: first.length, reason: "No CPU counters were reported." };
+    return {
+      percent: null,
+      threads: first.length,
+      reason: "No CPU counters were reported.",
+    };
   }
   const start = cpuTotals(first);
   const end = cpuTotals(second);
@@ -873,6 +885,9 @@ export async function readMachineLoad(
         ? readMacGpuLoad(exec, cwd)
         : platform === "linux"
           ? readLinuxGpuLoad(exec, cwd, options.drmRoot)
-          : { gpus: [], gpuReason: `GPU load is not supported on ${platform}.` };
+          : {
+              gpus: [],
+              gpuReason: `GPU load is not supported on ${platform}.`,
+            };
   return { cpu, memory, gpus, gpuReason };
 }
