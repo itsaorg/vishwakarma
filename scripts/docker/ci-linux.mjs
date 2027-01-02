@@ -27,12 +27,11 @@ import {
 } from "../lib/tool-lib.mjs";
 import { linuxImage, runInLinux } from "./lib.mjs";
 
-/** The same steps as the Linux job in `.github/workflows/ci.yml`. */
+/** The same steps as the full Linux job in `.github/workflows/ci.yml`. */
 export const CI_STEPS = [
   "npm clean-install",
   "npm run check",
   "npm run vk -- config validate --json",
-  "npm run vitest:coverage",
   "npm run vk -- npm:pack:smoke",
 ];
 

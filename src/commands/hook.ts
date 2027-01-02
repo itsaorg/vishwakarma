@@ -3,8 +3,9 @@
 
 import { CliError } from "../cli/cli-error.js";
 import { loadConfig } from "../config/load.js";
-import { guard, isChecked } from "../hooks/guard.js";
+import { guard, isChecked, pushedCommits } from "../hooks/guard.js";
 import { hookCommand, HOOKS, installHooks, neededHooks } from "../hooks/install.js";
+import { remember, unproven } from "../hooks/proof.js";
 import { quoteArg } from "../tasks/quote.js";
 import { runCommands } from "../tasks/run.js";
 import type { CliContext, CommandResult, GlobalOptions } from "../types/index.js";
@@ -59,8 +60,14 @@ export function hookRun(
   const { config, warnings } = loadConfig(root);
   const pushed = hook === "pre-push" ? context.stdin() : "";
   guard(hook, context, root, config, pushed);
-  const needsNothing = hook === "pre-push" && isChecked(context, root, config, pushed);
-  const given = needsNothing ? [] : (config?.hooks[hook] ?? []);
+  const all = config?.hooks[hook] ?? [];
+  const given =
+    hook !== "pre-push"
+      ? all
+      : isChecked(context, root, config, pushed)
+        ? []
+        : unproven(all, pushedCommits(pushed), root, context);
+  const skipped = all.filter((command) => !given.includes(command));
   const isMessage = hook === "commit-msg";
   if (isMessage && given.length > 0 && file === undefined) {
     throw new CliError("Pass the file with the commit message, as Git does.");
@@ -69,10 +76,18 @@ export function hookRun(
   const commands = given.map((command) => `${command}${extra}`);
   if (!options.dryRun) {
     runCommands(commands, root, context);
+    if (hook === "pre-commit") {
+      remember(commands, root, context);
+    }
   }
   return {
-    data: { hook, commands, dryRun: options.dryRun },
-    text: options.dryRun ? commands.map((command) => `Would run: ${command}`) : [`${hook} passed.`],
+    data: { hook, commands, skipped, dryRun: options.dryRun },
+    text: [
+      ...skipped.map((command) => `Passed already, so it is not repeated: ${command}`),
+      ...(options.dryRun
+        ? commands.map((command) => `Would run: ${command}`)
+        : [`${hook} passed.`]),
+    ],
     warnings,
   };
 }

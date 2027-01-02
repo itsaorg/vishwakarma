@@ -76,6 +76,14 @@ export interface VersionControl {
 
   /** The commit behind a name, or null when there is none. */
   resolve: (name: string) => string | null;
+  /** What stands for all files of a commit. Two commits with the same files have the same. */
+  treeOf: (commit: string) => string | null;
+  /** The same for the files that the next commit gets. */
+  stagedTree: () => string | null;
+  /** Whether a file is new or changed, and not staged. */
+  hasUnstaged: () => boolean;
+  /** Where `vk` keeps a file of its own for this checkout, which is never committed. */
+  ownFile: (name: string) => string | null;
   /** Whether a branch has a commit. */
   contains: (branch: string, commit: string) => boolean;
   /** The first lines of the commits that `from` does not have, oldest first. */
