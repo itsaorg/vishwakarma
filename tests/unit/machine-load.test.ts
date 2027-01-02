@@ -10,6 +10,7 @@ import {
   parseMacIoreg,
   parseNvidiaLoad,
   parseWindowsGpuCounters,
+  parseWindowsGpuSnapshot,
   readAmdSysfs,
   readCpuLoad,
   readMachineLoad,
@@ -224,16 +225,88 @@ describe("platform GPU load readers", () => {
     });
   });
 
+  it("joins Windows DirectX adapter names by HIGH*2^32+LOW and ignores stale LastSeen keys", () => {
+    const parentLastSeen = "134433474242923456";
+    const snapshot = parseWindowsGpuSnapshot(
+      JSON.stringify({
+        lastSeen: parentLastSeen,
+        adapters: [
+          {
+            Description: "Old Intel GPU",
+            AdapterLuid: String(0xfec7),
+            LastSeen: "134433474242923455",
+          },
+          {
+            Description: "Intel(R) Iris(R) Xe Graphics",
+            AdapterLuid: String(0xfec7),
+            LastSeen: parentLastSeen,
+          },
+          {
+            Description: "NVIDIA GeForce RTX 2050",
+            AdapterLuid: String(0x10336),
+            LastSeen: parentLastSeen,
+          },
+          {
+            Description: "Microsoft Basic Render Driver",
+            AdapterLuid: String(0x102a8),
+            LastSeen: parentLastSeen,
+          },
+          {
+            Description: "High LUID Adapter",
+            AdapterLuid: "4294967298",
+            LastSeen: parentLastSeen,
+          },
+        ],
+        engines: [
+          {
+            Name: "pid_1_luid_0x00000000_0x0000FEC7_phys_0_eng_0_engtype_3D",
+            UtilizationPercentage: 4,
+          },
+          {
+            Name: "pid_2_luid_0x00000001_0x00000002_phys_0_eng_0_engtype_3D",
+            UtilizationPercentage: 9,
+          },
+        ],
+        memory: [
+          {
+            Name: "luid_0x00000000_0x0000FEC7_phys_0",
+            DedicatedUsage: 0,
+            SharedUsage: 817487872,
+          },
+        ],
+      }),
+    );
+    expect(snapshot.names.get(0xfec7n)).toBe("Intel(R) Iris(R) Xe Graphics");
+    expect(snapshot.names.get(0x10336n)).toBe("NVIDIA GeForce RTX 2050");
+    expect(snapshot.names.get(0x102a8n)).toBe("Microsoft Basic Render Driver");
+    expect(snapshot.names.get(4294967298n)).toBe("High LUID Adapter");
+    expect(snapshot.adapters).toEqual([
+      { luid: "luid_0x00000000_0x0000fec7_phys_0", utilizationPercent: 4 },
+      { luid: "luid_0x00000001_0x00000002_phys_0", utilizationPercent: 9 },
+    ]);
+    expect(snapshot.memory.get("luid_0x00000000_0x0000fec7_phys_0")).toEqual({
+      dedicatedUsage: 0,
+      sharedUsage: 817487872,
+    });
+  });
+
   it("uses Windows counters for utilization and nvidia-smi for memory and temperature on a single GPU", async () => {
-    const counterJson = JSON.stringify({
-      Name: "pid_1_luid_0x00000000_0x00001234_phys_0_eng_0_engtype_3D",
-      UtilizationPercentage: 18,
+    const snapshotJson = JSON.stringify({
+      lastSeen: "134433474242923456",
+      adapters: [],
+      engines: [
+        {
+          Name: "pid_1_luid_0x00000000_0x00001234_phys_0_eng_0_engtype_3D",
+          UtilizationPercentage: 18,
+        },
+      ],
+      memory: [],
     });
     const exec: Exec = (file, args) => {
       if (file === "powershell.exe") {
         const script = Buffer.from(args[3] ?? "", "base64").toString("utf16le");
         return script.includes("GPUPerformanceCounters_GPUEngine")
-          ? { code: 0, stdout: counterJson, stderr: "" }
+          ? { code: 0, stdout: snapshotJson, stderr: "" }
           : { code: 0, stdout: "NVIDIA GeForce RTX 2050|4294967296\r\n", stderr: "" };
       }
       if (file === "nvidia-smi") {
@@ -257,6 +330,264 @@ describe("platform GPU load readers", () => {
         memoryTotalBytes: 4096 * MIB,
         temperatureC: 65,
         source: "windows-counters+nvidia-smi",
+        reasons: {},
+      },
+    ]);
+  });
+
+  it("merges Windows dual-GPU laptop data into two named cards in one PowerShell call", async () => {
+    const parentLastSeen = "134433474242923456";
+    const snapshotJson = JSON.stringify({
+      lastSeen: parentLastSeen,
+      adapters: [
+        {
+          Description: "Stale Intel Card",
+          AdapterLuid: String(0xfec7),
+          LastSeen: "134433474242923455",
+        },
+        {
+          Description: "Intel(R) Iris(R) Xe Graphics",
+          AdapterLuid: String(0xfec7),
+          LastSeen: parentLastSeen,
+        },
+        {
+          Description: "NVIDIA GeForce RTX 2050",
+          AdapterLuid: String(0x10336),
+          LastSeen: parentLastSeen,
+        },
+        {
+          Description: "Microsoft Basic Render Driver",
+          AdapterLuid: String(0x102a8),
+          LastSeen: parentLastSeen,
+        },
+      ],
+      engines: [
+        {
+          Name: "pid_10_luid_0x00000000_0x0000FEC7_phys_0_eng_0_engtype_3D",
+          UtilizationPercentage: 12,
+        },
+        {
+          Name: "pid_20_luid_0x00000000_0x00010336_phys_0_eng_0_engtype_3D",
+          UtilizationPercentage: 34,
+        },
+        {
+          Name: "pid_30_luid_0x00000000_0x000102A8_phys_0_eng_0_engtype_3D",
+          UtilizationPercentage: 1,
+        },
+      ],
+      memory: [
+        {
+          Name: "luid_0x00000000_0x0000FEC7_phys_0",
+          DedicatedUsage: 0,
+          SharedUsage: 817487872,
+        },
+        {
+          Name: "luid_0x00000000_0x00010336_phys_0",
+          DedicatedUsage: 79228928,
+          SharedUsage: 26902528,
+        },
+        {
+          Name: "luid_0x00000000_0x000102A8_phys_0",
+          DedicatedUsage: 0,
+          SharedUsage: 8192,
+        },
+      ],
+    });
+    const calls: string[] = [];
+    const exec: Exec = (file, args) => {
+      calls.push(file);
+      if (file === "powershell.exe") {
+        const script = Buffer.from(args[3] ?? "", "base64").toString("utf16le");
+        expect(script).toContain("GPUPerformanceCounters_GPUEngine");
+        expect(script).toContain("GPUPerformanceCounters_GPUAdapterMemory");
+        expect(script).toContain("HKLM:\\SOFTWARE\\Microsoft\\DirectX");
+        return { code: 0, stdout: snapshotJson, stderr: "" };
+      }
+      if (file === "nvidia-smi") {
+        return {
+          code: 0,
+          stdout: "NVIDIA GeForce RTX 2050, 9, 135, 4096, 61\r\n",
+          stderr: "",
+        };
+      }
+      return { code: null, stdout: "", stderr: "" };
+    };
+    const context = fakeContext({ platform: "win32", exec });
+    const load = await readMachineLoad(context, { sampleMs: 0 });
+    expect(calls).toEqual(["powershell.exe", "nvidia-smi"]);
+    expect(load.gpus).toEqual([
+      {
+        name: "Intel(R) Iris(R) Xe Graphics",
+        utilizationPercent: 12,
+        memoryUsedBytes: null,
+        memoryTotalBytes: null,
+        temperatureC: null,
+        source: "windows-counters",
+        reasons: {
+          memory: "This GPU shares system memory.",
+          temperature: "Windows GPU counters do not report temperature.",
+        },
+      },
+      {
+        name: "NVIDIA GeForce RTX 2050",
+        utilizationPercent: 34,
+        memoryUsedBytes: 135 * MIB,
+        memoryTotalBytes: 4096 * MIB,
+        temperatureC: 61,
+        source: "windows-counters+nvidia-smi",
+        reasons: {},
+      },
+    ]);
+  });
+
+  it("uses DedicatedUsage for non-NVIDIA cards with dedicated memory and keeps unnamed LUIDs", async () => {
+    const parentLastSeen = "134433474242923456";
+    const snapshotJson = JSON.stringify({
+      lastSeen: parentLastSeen,
+      adapters: [
+        {
+          Description: "AMD Radeon RX 7800 XT",
+          AdapterLuid: String(0x20001),
+          LastSeen: parentLastSeen,
+        },
+      ],
+      engines: [
+        {
+          Name: "pid_1_luid_0x00000000_0x00020001_phys_0_eng_0_engtype_3D",
+          UtilizationPercentage: 45,
+        },
+        {
+          Name: "pid_2_luid_0x00000000_0x00020002_phys_0_eng_0_engtype_3D",
+          UtilizationPercentage: 7,
+        },
+      ],
+      memory: [
+        {
+          Name: "luid_0x00000000_0x00020001_phys_0",
+          DedicatedUsage: 2 * GIB,
+          SharedUsage: 128 * MIB,
+        },
+      ],
+    });
+    const calls: string[] = [];
+    const exec: Exec = (file) => {
+      calls.push(file);
+      if (file === "powershell.exe") {
+        return { code: 0, stdout: snapshotJson, stderr: "" };
+      }
+      return { code: null, stdout: "", stderr: "" };
+    };
+    const context = fakeContext({ platform: "win32", exec });
+    const load = await readMachineLoad(context, { sampleMs: 0 });
+    expect(calls).toEqual(["powershell.exe", "nvidia-smi"]);
+    expect(load.gpus).toEqual([
+      {
+        name: "AMD Radeon RX 7800 XT",
+        utilizationPercent: 45,
+        memoryUsedBytes: 2 * GIB,
+        memoryTotalBytes: null,
+        temperatureC: null,
+        source: "windows-counters",
+        reasons: {
+          memory: "Windows GPU adapter memory counters do not report total dedicated memory.",
+          temperature: "Windows GPU counters do not report temperature.",
+        },
+      },
+      {
+        name: "GPU (luid_0x00000000_0x00020002_phys_0)",
+        utilizationPercent: 7,
+        memoryUsedBytes: null,
+        memoryTotalBytes: null,
+        temperatureC: null,
+        source: "windows-counters",
+        reasons: {
+          memory:
+            "Windows did not report an adapter name for this LUID, so memory and temperature could not be matched.",
+          temperature:
+            "Windows did not report an adapter name for this LUID, so memory and temperature could not be matched.",
+        },
+      },
+    ]);
+  });
+
+  it("keeps duplicate-named Windows cards separate from nvidia-smi with reasons", async () => {
+    const parentLastSeen = "134433474242923456";
+    const snapshotJson = JSON.stringify({
+      lastSeen: parentLastSeen,
+      adapters: [
+        {
+          Description: "NVIDIA GeForce RTX 4090",
+          AdapterLuid: String(0x30001),
+          LastSeen: parentLastSeen,
+        },
+        {
+          Description: "NVIDIA GeForce RTX 4090",
+          AdapterLuid: String(0x30002),
+          LastSeen: parentLastSeen,
+        },
+      ],
+      engines: [
+        {
+          Name: "pid_1_luid_0x00000000_0x00030001_phys_0_eng_0_engtype_3D",
+          UtilizationPercentage: 10,
+        },
+        {
+          Name: "pid_2_luid_0x00000000_0x00030002_phys_0_eng_0_engtype_3D",
+          UtilizationPercentage: 40,
+        },
+      ],
+      memory: [],
+    });
+    const exec: Exec = (file) =>
+      file === "powershell.exe"
+        ? { code: 0, stdout: snapshotJson, stderr: "" }
+        : file === "nvidia-smi"
+          ? {
+              code: 0,
+              stdout:
+                "NVIDIA GeForce RTX 4090, 12, 1024, 24576, 55\nNVIDIA GeForce RTX 4090, 38, 2048, 24576, 62\n",
+              stderr: "",
+            }
+          : { code: null, stdout: "", stderr: "" };
+    const context = fakeContext({ platform: "win32", exec });
+    const load = await readMachineLoad(context, { sampleMs: 0 });
+    const reason =
+      'Multiple graphics cards share the name "NVIDIA GeForce RTX 4090", so nvidia-smi values could not be matched.';
+    expect(load.gpus).toEqual([
+      {
+        name: "NVIDIA GeForce RTX 4090",
+        utilizationPercent: 10,
+        memoryUsedBytes: null,
+        memoryTotalBytes: null,
+        temperatureC: null,
+        source: "windows-counters",
+        reasons: { memory: reason, temperature: reason },
+      },
+      {
+        name: "NVIDIA GeForce RTX 4090",
+        utilizationPercent: 40,
+        memoryUsedBytes: null,
+        memoryTotalBytes: null,
+        temperatureC: null,
+        source: "windows-counters",
+        reasons: { memory: reason, temperature: reason },
+      },
+      {
+        name: "NVIDIA GeForce RTX 4090",
+        utilizationPercent: 12,
+        memoryUsedBytes: GIB,
+        memoryTotalBytes: 24 * GIB,
+        temperatureC: 55,
+        source: "nvidia-smi",
+        reasons: {},
+      },
+      {
+        name: "NVIDIA GeForce RTX 4090",
+        utilizationPercent: 38,
+        memoryUsedBytes: 2 * GIB,
+        memoryTotalBytes: 24 * GIB,
+        temperatureC: 62,
+        source: "nvidia-smi",
         reasons: {},
       },
     ]);

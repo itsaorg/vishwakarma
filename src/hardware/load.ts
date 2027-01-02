@@ -12,9 +12,35 @@ const MIB = 1024 ** 2;
 const CPU_SAMPLE_MS = 250;
 const NVIDIA_QUERY = "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu";
 const WINDOWS_GPU_QUERY =
-  "@(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine | " +
-  "ForEach-Object { @{ Name = $_.Name; UtilizationPercentage = $_.UtilizationPercentage } }) | " +
-  "ConvertTo-Json -Compress";
+  '$dx = Get-ItemProperty "HKLM:\\SOFTWARE\\Microsoft\\DirectX" -ErrorAction SilentlyContinue; ' +
+  "$lastSeen = if ($dx -and $null -ne $dx.LastSeen) { [string]$dx.LastSeen } else { $null }; " +
+  '$adapters = @(Get-ChildItem "HKLM:\\SOFTWARE\\Microsoft\\DirectX" -ErrorAction SilentlyContinue | ' +
+  "ForEach-Object { $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; " +
+  "if ($p -and $p.Description -and $null -ne $p.AdapterLuid) { " +
+  "@{ Description = [string]$p.Description; AdapterLuid = [string]$p.AdapterLuid; " +
+  "LastSeen = if ($null -ne $p.LastSeen) { [string]$p.LastSeen } else { $null } } } }); " +
+  "$engines = @(try { Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop | " +
+  "ForEach-Object { @{ Name = $_.Name; UtilizationPercentage = $_.UtilizationPercentage } } } catch {}); " +
+  "$memory = @(try { Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -ErrorAction Stop | " +
+  "ForEach-Object { @{ Name = $_.Name; DedicatedUsage = $_.DedicatedUsage; SharedUsage = $_.SharedUsage } } } catch {}); " +
+  "@{ engines = $engines; memory = $memory; lastSeen = $lastSeen; adapters = $adapters } | ConvertTo-Json -Depth 4 -Compress";
+const LUID_SHIFT = 1n << 32n;
+const SOFTWARE_ADAPTER_NAME = "microsoft basic render driver";
+const WINDOWS_TEMP_REASON = "Windows GPU counters do not report temperature.";
+const WINDOWS_NO_NAME_REASON =
+  "Windows did not report an adapter name for this LUID, so memory and temperature could not be matched.";
+const WINDOWS_SHARED_MEMORY_REASON = "This GPU shares system memory.";
+const WINDOWS_TOTAL_MEMORY_REASON =
+  "Windows GPU adapter memory counters do not report total dedicated memory.";
+const WINDOWS_NO_DEDICATED_MEMORY_REASON = "This GPU reports no dedicated memory usage.";
+const WINDOWS_NO_ADAPTER_MEMORY_REASON =
+  "Windows GPU adapter memory counters did not report this adapter.";
+
+interface WindowsGpuSnapshot {
+  adapters: { luid: string; utilizationPercent: number }[];
+  memory: Map<string, { dedicatedUsage: number | null; sharedUsage: number | null }>;
+  names: Map<bigint, string>;
+}
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 const clampPercent = (value: number): number => round1(Math.min(100, Math.max(0, value)));
@@ -129,16 +155,62 @@ function readNvidiaLoad(exec: Exec, cwd: string): { gpus: GpuLoad[]; reason: str
     : { gpus: [], reason: "nvidia-smi returned no GPU rows." };
 }
 
-/** Parses Windows GPU Engine counter JSON and computes Task Manager style utilization per LUID. */
-export function parseWindowsGpuCounters(
-  text: string,
-): { luid: string; utilizationPercent: number }[] {
-  const trimmed = text.trim();
-  if (!trimmed) {
-    return [];
+const toArray = (value: unknown): unknown[] =>
+  value === null || value === undefined ? [] : Array.isArray(value) ? value : [value];
+
+const normalizeGpuName = (name: string): string => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+const isSoftwareAdapter = (name: string): boolean =>
+  normalizeGpuName(name) === SOFTWARE_ADAPTER_NAME;
+
+/** Parses a non-negative finite number field from JSON. */
+function parseOptionalBytes(raw: unknown): number | null {
+  const value = typeof raw === "number" ? raw : typeof raw === "string" ? parseNumber(raw) : null;
+  return value !== null && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
+}
+
+/** Parses an integer LUID (decimal or hex string, number, or bigint) as an unsigned 64-bit bigint. */
+function parseBigIntValue(raw: unknown): bigint | null {
+  let value: bigint | null = null;
+  if (typeof raw === "bigint") {
+    value = raw;
+  } else if (typeof raw === "number") {
+    value = Number.isSafeInteger(raw) ? BigInt(raw) : null;
+  } else if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (/^(?:0x[0-9a-f]+|-?\d+)$/i.test(trimmed)) {
+      value = BigInt(trimmed);
+    }
   }
-  const parsed: unknown = JSON.parse(trimmed);
-  const rows = Array.isArray(parsed) ? parsed : [parsed];
+  return value === null ? null : BigInt.asUintN(64, value);
+}
+
+/** Computes `HIGH * 2^32 + LOW` from a counter `luid_0xHIGH_0xLOW` identifier. */
+function luidValue(luid: string): bigint | null {
+  const match = /luid_0x([0-9a-f]+)_0x([0-9a-f]+)/i.exec(luid);
+  if (!match?.[1] || !match[2]) {
+    return null;
+  }
+  return BigInt(`0x${match[1]}`) * LUID_SHIFT + BigInt(`0x${match[2]}`);
+}
+
+/** Normalizes a registry `LastSeen` Int64 value to a string so precision is never lost. */
+function normalizeLastSeen(raw: unknown): string | null {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed || null;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return String(raw);
+  }
+  if (typeof raw === "bigint") {
+    return raw.toString();
+  }
+  return null;
+}
+
+/** Computes Task Manager style utilization per LUID from GPU engine counter rows. */
+function parseWindowsEngineRows(rows: unknown[]): { luid: string; utilizationPercent: number }[] {
   const byLuid = new Map<string, Map<string, number>>();
   for (const row of rows) {
     if (!row || typeof row !== "object") {
@@ -176,35 +248,182 @@ export function parseWindowsGpuCounters(
   }));
 }
 
-/** Reads Windows GPU engine counters via PowerShell without administrator rights. */
-function readWindowsCounters(
+/** Parses Windows GPU Engine counter JSON and computes Task Manager style utilization per LUID. */
+export function parseWindowsGpuCounters(
+  text: string,
+): { luid: string; utilizationPercent: number }[] {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return [];
+  }
+  const parsed: unknown = JSON.parse(trimmed);
+  return parseWindowsEngineRows(toArray(parsed));
+}
+
+/** Parses `GPUAdapterMemory` counter rows keyed by lowercased LUID. */
+function parseWindowsGpuMemory(raw: unknown): WindowsGpuSnapshot["memory"] {
+  const byLuid: WindowsGpuSnapshot["memory"] = new Map();
+  for (const row of toArray(raw)) {
+    if (!row || typeof row !== "object") {
+      continue;
+    }
+    const { Name, DedicatedUsage, SharedUsage } = row as {
+      Name?: unknown;
+      DedicatedUsage?: unknown;
+      SharedUsage?: unknown;
+    };
+    if (typeof Name !== "string") {
+      continue;
+    }
+    const match = /(luid_0x[0-9a-f]+_0x[0-9a-f]+_phys_\d+)/i.exec(Name);
+    const luid = match?.[1]?.toLowerCase();
+    if (!luid) {
+      continue;
+    }
+    byLuid.set(luid, {
+      dedicatedUsage: parseOptionalBytes(DedicatedUsage),
+      sharedUsage: parseOptionalBytes(SharedUsage),
+    });
+  }
+  return byLuid;
+}
+
+/** Maps numeric `AdapterLuid` values to `Description` for DirectX keys matching parent `LastSeen`. */
+function parseWindowsAdapterNames(raw: unknown, parentLastSeenRaw: unknown): Map<bigint, string> {
+  const parentLastSeen = normalizeLastSeen(parentLastSeenRaw);
+  const byLuid = new Map<bigint, string>();
+  if (parentLastSeen === null) {
+    return byLuid;
+  }
+  for (const row of toArray(raw)) {
+    if (!row || typeof row !== "object") {
+      continue;
+    }
+    const { Description, AdapterLuid, LastSeen } = row as {
+      Description?: unknown;
+      AdapterLuid?: unknown;
+      LastSeen?: unknown;
+    };
+    if (typeof Description !== "string") {
+      continue;
+    }
+    const name = Description.trim();
+    if (!name || normalizeLastSeen(LastSeen) !== parentLastSeen) {
+      continue;
+    }
+    const luid = parseBigIntValue(AdapterLuid);
+    if (luid === null) {
+      continue;
+    }
+    byLuid.set(luid, name);
+  }
+  return byLuid;
+}
+
+/** Parses combined Windows GPU engine, adapter memory, and DirectX name JSON. */
+export function parseWindowsGpuSnapshot(text: string): WindowsGpuSnapshot {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return { adapters: [], memory: new Map(), names: new Map() };
+  }
+  const parsed: unknown = JSON.parse(trimmed);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { adapters: [], memory: new Map(), names: new Map() };
+  }
+  const { engines, memory, lastSeen, adapters } = parsed as {
+    engines?: unknown;
+    memory?: unknown;
+    lastSeen?: unknown;
+    adapters?: unknown;
+  };
+  return {
+    adapters: parseWindowsEngineRows(toArray(engines)),
+    memory: parseWindowsGpuMemory(memory),
+    names: parseWindowsAdapterNames(adapters, lastSeen),
+  };
+}
+
+/** Reads Windows GPU engine counters, adapter memory, and DirectX names in one PowerShell call. */
+function readWindowsSnapshot(
   exec: Exec,
   cwd: string,
-): { adapters: { luid: string; utilizationPercent: number }[]; reason: string | null } {
+): WindowsGpuSnapshot & { reason: string | null } {
   try {
     const output = powershell(exec, WINDOWS_GPU_QUERY, cwd);
-    const adapters = parseWindowsGpuCounters(output);
-    return adapters.length > 0
-      ? { adapters, reason: null }
-      : { adapters: [], reason: "Windows GPU counters returned no GPU engine samples." };
+    const snapshot = parseWindowsGpuSnapshot(output);
+    return snapshot.adapters.length > 0
+      ? { ...snapshot, reason: null }
+      : { ...snapshot, reason: "Windows GPU counters returned no GPU engine samples." };
   } catch {
-    return { adapters: [], reason: "Windows GPU counters could not be read." };
+    return {
+      adapters: [],
+      memory: new Map(),
+      names: new Map(),
+      reason: "Windows GPU counters could not be read.",
+    };
   }
 }
 
-/** Reads GPU load on Windows using system GPU counters and nvidia-smi for memory and temperature. */
+/** Builds memory fields and reason for a non-NVIDIA Windows adapter from `GPUAdapterMemory`. */
+function windowsAdapterMemoryFields(
+  memory: { dedicatedUsage: number | null; sharedUsage: number | null } | undefined,
+): Pick<GpuLoad, "memoryUsedBytes" | "memoryTotalBytes"> & { reason: string } {
+  if (!memory) {
+    return {
+      memoryUsedBytes: null,
+      memoryTotalBytes: null,
+      reason: WINDOWS_NO_ADAPTER_MEMORY_REASON,
+    };
+  }
+  if (memory.dedicatedUsage !== null && memory.dedicatedUsage > 0) {
+    return {
+      memoryUsedBytes: memory.dedicatedUsage,
+      memoryTotalBytes: null,
+      reason: WINDOWS_TOTAL_MEMORY_REASON,
+    };
+  }
+  if (memory.dedicatedUsage === 0 && memory.sharedUsage !== null && memory.sharedUsage > 0) {
+    return {
+      memoryUsedBytes: null,
+      memoryTotalBytes: null,
+      reason: WINDOWS_SHARED_MEMORY_REASON,
+    };
+  }
+  return {
+    memoryUsedBytes: null,
+    memoryTotalBytes: null,
+    reason: WINDOWS_NO_DEDICATED_MEMORY_REASON,
+  };
+}
+
+/** Reads GPU load on Windows using system GPU counters, DirectX names, and nvidia-smi. */
 function readWindowsGpuLoad(
   exec: Exec,
   cwd: string,
 ): { gpus: GpuLoad[]; gpuReason: string | null } {
-  const counters = readWindowsCounters(exec, cwd);
+  const snapshot = readWindowsSnapshot(exec, cwd);
   const nvidia = readNvidiaLoad(exec, cwd);
-  const known = readGpus(exec, "win32", cwd);
 
-  if (counters.adapters.length === 1 && known.length === 1) {
-    const adapter = counters.adapters[0];
-    const card = known[0];
-    if (adapter && card) {
+  const namedAdapters = snapshot.adapters.flatMap((adapter) => {
+    const id = luidValue(adapter.luid);
+    const name = id === null ? null : (snapshot.names.get(id) ?? null);
+    if (name !== null && isSoftwareAdapter(name)) {
+      return [];
+    }
+    return [
+      {
+        ...adapter,
+        name,
+        memory: snapshot.memory.get(adapter.luid),
+      },
+    ];
+  });
+
+  if (namedAdapters.length === 1 && namedAdapters[0]?.name === null) {
+    const adapter = namedAdapters[0];
+    const known = readGpus(exec, "win32", cwd);
+    const card = known.length === 1 ? known[0] : undefined;
+    if (card) {
       const nv = nvidia.gpus.length === 1 ? nvidia.gpus[0] : undefined;
       if (nv) {
         const reasons: GpuLoad["reasons"] = {};
@@ -229,17 +448,20 @@ function readWindowsGpuLoad(
           gpuReason: null,
         };
       }
-      const fallback = nvidia.reason ?? "nvidia-smi is unavailable for memory and temperature.";
+      const mem = windowsAdapterMemoryFields(adapter.memory);
       return {
         gpus: [
           {
             name: card.name,
             utilizationPercent: adapter.utilizationPercent,
-            memoryUsedBytes: null,
-            memoryTotalBytes: null,
+            memoryUsedBytes: mem.memoryUsedBytes,
+            memoryTotalBytes: mem.memoryTotalBytes,
             temperatureC: null,
             source: "windows-counters",
-            reasons: { memory: fallback, temperature: fallback },
+            reasons: {
+              memory: mem.reason,
+              temperature: WINDOWS_TEMP_REASON,
+            },
           },
         ],
         gpuReason: null,
@@ -247,31 +469,113 @@ function readWindowsGpuLoad(
     }
   }
 
-  if (counters.adapters.length > 0) {
-    const unmatchedReason =
-      "Windows GPU counters do not include adapter names, so memory and temperature could not be matched.";
-    const counterGpus: GpuLoad[] = counters.adapters.map((adapter) => ({
-      name: `GPU (${adapter.luid})`,
-      utilizationPercent: adapter.utilizationPercent,
-      memoryUsedBytes: null,
-      memoryTotalBytes: null,
-      temperatureC: null,
-      source: "windows-counters",
-      reasons: { memory: unmatchedReason, temperature: unmatchedReason },
-    }));
-    return { gpus: [...nvidia.gpus, ...counterGpus], gpuReason: null };
+  if (namedAdapters.length > 0) {
+    const counterCounts = new Map<string, number>();
+    for (const adapter of namedAdapters) {
+      if (adapter.name !== null) {
+        const key = normalizeGpuName(adapter.name);
+        counterCounts.set(key, (counterCounts.get(key) ?? 0) + 1);
+      }
+    }
+    const nvidiaCounts = new Map<string, number>();
+    const nvidiaByKey = new Map<string, { gpu: GpuLoad; index: number }[]>();
+    nvidia.gpus.forEach((gpu, index) => {
+      const key = normalizeGpuName(gpu.name);
+      nvidiaCounts.set(key, (nvidiaCounts.get(key) ?? 0) + 1);
+      const list = nvidiaByKey.get(key) ?? [];
+      list.push({ gpu, index });
+      nvidiaByKey.set(key, list);
+    });
+
+    const matchedNvidia = new Set<number>();
+    const result: GpuLoad[] = [];
+    for (const adapter of namedAdapters) {
+      if (adapter.name === null) {
+        result.push({
+          name: `GPU (${adapter.luid})`,
+          utilizationPercent: adapter.utilizationPercent,
+          memoryUsedBytes: null,
+          memoryTotalBytes: null,
+          temperatureC: null,
+          source: "windows-counters",
+          reasons: { memory: WINDOWS_NO_NAME_REASON, temperature: WINDOWS_NO_NAME_REASON },
+        });
+        continue;
+      }
+
+      const key = normalizeGpuName(adapter.name);
+      const nvCount = nvidiaCounts.get(key) ?? 0;
+      const counterCount = counterCounts.get(key) ?? 0;
+      if (nvCount === 1 && counterCount === 1) {
+        const match = nvidiaByKey.get(key)?.[0];
+        if (match) {
+          matchedNvidia.add(match.index);
+          const nv = match.gpu;
+          const reasons: GpuLoad["reasons"] = {};
+          if (nv.memoryUsedBytes === null || nv.memoryTotalBytes === null) {
+            reasons.memory = nv.reasons.memory ?? "nvidia-smi did not report memory usage.";
+          }
+          if (nv.temperatureC === null) {
+            reasons.temperature =
+              nv.reasons.temperature ?? "nvidia-smi did not report temperature.";
+          }
+          result.push({
+            name: nv.name,
+            utilizationPercent: adapter.utilizationPercent,
+            memoryUsedBytes: nv.memoryUsedBytes,
+            memoryTotalBytes: nv.memoryTotalBytes,
+            temperatureC: nv.temperatureC,
+            source: "windows-counters+nvidia-smi",
+            reasons,
+          });
+          continue;
+        }
+      }
+
+      if (nvCount > 0) {
+        const duplicateReason = `Multiple graphics cards share the name "${adapter.name}", so nvidia-smi values could not be matched.`;
+        result.push({
+          name: adapter.name,
+          utilizationPercent: adapter.utilizationPercent,
+          memoryUsedBytes: null,
+          memoryTotalBytes: null,
+          temperatureC: null,
+          source: "windows-counters",
+          reasons: { memory: duplicateReason, temperature: duplicateReason },
+        });
+        continue;
+      }
+
+      const mem = windowsAdapterMemoryFields(adapter.memory);
+      result.push({
+        name: adapter.name,
+        utilizationPercent: adapter.utilizationPercent,
+        memoryUsedBytes: mem.memoryUsedBytes,
+        memoryTotalBytes: mem.memoryTotalBytes,
+        temperatureC: null,
+        source: "windows-counters",
+        reasons: {
+          memory: mem.reason,
+          temperature: WINDOWS_TEMP_REASON,
+        },
+      });
+    }
+
+    const unmatchedNvidia = nvidia.gpus.filter((_, index) => !matchedNvidia.has(index));
+    return { gpus: [...result, ...unmatchedNvidia], gpuReason: null };
   }
 
+  const known = readGpus(exec, "win32", cwd);
   if (nvidia.gpus.length > 0) {
     const others = known
       .filter((gpu) => !/nvidia/i.test(gpu.name))
       .map((gpu) =>
-        unreadableGpu(gpu.name, counters.reason ?? "Windows GPU counters could not be read."),
+        unreadableGpu(gpu.name, snapshot.reason ?? "Windows GPU counters could not be read."),
       );
     return { gpus: [...nvidia.gpus, ...others], gpuReason: null };
   }
 
-  const combinedReason = [counters.reason, nvidia.reason].filter(Boolean).join(" ");
+  const combinedReason = [snapshot.reason, nvidia.reason].filter(Boolean).join(" ");
   if (known.length > 0) {
     return {
       gpus: known.map((gpu) =>
