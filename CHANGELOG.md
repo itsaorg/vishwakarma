@@ -1,13 +1,38 @@
 # @itsaorg/vishwakarma
 
+## 0.8.0
+
+### ✨ Minor Changes
+
+- a7a37a8: ✨ Desktop apps of Claude and Antigravity are optional
+
+  - [🔧 Changed](#-changed)
+
+  #### 🔧 Changed
+  - 🔧 `--profile full` no longer installs `claude-desktop` and `agy-desktop`. Their id still does
+  - 🔧 The terminal tool `grok-build` is shown as Grok Build CLI, and `grok-build-desktop` is the app that was Cursor
+
+- bb4e614: ✨ Popular apps, and one list of everything with its updates
+
+  - [✨ Added](#-added)
+  - [🔧 Changed](#-changed-1)
+
+  #### ✨ Added
+  - ✨ `vk machine list` shows every tool and app with its version and its update, and filters by kind
+  - ✨ 72 popular apps, such as `google-chrome`, `spotify`, `vlc` and `zoom`. Only their id installs them
+  - ✨ `vk machine update vishwakarma` updates `vk` itself
+
+  #### 🔧 Changed
+  - 🔧 A release without an issue gives no warning any more, only a hotfix does
+
 ## 0.7.0
 
 ### ✨ Minor Changes
 
 - 519e84f: ✨ Finish a hotfix or a release in one go
 
-  - [✨ Added](#-added)
-  - [🔧 Changed](#-changed)
+  - [✨ Added](#-added-1)
+  - [🔧 Changed](#-changed-2)
   - [🐛 Fixed](#-fixed)
 
   #### ✨ Added
@@ -29,7 +54,7 @@
 
 - e3b153f: 📋 List every command for other programs
 
-  - [✨ Added](#-added-1)
+  - [✨ Added](#-added-2)
 
   #### ✨ Added
   - ✨ `vk commands` lists every command. With `--json` it has the arguments and options too
@@ -51,7 +76,7 @@
 
 - 70d2f7e: 📥 Clone a repo with vk
 
-  - [✨ Added](#-added-2)
+  - [✨ Added](#-added-3)
 
   #### ✨ Added
   - ✨ `vk vcs clone acme/app` clones a repo, starts on `develop`, and sets up the commit template and the hooks
@@ -60,7 +85,7 @@
 
 - 3994f89: 👉 Guide typed Git commands to their vk version
 
-  - [✨ Added](#-added-3)
+  - [✨ Added](#-added-4)
   - [📌 Good to know](#-good-to-know-1)
 
   #### ✨ Added
@@ -72,7 +97,7 @@
 
 - 3b00ce6: 🏹 Install Barbarik with the other tools
 
-  - [✨ Added](#-added-4)
+  - [✨ Added](#-added-5)
   - [📌 Good to know](#-good-to-know-2)
 
   #### ✨ Added
@@ -85,7 +110,7 @@
 
 - 0020ded: 🧩 Put Git and GitHub behind two ports
 
-  - [🔧 Changed](#-changed-1)
+  - [🔧 Changed](#-changed-3)
   - [📌 Good to know](#-good-to-know-3)
 
   #### 🔧 Changed
@@ -100,7 +125,7 @@
 
 - d2bf42a: ✨ Let a claim end when its agent is gone
 
-  - [✨ Added](#-added-5)
+  - [✨ Added](#-added-6)
   - [📌 Good to know](#-good-to-know-4)
 
   #### ✨ Added
@@ -115,7 +140,7 @@
 
 - 78c00d0: ✨ List issues and pull requests by person
 
-  - [✨ Added](#-added-6)
+  - [✨ Added](#-added-7)
 
   #### ✨ Added
   - ✨ `vk gh:pr:list` lists the open pull requests, with `--assignee`, `--author` and `--reviewer`. It shows the checks, the review and conflicts of each one
@@ -124,7 +149,7 @@
 
 - adca393: ✨ Check and open the sign-ins of the tools
 
-  - [✨ Added](#-added-7)
+  - [✨ Added](#-added-8)
 
   #### ✨ Added
   - ✨ `vk machine signin` shows whether the GitHub CLI, Claude Code, Antigravity and Grok Build are signed in, and opens the sign-in of each one that is not
@@ -133,8 +158,8 @@
 
 - 4418fd0: ✨ Show what each command does
 
-  - [✨ Added](#-added-8)
-  - [🔧 Changed](#-changed-2)
+  - [✨ Added](#-added-9)
+  - [🔧 Changed](#-changed-4)
 
   #### ✨ Added
   - ✨ In a terminal, each command shows a box, its steps, and a closing box with the result and the time
@@ -203,7 +228,7 @@
 
 - 37a8899: 🧩 Gaps found while moving a repo to vk
 
-  - [✨ Added](#-added-9)
+  - [✨ Added](#-added-10)
   - [🐛 Fixed](#-fixed-7)
 
   #### ✨ Added
@@ -215,8 +240,8 @@
 
 - 172f996: 📁 vk keeps its files in .vishwakarma
 
-  - [✨ Added](#-added-10)
-  - [🔧 Changed](#-changed-3)
+  - [✨ Added](#-added-11)
+  - [🔧 Changed](#-changed-5)
   - [🗑️ Removed](#️-removed)
   - [📌 Good to know](#-good-to-know-5)
   - [🔁 How it works](#-how-it-works)
@@ -251,7 +276,7 @@
 
 - 4090814: ✨ List and read board cards
 
-  - [✨ Added](#-added-11)
+  - [✨ Added](#-added-12)
   - [📌 Good to know](#-good-to-know-6)
 
   #### ✨ Added
@@ -264,7 +289,7 @@
 
 - 17eac3c: ✨ Show the hardware profile on its own
 
-  - [✨ Added](#-added-12)
+  - [✨ Added](#-added-13)
   - [📌 Good to know](#-good-to-know-7)
 
   #### ✨ Added
@@ -275,7 +300,7 @@
 
 - 6270714: ✨ Create issues from files
 
-  - [✨ Added](#-added-13)
+  - [✨ Added](#-added-14)
   - [📌 Good to know](#-good-to-know-8)
 
   #### ✨ Added
@@ -290,8 +315,8 @@
 
 - 0d068ae: 🚀 Prettified GitHub Release pages
 
-  - [✨ Added](#-added-14)
-  - [🔧 Changed](#-changed-4)
+  - [✨ Added](#-added-15)
+  - [🔧 Changed](#-changed-6)
   - [📌 Good to know](#-good-to-know-9)
   - [🔁 How it works](#-how-it-works-1)
 
@@ -319,8 +344,8 @@
 
 - e5fae11: 🎨 Prettified changesets and changelog
 
-  - [✨ Added](#-added-15)
-  - [🔧 Changed](#-changed-5)
+  - [✨ Added](#-added-16)
+  - [🔧 Changed](#-changed-7)
   - [🐛 Fixed](#-fixed-8)
   - [📌 Good to know](#-good-to-know-10)
   - [🔁 How it works](#-how-it-works-2)
