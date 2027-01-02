@@ -1,12 +1,45 @@
 # @itsaorg/vishwakarma
 
+## 0.12.0
+
+### ✨ Minor Changes
+
+- 68be9e0: 🚀 Deploy and roll back on DigitalOcean
+
+  - [✨ Added](#-added)
+  - [🔒 Security](#-security)
+
+  #### ✨ Added
+  - ✨ vk deploy:run builds an app on the App Platform again, or creates it from its spec
+  - ✨ vk deploy:preview creates a test app for a branch, and --remove deletes it
+  - ✨ vk deploy:rollback deploys the earlier image tag again
+
+  #### 🔒 Security
+  - 🔒 What costs money is said first, and a person confirms it each time. --yes does not replace that, and an agent is refused
+  - 🔒 A preview never uses a real database, and it does not get the secrets of the app
+
+- 58ae826: ⚡ Check once, at the commit
+
+  - [✨ Added](#-added-1)
+  - [🔧 Changed](#-changed)
+
+  #### ✨ Added
+  - ✨ A push skips a command that passed for exactly the same files at the commit, and says so
+  - ✨ This counts for every worktree of the repo, so a release goes back into develop without a second run
+  - ✨ vk hook run pre-push --json lists the skipped commands under skipped
+
+  #### 🔧 Changed
+  - 🔁 The commands run again after git commit --no-verify, a rebase or a merge with other files
+  - 🔧 The commands run again when a new or changed file lay beside the commit
+  - ⚡ The tests of this repo run about twice as fast, and GitHub runs the full check only for releases, hotfixes, forks and Dependabot
+
 ## 0.11.0
 
 ### ✨ Minor Changes
 
 - 2a2f60e: ✨ Read deployments on Cloudflare Workers
 
-  - [✨ Added](#-added)
+  - [✨ Added](#-added-2)
 
   #### ✨ Added
   - ✨ `vk.json` supports `deployments` targets (provider, app, optional config path and environments), described in `schema/vk.schema.json`
@@ -16,8 +49,8 @@
 
 - ad0945e: 🚀 Deploy and roll back on Cloudflare
 
-  - [✨ Added](#-added-1)
-  - [🔒 Security](#-security)
+  - [✨ Added](#-added-3)
+  - [🔒 Security](#-security-1)
   - [🐛 Fixed](#-fixed)
 
   #### ✨ Added
@@ -34,7 +67,7 @@
 
 - 9c4ea45: ✨ Read deployments on DigitalOcean App Platform
 
-  - [✨ Added](#-added-2)
+  - [✨ Added](#-added-4)
 
   #### ✨ Added
   - ✨ digitalocean-app-platform provider backed by read-only doctl commands
@@ -58,7 +91,7 @@
 
 - 6235ca9: 🗑️ Remove tools and apps
 
-  - [✨ Added](#-added-3)
+  - [✨ Added](#-added-5)
   - [📌 Good to know](#-good-to-know)
 
   #### ✨ Added
@@ -71,7 +104,7 @@
 
 - 2df9023: ✨ Show CPU, memory and GPU load with vk machine load
 
-  - [✨ Added](#-added-4)
+  - [✨ Added](#-added-6)
 
   #### ✨ Added
   - ✨ `vk machine load` shows processor, memory and each graphics card, also with `--json`
@@ -81,7 +114,7 @@
 
 - 9d4a3ae: ✨ Work with several GitHub accounts
 
-  - [✨ Added](#-added-5)
+  - [✨ Added](#-added-7)
 
   #### ✨ Added
   - ✨ `vk gh:account:list` shows the signed-in GitHub CLI accounts, also with `--json`, and never a token
@@ -89,7 +122,7 @@
 
 - b2d8a53: ✨ List all GitHub work with vk gh:work:list
 
-  - [✨ Added](#-added-6)
+  - [✨ Added](#-added-8)
 
   #### ✨ Added
   - ✨ `vk gh:work:list` lists organizations, projects, repos, open issues and open pull requests of an account in pages, also with `--json` and `--account <login>`
@@ -98,7 +131,7 @@
 
 - b7853ef: 🏢 See the names of your organizations
 
-  - [✨ Added](#-added-7)
+  - [✨ Added](#-added-9)
 
   #### ✨ Added
   - ✨ `vk gh:account:list --organizations` also lists the names of the organizations of each signed-in account, and asks GitHub for nothing else about them
@@ -109,7 +142,7 @@
 
 - 3dbc3da: 🩹 Say when winget cannot update an app
 
-  - [✨ Added](#-added-8)
+  - [✨ Added](#-added-10)
   - [🐛 Fixed](#-fixed-2)
 
   #### ✨ Added
@@ -125,7 +158,7 @@
 
 - 4590609: ✨ Add Wrangler and doctl to the tools
 
-  - [✨ Added](#-added-9)
+  - [✨ Added](#-added-11)
 
   #### ✨ Added
   - ✨ wrangler and doctl installers under the cloud group (on request only)
@@ -135,7 +168,7 @@
 
 - 53c61fd: 🩹 Say why an update failed on Windows
 
-  - [🔧 Changed](#-changed)
+  - [🔧 Changed](#-changed-1)
   - [🐛 Fixed](#-fixed-3)
 
   #### 🔧 Changed
@@ -151,7 +184,7 @@
 
 - a7a37a8: ✨ Desktop apps of Claude and Antigravity are optional
 
-  - [🔧 Changed](#-changed-1)
+  - [🔧 Changed](#-changed-2)
 
   #### 🔧 Changed
   - 🔧 `--profile full` no longer installs `claude-desktop` and `agy-desktop`. Their id still does
@@ -159,8 +192,8 @@
 
 - bb4e614: ✨ Popular apps, and one list of everything with its updates
 
-  - [✨ Added](#-added-10)
-  - [🔧 Changed](#-changed-2)
+  - [✨ Added](#-added-12)
+  - [🔧 Changed](#-changed-3)
 
   #### ✨ Added
   - ✨ `vk machine list` shows every tool and app with its version and its update, and filters by kind
@@ -176,8 +209,8 @@
 
 - 519e84f: ✨ Finish a hotfix or a release in one go
 
-  - [✨ Added](#-added-11)
-  - [🔧 Changed](#-changed-3)
+  - [✨ Added](#-added-13)
+  - [🔧 Changed](#-changed-4)
   - [🐛 Fixed](#-fixed-4)
 
   #### ✨ Added
@@ -199,7 +232,7 @@
 
 - e3b153f: 📋 List every command for other programs
 
-  - [✨ Added](#-added-12)
+  - [✨ Added](#-added-14)
 
   #### ✨ Added
   - ✨ `vk commands` lists every command. With `--json` it has the arguments and options too
@@ -221,7 +254,7 @@
 
 - 70d2f7e: 📥 Clone a repo with vk
 
-  - [✨ Added](#-added-13)
+  - [✨ Added](#-added-15)
 
   #### ✨ Added
   - ✨ `vk vcs clone acme/app` clones a repo, starts on `develop`, and sets up the commit template and the hooks
@@ -230,7 +263,7 @@
 
 - 3994f89: 👉 Guide typed Git commands to their vk version
 
-  - [✨ Added](#-added-14)
+  - [✨ Added](#-added-16)
   - [📌 Good to know](#-good-to-know-2)
 
   #### ✨ Added
@@ -242,7 +275,7 @@
 
 - 3b00ce6: 🏹 Install Barbarik with the other tools
 
-  - [✨ Added](#-added-15)
+  - [✨ Added](#-added-17)
   - [📌 Good to know](#-good-to-know-3)
 
   #### ✨ Added
@@ -255,7 +288,7 @@
 
 - 0020ded: 🧩 Put Git and GitHub behind two ports
 
-  - [🔧 Changed](#-changed-4)
+  - [🔧 Changed](#-changed-5)
   - [📌 Good to know](#-good-to-know-4)
 
   #### 🔧 Changed
@@ -270,7 +303,7 @@
 
 - d2bf42a: ✨ Let a claim end when its agent is gone
 
-  - [✨ Added](#-added-16)
+  - [✨ Added](#-added-18)
   - [📌 Good to know](#-good-to-know-5)
 
   #### ✨ Added
@@ -285,7 +318,7 @@
 
 - 78c00d0: ✨ List issues and pull requests by person
 
-  - [✨ Added](#-added-17)
+  - [✨ Added](#-added-19)
 
   #### ✨ Added
   - ✨ `vk gh:pr:list` lists the open pull requests, with `--assignee`, `--author` and `--reviewer`. It shows the checks, the review and conflicts of each one
@@ -294,7 +327,7 @@
 
 - adca393: ✨ Check and open the sign-ins of the tools
 
-  - [✨ Added](#-added-18)
+  - [✨ Added](#-added-20)
 
   #### ✨ Added
   - ✨ `vk machine signin` shows whether the GitHub CLI, Claude Code, Antigravity and Grok Build are signed in, and opens the sign-in of each one that is not
@@ -303,8 +336,8 @@
 
 - 4418fd0: ✨ Show what each command does
 
-  - [✨ Added](#-added-19)
-  - [🔧 Changed](#-changed-5)
+  - [✨ Added](#-added-21)
+  - [🔧 Changed](#-changed-6)
 
   #### ✨ Added
   - ✨ In a terminal, each command shows a box, its steps, and a closing box with the result and the time
@@ -373,7 +406,7 @@
 
 - 37a8899: 🧩 Gaps found while moving a repo to vk
 
-  - [✨ Added](#-added-20)
+  - [✨ Added](#-added-22)
   - [🐛 Fixed](#-fixed-11)
 
   #### ✨ Added
@@ -385,8 +418,8 @@
 
 - 172f996: 📁 vk keeps its files in .vishwakarma
 
-  - [✨ Added](#-added-21)
-  - [🔧 Changed](#-changed-6)
+  - [✨ Added](#-added-23)
+  - [🔧 Changed](#-changed-7)
   - [🗑️ Removed](#️-removed)
   - [📌 Good to know](#-good-to-know-6)
   - [🔁 How it works](#-how-it-works)
@@ -421,7 +454,7 @@
 
 - 4090814: ✨ List and read board cards
 
-  - [✨ Added](#-added-22)
+  - [✨ Added](#-added-24)
   - [📌 Good to know](#-good-to-know-7)
 
   #### ✨ Added
@@ -434,7 +467,7 @@
 
 - 17eac3c: ✨ Show the hardware profile on its own
 
-  - [✨ Added](#-added-23)
+  - [✨ Added](#-added-25)
   - [📌 Good to know](#-good-to-know-8)
 
   #### ✨ Added
@@ -445,7 +478,7 @@
 
 - 6270714: ✨ Create issues from files
 
-  - [✨ Added](#-added-24)
+  - [✨ Added](#-added-26)
   - [📌 Good to know](#-good-to-know-9)
 
   #### ✨ Added
@@ -460,8 +493,8 @@
 
 - 0d068ae: 🚀 Prettified GitHub Release pages
 
-  - [✨ Added](#-added-25)
-  - [🔧 Changed](#-changed-7)
+  - [✨ Added](#-added-27)
+  - [🔧 Changed](#-changed-8)
   - [📌 Good to know](#-good-to-know-10)
   - [🔁 How it works](#-how-it-works-1)
 
@@ -489,8 +522,8 @@
 
 - e5fae11: 🎨 Prettified changesets and changelog
 
-  - [✨ Added](#-added-26)
-  - [🔧 Changed](#-changed-8)
+  - [✨ Added](#-added-28)
+  - [🔧 Changed](#-changed-9)
   - [🐛 Fixed](#-fixed-12)
   - [📌 Good to know](#-good-to-know-11)
   - [🔁 How it works](#-how-it-works-2)
