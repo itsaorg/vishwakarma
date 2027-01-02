@@ -51,7 +51,7 @@ describe("runCli", () => {
   });
 
   it("shows help and the version with exit code 0", async () => {
-    for (const args of [[], ["--help"], ["--version"]]) {
+    for (const args of [[], ["--help"], ["--version"], ["-v"], ["-V"]]) {
       const context = fakeContext();
       expect(await runCli(args, context)).toBe(0);
       expect(context.out()).not.toBe("");

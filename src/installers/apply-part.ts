@@ -14,7 +14,7 @@ import { planPackage } from "../provisioner/plan.js";
 import { runVendorScript, VENDORS } from "../provisioner/vendor-script.js";
 import type { InstallContext, PartResult, ReleaseAsset, ToolPart } from "../types/index.js";
 import { findPart, locate, owner } from "./find-part.js";
-import { explainWinget, isNetworkFailure } from "./winget-failure.js";
+import { explainWinget, isNetworkFailure, offeredByWinget } from "./winget-failure.js";
 
 const GIB = 1024 ** 3;
 
@@ -76,7 +76,14 @@ function runManager(
     throw new CliError(`${detail} did not start.`);
   }
   if (isWinget && done === "updated" && WINGET_UP_TO_DATE.includes(code)) {
-    return { status: "present", detail: "already up to date" };
+    // winget gives the same code when it knows a newer version that it cannot install here.
+    const offered = offeredByWinget(part, cli);
+    return offered === null
+      ? { status: "present", detail: "already up to date" }
+      : {
+          status: "manual",
+          detail: `winget has ${offered}, but cannot update this copy, most likely because another installer put it there. Update it from inside the app, or from ${part.page}.`,
+        };
   }
   throw new CliError(
     (isWinget ? explainWinget(part, code, cli) : null) ??
@@ -155,7 +162,8 @@ function fromNpm(
   { cli, options }: InstallContext,
   done: "installed" | "updated",
 ): Outcome {
-  const args = ["install", "--global", `${name}@latest`];
+  // npm trusts its copy of the registry for some minutes, which can hide a new version.
+  const args = ["install", "--global", "--prefer-online", `${name}@latest`];
   const detail = `npm ${args.join(" ")}`;
   if (options.dryRun) {
     return { status: "planned", detail };
