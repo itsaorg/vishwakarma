@@ -1,12 +1,38 @@
 # @itsaorg/vishwakarma
 
+## 0.9.0
+
+### ✨ Minor Changes
+
+- 4590609: ✨ Add Wrangler and doctl to the tools
+
+  - [✨ Added](#-added)
+
+  #### ✨ Added
+  - ✨ wrangler and doctl installers under the cloud group (on request only)
+  - ✨ vk machine signin support for wrangler login and doctl auth login
+
+### 🩹 Patch Changes
+
+- 53c61fd: 🩹 Say why an update failed on Windows
+
+  - [🔧 Changed](#-changed)
+  - [🐛 Fixed](#-fixed)
+
+  #### 🔧 Changed
+  - 🔧 A download that stopped is tried once more before it counts as a failure
+
+  #### 🐛 Fixed
+  - 🐛 A failed winget run now says what went wrong and what to do, instead of only the command and a number
+  - 🐛 When the installer of Git stops, vk names the programs that use Git
+
 ## 0.8.0
 
 ### ✨ Minor Changes
 
 - a7a37a8: ✨ Desktop apps of Claude and Antigravity are optional
 
-  - [🔧 Changed](#-changed)
+  - [🔧 Changed](#-changed-1)
 
   #### 🔧 Changed
   - 🔧 `--profile full` no longer installs `claude-desktop` and `agy-desktop`. Their id still does
@@ -14,8 +40,8 @@
 
 - bb4e614: ✨ Popular apps, and one list of everything with its updates
 
-  - [✨ Added](#-added)
-  - [🔧 Changed](#-changed-1)
+  - [✨ Added](#-added-1)
+  - [🔧 Changed](#-changed-2)
 
   #### ✨ Added
   - ✨ `vk machine list` shows every tool and app with its version and its update, and filters by kind
@@ -31,9 +57,9 @@
 
 - 519e84f: ✨ Finish a hotfix or a release in one go
 
-  - [✨ Added](#-added-1)
-  - [🔧 Changed](#-changed-2)
-  - [🐛 Fixed](#-fixed)
+  - [✨ Added](#-added-2)
+  - [🔧 Changed](#-changed-3)
+  - [🐛 Fixed](#-fixed-1)
 
   #### ✨ Added
   - ✨ A hotfix also goes into every open release branch, or `vk` says which one still needs it
@@ -54,7 +80,7 @@
 
 - e3b153f: 📋 List every command for other programs
 
-  - [✨ Added](#-added-2)
+  - [✨ Added](#-added-3)
 
   #### ✨ Added
   - ✨ `vk commands` lists every command. With `--json` it has the arguments and options too
@@ -76,7 +102,7 @@
 
 - 70d2f7e: 📥 Clone a repo with vk
 
-  - [✨ Added](#-added-3)
+  - [✨ Added](#-added-4)
 
   #### ✨ Added
   - ✨ `vk vcs clone acme/app` clones a repo, starts on `develop`, and sets up the commit template and the hooks
@@ -85,7 +111,7 @@
 
 - 3994f89: 👉 Guide typed Git commands to their vk version
 
-  - [✨ Added](#-added-4)
+  - [✨ Added](#-added-5)
   - [📌 Good to know](#-good-to-know-1)
 
   #### ✨ Added
@@ -97,7 +123,7 @@
 
 - 3b00ce6: 🏹 Install Barbarik with the other tools
 
-  - [✨ Added](#-added-5)
+  - [✨ Added](#-added-6)
   - [📌 Good to know](#-good-to-know-2)
 
   #### ✨ Added
@@ -110,7 +136,7 @@
 
 - 0020ded: 🧩 Put Git and GitHub behind two ports
 
-  - [🔧 Changed](#-changed-3)
+  - [🔧 Changed](#-changed-4)
   - [📌 Good to know](#-good-to-know-3)
 
   #### 🔧 Changed
@@ -125,7 +151,7 @@
 
 - d2bf42a: ✨ Let a claim end when its agent is gone
 
-  - [✨ Added](#-added-6)
+  - [✨ Added](#-added-7)
   - [📌 Good to know](#-good-to-know-4)
 
   #### ✨ Added
@@ -140,7 +166,7 @@
 
 - 78c00d0: ✨ List issues and pull requests by person
 
-  - [✨ Added](#-added-7)
+  - [✨ Added](#-added-8)
 
   #### ✨ Added
   - ✨ `vk gh:pr:list` lists the open pull requests, with `--assignee`, `--author` and `--reviewer`. It shows the checks, the review and conflicts of each one
@@ -149,7 +175,7 @@
 
 - adca393: ✨ Check and open the sign-ins of the tools
 
-  - [✨ Added](#-added-8)
+  - [✨ Added](#-added-9)
 
   #### ✨ Added
   - ✨ `vk machine signin` shows whether the GitHub CLI, Claude Code, Antigravity and Grok Build are signed in, and opens the sign-in of each one that is not
@@ -158,8 +184,8 @@
 
 - 4418fd0: ✨ Show what each command does
 
-  - [✨ Added](#-added-9)
-  - [🔧 Changed](#-changed-4)
+  - [✨ Added](#-added-10)
+  - [🔧 Changed](#-changed-5)
 
   #### ✨ Added
   - ✨ In a terminal, each command shows a box, its steps, and a closing box with the result and the time
@@ -174,7 +200,7 @@
 
 - 99a89a7: 🩹 Give a card back when a claim fails halfway
 
-  - [🐛 Fixed](#-fixed-1)
+  - [🐛 Fixed](#-fixed-2)
 
   #### 🐛 Fixed
   - 🐛 `vk gh:issue:claim` undoes its comment and the board status when GitHub fails in the middle
@@ -182,14 +208,14 @@
 
 - df42732: 🩹 Leave no branch behind when a worktree cannot be made
 
-  - [🐛 Fixed](#-fixed-2)
+  - [🐛 Fixed](#-fixed-3)
 
   #### 🐛 Fixed
   - 🐛 `vk gf:<type>:start --worktree` removes the new branch when its folder cannot be made, so the same command works on the second try
 
 - 2730630: 🩹 Clear a lock that a killed process left on the local board
 
-  - [🐛 Fixed](#-fixed-3)
+  - [🐛 Fixed](#-fixed-4)
 
   #### 🐛 Fixed
   - 🐛 A `.agents/tasks.json.lock` whose process is gone, or that is over a minute old, no longer blocks `claim` and `move`
@@ -197,7 +223,7 @@
 
 - 1d0a17f: 🩹 Share one local board between the worktrees of a repo
 
-  - [🐛 Fixed](#-fixed-4)
+  - [🐛 Fixed](#-fixed-5)
 
   #### 🐛 Fixed
   - 🐛 Every worktree reads and changes the `.agents/tasks.json` of the main checkout, so two agents can no longer claim the same card
@@ -208,14 +234,14 @@
 
 - 5192dd6: 📦 Accept a main from another package
 
-  - [🐛 Fixed](#-fixed-5)
+  - [🐛 Fixed](#-fixed-6)
 
   #### 🐛 Fixed
   - 📦 `vk npm:pack:smoke` accepts a `main` that names a file of a dependency, such as `expo-router/entry` in Expo apps. A missing file of the package itself still fails
 
 - 923e49d: 🃏 Read every rule in dependabot.yml
 
-  - [🐛 Fixed](#-fixed-6)
+  - [🐛 Fixed](#-fixed-7)
 
   #### 🐛 Fixed
   - 🃏 `vk npm:deps:outdated` and `vk gf:release:start` understand wildcards in `.github/dependabot.yml`, such as `expo-*` and `@react-native/*`
@@ -228,8 +254,8 @@
 
 - 37a8899: 🧩 Gaps found while moving a repo to vk
 
-  - [✨ Added](#-added-10)
-  - [🐛 Fixed](#-fixed-7)
+  - [✨ Added](#-added-11)
+  - [🐛 Fixed](#-fixed-8)
 
   #### ✨ Added
   - 🏷️ `vk npm:deprecate:reservation` marks the placeholder versions `0.0.0` and `0.0.0-stage` on npm as deprecated. It refuses a version that is still `latest`.
@@ -240,8 +266,8 @@
 
 - 172f996: 📁 vk keeps its files in .vishwakarma
 
-  - [✨ Added](#-added-11)
-  - [🔧 Changed](#-changed-5)
+  - [✨ Added](#-added-12)
+  - [🔧 Changed](#-changed-6)
   - [🗑️ Removed](#️-removed)
   - [📌 Good to know](#-good-to-know-5)
   - [🔁 How it works](#-how-it-works)
@@ -276,7 +302,7 @@
 
 - 4090814: ✨ List and read board cards
 
-  - [✨ Added](#-added-12)
+  - [✨ Added](#-added-13)
   - [📌 Good to know](#-good-to-know-6)
 
   #### ✨ Added
@@ -289,7 +315,7 @@
 
 - 17eac3c: ✨ Show the hardware profile on its own
 
-  - [✨ Added](#-added-13)
+  - [✨ Added](#-added-14)
   - [📌 Good to know](#-good-to-know-7)
 
   #### ✨ Added
@@ -300,7 +326,7 @@
 
 - 6270714: ✨ Create issues from files
 
-  - [✨ Added](#-added-14)
+  - [✨ Added](#-added-15)
   - [📌 Good to know](#-good-to-know-8)
 
   #### ✨ Added
@@ -315,8 +341,8 @@
 
 - 0d068ae: 🚀 Prettified GitHub Release pages
 
-  - [✨ Added](#-added-15)
-  - [🔧 Changed](#-changed-6)
+  - [✨ Added](#-added-16)
+  - [🔧 Changed](#-changed-7)
   - [📌 Good to know](#-good-to-know-9)
   - [🔁 How it works](#-how-it-works-1)
 
@@ -344,9 +370,9 @@
 
 - e5fae11: 🎨 Prettified changesets and changelog
 
-  - [✨ Added](#-added-16)
-  - [🔧 Changed](#-changed-7)
-  - [🐛 Fixed](#-fixed-8)
+  - [✨ Added](#-added-17)
+  - [🔧 Changed](#-changed-8)
+  - [🐛 Fixed](#-fixed-9)
   - [📌 Good to know](#-good-to-know-10)
   - [🔁 How it works](#-how-it-works-2)
 
@@ -378,7 +404,7 @@
 
 - 2b3e244: 🩹 A whole release without help
 
-  - [🐛 Fixed](#-fixed-9)
+  - [🐛 Fixed](#-fixed-10)
   - [🔒 Stricter guard](#-stricter-guard)
   - [🔁 How it works](#-how-it-works-3)
 
