@@ -627,6 +627,8 @@ flowchart LR
 ```bash
 vk gh:account:list
 vk gh:account:list --json
+vk gh:work:list
+vk gh:work:list --account work --ignore secret-org --ignore acme/sandbox --json
 vk gh:codeowners --dry-run
 vk gh:label:sync --dry-run
 vk gh:label:sync --migrate --yes --json
@@ -638,6 +640,8 @@ vk gh:repo:visibility --public --dry-run
 ```
 
 `gh:account:list` shows the accounts that GitHub CLI is signed in to, and never prints a token. Commands that read GitHub take `--account <login>` to use one of them for that run without changing the active account of `gh` (for example `vk gh:pr:list --account work` or `vk gh:issue:list --account work --assignee @me`). The token goes only to the started `gh` process via `GH_TOKEN`, never into a file, a log or an error.
+
+`gh:work:list` reads the organizations, projects, repos, open issues and open pull requests of the account in pages, and skips archived repos and repos with no open items. Repeat `--ignore <owner>` to leave out an organization (`secret-org`) or a repo (`acme/sandbox`). Nothing about an ignored organization is requested from GitHub apart from its name in `user/orgs`, and nothing about an ignored repo is requested apart from its entry in its owner's repo list. When a part cannot be read (for example because a token lacks `read:project`), it keeps going and reports what it could not read and why in `unreadable` and as warnings.
 
 `gh:repo:create` pushes `main` and `develop` and allows merge commits only. Both `gh:repo` commands need `--public` or `--private`, and `gh:repo:visibility` says what the change means before it asks.
 

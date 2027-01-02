@@ -13,6 +13,7 @@ import { openGithub } from "../github/client.js";
 import { applyLabel, planLabels, readLabels } from "../github/labels.js";
 import { auditOwner, planGuard } from "../github/org.js";
 import { applyBoard, findProject, planBoard, readBoardSpec } from "../github/project.js";
+import { listGithubWork } from "../github/work.js";
 import { parseGithubRemote } from "../mode/detect.js";
 import type {
   Board,
@@ -37,6 +38,61 @@ export function accountList(context: CliContext): CommandResult {
           return `${mark} ${host}  ${login}${status}${list}`;
         });
   return { data: { accounts }, text };
+}
+
+/** `vk gh:work:list` */
+export function workList(ignore: string[], context: CliContext): CommandResult {
+  const work = listGithubWork(context, ignore);
+  const { account, organizations, projects, repos, issues, pullRequests, unreadable } = work;
+  const warnings = unreadable.map(
+    ({ what, target, reason }) => `Could not read ${what} of ${target}: ${reason}`,
+  );
+  const section = (title: string, lines: string[]): string[] =>
+    lines.length === 0
+      ? [`${title}: none`]
+      : [`${title} (${String(lines.length)}):`, ...lines.map((line) => `  ${line}`)];
+  const text = [
+    `Account: ${account}`,
+    organizations.length === 0
+      ? "Organizations: none"
+      : `Organizations (${String(organizations.length)}): ${organizations.map(({ login }) => login).join(", ")}`,
+    ...section(
+      "Projects",
+      projects.map(
+        ({ owner, number, title, url, closed }) =>
+          `${owner}#${String(number)} ${title}${closed ? " [closed]" : ""} (${url})`,
+      ),
+    ),
+    ...section(
+      "Repos",
+      repos.map(({ name, private: isPrivate, archived }) => {
+        const flags = [isPrivate ? "private" : "public", ...(archived ? ["archived"] : [])];
+        return `${name} (${flags.join(", ")})`;
+      }),
+    ),
+    ...section(
+      "Open issues",
+      issues.map(({ repo, number, title, labels }) => {
+        const extra = labels.length > 0 ? ` (${labels.join(", ")})` : "";
+        return `${repo}#${String(number)} ${title}${extra}`;
+      }),
+    ),
+    ...section(
+      "Open pull requests",
+      pullRequests.map(({ repo, number, title, draft, labels }) => {
+        const tags = [...(draft ? ["draft"] : []), ...labels];
+        const extra = tags.length > 0 ? ` (${tags.join(", ")})` : "";
+        return `${repo}#${String(number)} ${title}${extra}`;
+      }),
+    ),
+    ...(unreadable.length > 0
+      ? section(
+          "Unreadable",
+          unreadable.map(({ what, target, reason }) => `${what} of ${target}: ${reason}`),
+        )
+      : []),
+  ];
+  return { data: { ...work }, text, warnings };
 }
 
 /** Reads the board and works out what it misses. */

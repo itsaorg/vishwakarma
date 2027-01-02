@@ -13,10 +13,12 @@ import {
   orgAudit,
   orgRuleset,
   renew,
+  workList,
 } from "../commands/github.js";
 import { withGithubAccount } from "../github/account.js";
 import { codeowners } from "../github/codeowners.js";
 import type { CliContext, Runner } from "../types/index.js";
+import { collect } from "./collect.js";
 import { askConfirm } from "./prompts.js";
 
 /** Help text shared by commands that accept `--account`. */
@@ -28,6 +30,20 @@ export function addGithubCommands(program: Command, context: CliContext, run: Ru
     .command("gh:account:list")
     .description("List the GitHub accounts that GitHub CLI is signed in to")
     .action(() => run(() => accountList(context)));
+  program
+    .command("gh:work:list")
+    .option(
+      "--ignore <owner>",
+      "Leave out an organization or a repo (owner or owner/repo). Can be repeated",
+      collect,
+    )
+    .option("--account <login>", ACCOUNT_DESCRIPTION)
+    .description(
+      "List organizations, projects, repos, open issues and open pull requests of an account",
+    )
+    .action(({ account, ignore }: { account?: string; ignore?: string[] }) =>
+      run(() => workList(ignore ?? [], withGithubAccount(context, account))),
+    );
   program
     .command("gh:codeowners")
     .description("Write .github/CODEOWNERS from vk.json")

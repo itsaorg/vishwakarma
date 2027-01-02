@@ -618,6 +618,62 @@ export interface GithubAccount {
   gitProtocol: string | null;
 }
 
+/** One GitHub organization returned by `vk gh:work:list`. */
+export interface GithubWorkOrg {
+  login: string;
+}
+
+/** One GitHub Project v2 returned by `vk gh:work:list`. */
+export interface GithubWorkProject {
+  owner: string;
+  number: number;
+  title: string;
+  url: string;
+  closed: boolean;
+}
+
+/** One GitHub repository returned by `vk gh:work:list`. */
+export interface GithubWorkRepo {
+  owner: string;
+  /** `owner/repo` */
+  name: string;
+  url: string;
+  private: boolean;
+  archived: boolean;
+}
+
+/** One open issue or pull request returned by `vk gh:work:list`. */
+export interface GithubWorkItem {
+  owner: string;
+  /** `owner/repo` */
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  author: string | null;
+  labels: string[];
+  assignees: string[];
+  draft?: boolean;
+}
+
+/** One resource that `vk gh:work:list` could not read and why. */
+export interface GithubWorkFailure {
+  what: "organizations" | "projects" | "repos" | "issues";
+  target: string;
+  reason: string;
+}
+
+/** Everything `vk gh:work:list` read for one account. */
+export interface GithubWork {
+  account: string;
+  organizations: GithubWorkOrg[];
+  projects: GithubWorkProject[];
+  repos: GithubWorkRepo[];
+  issues: GithubWorkItem[];
+  pullRequests: GithubWorkItem[];
+  unreadable: GithubWorkFailure[];
+}
+
 /** Where a program such as `gh` or `npm` runs. */
 export interface GhRunner {
   context: CliContext;
