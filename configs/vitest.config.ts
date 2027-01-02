@@ -13,6 +13,7 @@
  * ============================================================== */
 
 import { defineConfig } from "vitest/config";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -24,6 +25,8 @@ export default defineConfig({
     globalSetup: "tests/global-setup.ts",
     // Tests with real Git repos start many processes, which is slow on Windows.
     testTimeout: 60_000,
+    // As fast as all of them on a laptop, and agents can test two repos at the same time.
+    ...(process.env.CI ? {} : { maxWorkers: "50%" }),
     include: [
       "tests/unit/**/*.test.ts",
       "tests/integration/**/*.test.ts",
