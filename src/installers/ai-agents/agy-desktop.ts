@@ -7,6 +7,10 @@ export const agyDesktop = defineInstaller({
   id: "agy-desktop",
   category: "ai-agents",
   title: "Antigravity",
+  about: "Code editor of Google with agents",
+  kind: "app",
+  // Agents work with the command-line tool, so the app is a choice of the person.
+  onRequest: true,
   parts: () => [
     {
       name: "antigravity",

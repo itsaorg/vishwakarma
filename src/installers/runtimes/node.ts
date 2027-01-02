@@ -7,6 +7,7 @@ export const node = defineInstaller({
   id: "node",
   category: "runtimes",
   title: "Node.js",
+  about: "Runs JavaScript, with npm",
   base: true,
   parts: () => [
     {

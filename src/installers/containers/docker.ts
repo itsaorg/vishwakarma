@@ -7,6 +7,7 @@ export const docker = defineInstaller({
   id: "docker",
   category: "containers",
   title: "Docker",
+  about: "Runs programs in containers",
   parts: () => [
     {
       name: "docker",

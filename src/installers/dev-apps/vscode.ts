@@ -7,6 +7,8 @@ export const vscode = defineInstaller({
   id: "vscode",
   category: "dev-apps",
   title: "Visual Studio Code",
+  about: "The most used code editor",
+  kind: "app",
   parts: () => [
     {
       name: "vscode",

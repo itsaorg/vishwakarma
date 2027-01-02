@@ -7,6 +7,7 @@ export const agyCli = defineInstaller({
   id: "agy-cli",
   category: "ai-agents",
   title: "Antigravity CLI",
+  about: "Agent of Google for the terminal",
   parts: () => [
     {
       name: "agy",

@@ -7,6 +7,8 @@ export const blender = defineInstaller({
   id: "blender",
   category: "creative",
   title: "Blender",
+  about: "3D models, animation and video",
+  kind: "app",
   parts: () => [
     {
       name: "blender",

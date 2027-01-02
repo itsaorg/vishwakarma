@@ -8,6 +8,7 @@ export const localImageGen = defineInstaller({
   id: "local-image-gen",
   category: "local-ai",
   title: "Local image generation",
+  about: "Makes pictures on this computer",
   parts: () => [COMFYUI],
   notes: ({ modelTier }) => [
     modelTier >= 8

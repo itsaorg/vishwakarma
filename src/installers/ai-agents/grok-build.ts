@@ -7,7 +7,8 @@ import { defineInstaller } from "../define.js";
 export const grokBuild = defineInstaller({
   id: "grok-build",
   category: "ai-agents",
-  title: "Grok Build",
+  title: "Grok Build CLI",
+  about: "Agent of xAI for the terminal",
   parts: () => [
     {
       name: "grok",

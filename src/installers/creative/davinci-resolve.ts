@@ -7,6 +7,8 @@ export const davinciResolve = defineInstaller({
   id: "davinci-resolve",
   category: "creative",
   title: "DaVinci Resolve",
+  about: "Cuts and colors videos",
+  kind: "app",
   parts: () => [
     {
       name: "davinci-resolve",

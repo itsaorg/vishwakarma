@@ -7,6 +7,7 @@ export const python = defineInstaller({
   id: "python",
   category: "runtimes",
   title: "Python",
+  about: "Runs Python programs",
   base: true,
   needs: ["uv"],
   parts: ({ runtimes }) => {

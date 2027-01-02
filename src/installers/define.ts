@@ -28,6 +28,7 @@ export function defineInstaller({ parts, ...facts }: InstallerSpec): Installer {
   };
   return {
     ...facts,
+    partsOf: parts,
     detect,
     install: (context) => apply("install", context),
     update: (context) => apply("update", context),

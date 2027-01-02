@@ -7,6 +7,7 @@ export const localLlm = defineInstaller({
   id: "local-llm",
   category: "local-ai",
   title: "Local language models",
+  about: "Runs language models on this computer",
   needs: ["uv"],
   parts: () => [
     {

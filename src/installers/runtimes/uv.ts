@@ -7,6 +7,7 @@ export const uv = defineInstaller({
   id: "uv",
   category: "runtimes",
   title: "uv",
+  about: "Installs Python and its packages",
   base: true,
   parts: () => [
     {

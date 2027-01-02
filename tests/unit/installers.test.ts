@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { isXaiGrok } from "../../src/installers/ai-agents/is-xai-grok.js";
+import { catalog } from "../../src/installers/apps/catalog.js";
 import { expandPath, locate } from "../../src/installers/find-part.js";
 import { getInstaller, INSTALLERS, selectInstallers } from "../../src/installers/registry.js";
 import { runInstallers } from "../../src/installers/run.js";
@@ -81,7 +82,7 @@ const apt = MANAGERS.find(({ id }) => id === "apt") as PackageManager;
 
 describe("registry", () => {
   it("has one file per tool, named after its id, in the folder of its category", () => {
-    for (const { id, category } of INSTALLERS) {
+    for (const { id, category } of INSTALLERS.filter((item) => !catalog.includes(item))) {
       expect(existsSync(path.join("src/installers", category, `${id}.ts`)), id).toBe(true);
     }
     expect(new Set(INSTALLERS.map(({ id }) => id)).size).toBe(INSTALLERS.length);
@@ -92,7 +93,7 @@ describe("registry", () => {
       [
         ...["git", "git-flow", "gh", "github-desktop", "node", "uv", "python", "rust", "c-cpp"],
         ...["docker", "docker-compose", "docker-desktop", "claude-cli", "agy-cli", "grok-build"],
-        "barbarik",
+        ...["barbarik", "vishwakarma", ...catalog.map(({ id }) => id)],
         ...["claude-desktop", "agy-desktop", "grok-bot", "grok-desktop", "vscode", "postman"],
         ...["mongodb-compass", "brave", "blender", "davinci-resolve", "kaggle", "local-llm"],
         ...["local-image-gen", "local-video-gen", "local-media-edit", "local-audio-gen"],
@@ -106,7 +107,14 @@ describe("registry", () => {
     expect(ids("base")).toEqual(["node", "git", "git-flow", "gh", "uv", "python", "barbarik"]);
     expect(ids("base", ["rust"])).toContain("rust");
     expect(ids("none", ["kaggle"])).toEqual(["uv", "kaggle"]);
-    expect(ids("full")).toHaveLength(INSTALLERS.length);
+    const full = ids("full");
+    expect(full).toHaveLength(INSTALLERS.length - catalog.length - 3);
+    for (const id of ["vishwakarma", "claude-desktop", "agy-desktop"]) {
+      expect(full).not.toContain(id);
+    }
+    expect(full).toEqual(expect.arrayContaining(["claude-cli", "agy-cli"]));
+    expect(ids("none", ["claude-desktop"])).toEqual(["claude-desktop"]);
+    expect(ids("none", ["vlc"])).toEqual(["vlc"]);
   });
 
   it("names the known tools when an id is wrong", () => {
