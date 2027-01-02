@@ -15,6 +15,7 @@
 - [📦 npm and changesets](#-npm-and-changesets)
 - [📋 The board](#-the-board)
 - [🐙 GitHub settings as code](#-github-settings-as-code)
+- [🚀 Deployments](#-deployments)
 - [🔁 Global and pinned copies](#-global-and-pinned-copies)
 
 ## 🧭 Three ways to run it
@@ -655,6 +656,38 @@ flowchart LR
 ```
 
 These commands use your own `gh` sign-in. `gh:project:init` also needs the `project` permission: `gh auth refresh -s project`.
+
+## 🚀 Deployments
+
+```bash
+vk deploy:init --dry-run
+vk deploy:init --yes --json
+vk deploy:list
+vk deploy:list --env production --json
+vk deploy:logs
+vk deploy:logs api --env production --limit 20 --seconds 5 --json
+```
+
+`vk.json` can name deployment targets under `deployments`, each with a provider, an app, an optional config path and its environments. Providers sit behind one interface; `cloudflare-workers` is the first one. None of these commands deploys anything.
+
+```json
+{
+  "deployments": {
+    "api": {
+      "provider": "cloudflare-workers",
+      "app": "my-api",
+      "config": "wrangler.jsonc",
+      "environments": ["staging", "production"]
+    }
+  }
+}
+```
+
+`vk deploy:init` detects `wrangler.jsonc`, `wrangler.json` or `wrangler.toml` in the repo root (or `--config <path>`) and writes the matching target into `.vishwakarma/vk.json`. Pass `--name <name>` to pick another target key, or `--provider <id>` to select a provider explicitly.
+
+`vk deploy:list` reads the deployed versions of each configured target and environment (using `wrangler versions list --json` and `wrangler deployments list --json` to mark the active traffic percentage). If one environment fails to read, it keeps going and reports the problem as a warning with exit code `1`.
+
+`vk deploy:logs` reads recent logs (using `wrangler tail --format json` for `--seconds <n>`, keeping up to `--limit <n>` entries) and hides tokens and secrets in the output. When a target has multiple environments, pass `--env <name>`. When a repo has more than one target, pass the target name.
 
 ## 🔁 Global and pinned copies
 

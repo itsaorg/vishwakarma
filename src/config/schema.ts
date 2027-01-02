@@ -26,6 +26,23 @@ const owner = z
     "Use @user, @org/team or an email address.",
   );
 const branch = z.string().regex(/^[^\s~^:?*[\\]+$/, "This is not a valid branch name.");
+const environment = z
+  .string()
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/, "Use letters, digits, dashes and underscores.");
+const deploymentTarget = z.strictObject({
+  provider: z.enum(["cloudflare-workers"]).describe("Deployment provider that runs this target."),
+  app: z.string().trim().min(1).describe("App or Worker name in the provider."),
+  config: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("Path to the provider config file, relative to the repo root."),
+  environments: z
+    .array(environment)
+    .default([])
+    .describe('Named environments of this target, for example ["staging", "production"].'),
+});
 
 /** The shape of `.vishwakarma/vk.json` and of the `vishwakarma` key in `package.json`. */
 export const vkConfigSchema = z
@@ -101,6 +118,10 @@ export const vkConfigSchema = z
       })
       .prefault({})
       .describe("How this repo uses GitHub."),
+    deployments: z
+      .record(id, deploymentTarget)
+      .default({})
+      .describe("Deployment targets, keyed by name."),
     agents: z.array(id).default([]).describe("Agents that work in this repo."),
   })
   .meta({ title: "vk.json", description: "Repo config for @itsaorg/vishwakarma." });

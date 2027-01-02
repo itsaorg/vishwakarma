@@ -27,6 +27,7 @@ import { askGuide } from "../guide/ask.js";
 import { ownRoot, ownVersion } from "../util/own-package.js";
 import { CliError } from "./cli-error.js";
 import { ACCOUNT_DESCRIPTION, addGithubCommands } from "./github-commands.js";
+import { addDeployCommands } from "./deploy-commands.js";
 import { addGithubWorkCommands } from "./github-work-commands.js";
 import { addNpmCommands } from "./npm-commands.js";
 import { addRepoCommands } from "./repo-commands.js";
@@ -207,6 +208,7 @@ export function createProgram(base: CliContext): {
   addGithubCommands(program, context, run);
   addGithubWorkCommands(program, context, run);
   addNpmCommands(program, context, run);
+  addDeployCommands(program, context, run);
   return { program, exitCode: () => exitCode, finish };
 }
 

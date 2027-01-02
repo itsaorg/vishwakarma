@@ -931,6 +931,86 @@ export interface Board {
   view: (card: number) => CardDetails;
 }
 
+/** The deployment providers `vk` can read. */
+export type DeployProviderId = "cloudflare-workers";
+
+/** One deployment target configured in `vk.json`. */
+export interface DeployTarget {
+  provider: DeployProviderId;
+  app: string;
+  config?: string | undefined;
+  environments: string[];
+}
+
+/** A deployment target detected from a provider config file in a repo. */
+export interface DetectedDeployTarget {
+  name: string;
+  target: DeployTarget;
+}
+
+/** One deployed version of an app. */
+export interface DeployVersion {
+  id: string;
+  number: number | null;
+  createdAt: string | null;
+  author: string | null;
+  message: string | null;
+  tag: string | null;
+  active: boolean | null;
+  percentage: number | null;
+  source: string | null;
+}
+
+/** One log entry from a deployed app. */
+export interface DeployLogEntry {
+  timestamp: string | null;
+  level: string | null;
+  message: string;
+  outcome: string | null;
+}
+
+/** What one environment of a deployment target reports. */
+export interface DeployEnvironmentStatus {
+  environment: string | null;
+  app: string;
+  versions: DeployVersion[];
+  error: string | null;
+}
+
+/** What one deployment target reports in `vk deploy:list`. */
+export interface DeployTargetStatus {
+  name: string;
+  provider: DeployProviderId;
+  app: string;
+  config: string | null;
+  environments: DeployEnvironmentStatus[];
+}
+
+/** How to inspect one deployment provider. Read-only: never deploys. */
+export interface DeployProvider {
+  id: DeployProviderId;
+  title: string;
+  /** The CLI command that proves this provider's tool is available. */
+  command: string;
+  /** Detects a target from a config file in `root`, or null when absent. */
+  detect: (root: string, configPath?: string) => DetectedDeployTarget | null;
+  /** Command that lists versions for a target (and optional environment). */
+  versionsCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** Parses the output of `versionsCommand`. */
+  parseVersions: (output: string) => DeployVersion[];
+  /** Optional command that lists active deployments with traffic splits. */
+  deploymentsCommand?: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** Parses the output of `deploymentsCommand` into version id -> traffic percentage. */
+  parseDeployments?: (output: string) => Map<string, number>;
+  /** Command that reads recent logs for a target (and optional environment). */
+  logsCommand: (
+    target: DeployTarget,
+    options: { environment?: string | undefined; limit?: number | undefined },
+  ) => [string, ...string[]];
+  /** Parses the output of `logsCommand`. */
+  parseLogs: (output: string, limit?: number) => DeployLogEntry[];
+}
+
 /** Runs one command: reads the global options, prints the result and keeps the exit code. */
 export type Runner = (
   action: (options: GlobalOptions) => CommandResult | Promise<CommandResult>,
