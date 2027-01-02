@@ -10,6 +10,7 @@ import { guideOff, guideOn, guideStatus } from "../commands/guide.js";
 import { info } from "../commands/info.js";
 import { machine } from "../commands/machine.js";
 import { machineList } from "../commands/machine-list.js";
+import { machineLoad } from "../commands/machine-load.js";
 import { machineSignin } from "../commands/machine-signin.js";
 import { machineUninstall } from "../commands/machine-uninstall.js";
 import { machineSsh } from "../commands/machine-ssh.js";
@@ -138,6 +139,10 @@ export function createProgram(base: CliContext): {
     .command("profile")
     .description("Show the CPU, RAM, GPUs, free disk space and the size of local models that fit")
     .action(() => run(() => machineProfile(context)));
+  machineCommand
+    .command("load")
+    .description("Show the current CPU, memory and graphics card load")
+    .action(() => run(() => machineLoad(context)));
   machineCommand
     .command("ssh")
     .description("Create an SSH key, sign commits with it and add it to GitHub")

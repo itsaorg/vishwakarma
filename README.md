@@ -34,6 +34,7 @@ To pin a version, add the package to the repo with `npm install --save-dev @itsa
 | `vk machine signin`                                                               | Show which tools are signed in, and sign in to the others                                      |
 | `vk machine ssh`                                                                  | Create an SSH key, sign commits with it and add it to GitHub                                   |
 | `vk machine profile`                                                              | Show the hardware and the size of local models that fit                                        |
+| `vk machine load`                                                                 | Show the current CPU, memory and graphics card load                                            |
 | `vk config init`, `validate`, `schema`, `migrate`                                 | Create, check or move `.vishwakarma/vk.json`                                                   |
 | `vk vcs clone`                                                                    | Clone a repo, and set up its branches and hooks                                                |
 | `vk guide on`, `vk guide off`, `vk guide status`                                  | Show the `vk` command when somebody types the `git` or `gh` one                                |
