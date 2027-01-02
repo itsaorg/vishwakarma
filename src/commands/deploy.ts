@@ -7,6 +7,7 @@ import { perform, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { loadConfig, parseConfig } from "../config/load.js";
+import { DEPLOY_ENV_PATTERN, isSafeDeployConfig } from "../config/schema.js";
 import { DEPLOY_PROVIDERS, getDeployProvider } from "../deploy/providers.js";
 import { readEnvironmentStatus, readTargetLogs } from "../deploy/run.js";
 import type {
@@ -116,7 +117,16 @@ function pickTarget(
   );
 }
 
+function checkEnvName(env: string): void {
+  if (!DEPLOY_ENV_PATTERN.test(env)) {
+    throw new CliError(
+      `Environment "${env}" is not valid. Use letters, digits, dashes and underscores.`,
+    );
+  }
+}
+
 function validateEnv(targetName: string, target: DeployTarget, env: string): void {
+  checkEnvName(env);
   if (target.environments.length > 0 && !target.environments.includes(env)) {
     throw new CliError(
       `Target "${targetName}" has no environment "${env}". Known environments: ${target.environments.join(", ")}.`,
@@ -131,6 +141,11 @@ export async function deployInit(
   options: GlobalOptions,
   confirm: Confirm,
 ): Promise<CommandResult> {
+  if (request.config !== undefined && !isSafeDeployConfig(request.config)) {
+    throw new CliError(
+      `Config path "${request.config}" is not valid. Use a relative path inside the repo without '..', with letters, digits, spaces and . _ - /, not starting with -.`,
+    );
+  }
   const root = findRepoRoot(context.cwd);
   const loaded = loadConfig(root);
   if (!loaded.config || !loaded.file) {
@@ -198,6 +213,9 @@ export function deployList(
   request: { env?: string },
   context: CliContext,
 ): CommandResult {
+  if (request.env !== undefined) {
+    checkEnvName(request.env);
+  }
   const root = findRepoRoot(context.cwd);
   const deployments = requireDeployments(root);
   const names = Object.keys(deployments);
@@ -307,7 +325,7 @@ export function deployLogs(
   }
 
   const provider = getDeployProvider(target.provider);
-  const { logs, raw } = readTargetLogs(context, root, provider, target, {
+  const logs = readTargetLogs(context, root, provider, target, {
     environment,
     limit,
     seconds,
@@ -330,7 +348,6 @@ export function deployLogs(
       app: target.app,
       environment: environment ?? null,
       logs,
-      raw,
     },
     text,
   };

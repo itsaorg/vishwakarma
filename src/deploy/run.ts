@@ -1,6 +1,8 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
+import { lstatSync } from "node:fs";
+import path from "node:path";
 import { CliError } from "../cli/cli-error.js";
 import { redact } from "../output/redact.js";
 import type {
@@ -11,11 +13,65 @@ import type {
   DeployTarget,
   ExecResult,
 } from "../types/index.js";
-import { findCommand } from "../util/find-command.js";
+import { findCommand, pathFolders } from "../util/find-command.js";
 
 const READ_TIMEOUT_MS = 30_000;
+const UNSAFE_CMD_ARG = /[&|<>^"%!\r\n]/;
 
-/** Runs a provider CLI command, handling `.cmd`/`.bat` shims on Windows. */
+function assertSafeArgs(args: string[]): void {
+  for (const arg of args) {
+    if (UNSAFE_CMD_ARG.test(arg)) {
+      throw new CliError(`Refusing to run provider command with unsafe argument "${arg}".`);
+    }
+  }
+}
+
+function findExecutableIn(folder: string, name: string, platform: NodeJS.Platform): string | null {
+  const extensions = platform === "win32" ? [".exe", ".cmd", ".bat"] : [""];
+  for (const extension of extensions) {
+    const file = path.join(folder, name + extension);
+    try {
+      if (!lstatSync(file).isDirectory()) {
+        return file;
+      }
+    } catch {
+      // Try the next extension.
+    }
+  }
+  return null;
+}
+
+function localBinFolder(root: string): string {
+  return path.join(root, "node_modules", ".bin");
+}
+
+function isInsideFolder(file: string, folder: string): boolean {
+  const relative = path.relative(folder, file);
+  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
+/** Finds a provider CLI first in `node_modules/.bin` of the repo root, then on `PATH`. */
+export function findProviderCommand(
+  context: CliContext,
+  root: string,
+  name: string,
+): string | null {
+  const local = findExecutableIn(localBinFolder(root), name, context.platform);
+  if (local) {
+    return local;
+  }
+  if (context.platform === "win32") {
+    for (const folder of pathFolders(context.env, context.platform)) {
+      const candidate = findExecutableIn(folder, name, context.platform);
+      if (candidate) {
+        return candidate;
+      }
+    }
+  }
+  return findCommand(context.env, context.platform, name);
+}
+
+/** Runs a provider CLI command, preferring repo-local bins and rejecting unsafe arguments. */
 export function runProviderCommand(
   context: CliContext,
   root: string,
@@ -23,21 +79,37 @@ export function runProviderCommand(
   timeoutMs = READ_TIMEOUT_MS,
 ): ExecResult {
   const [file, ...args] = command;
-  if (context.platform === "win32") {
-    const found = findCommand(context.env, context.platform, file);
-    if (found && /\.(?:cmd|bat)$/i.test(found)) {
+  assertSafeArgs([file, ...args]);
+  const found = findProviderCommand(context, root, file);
+  if (found) {
+    if (context.platform === "win32" && /\.(?:cmd|bat)$/i.test(found)) {
       return context.exec("cmd.exe", ["/d", "/c", found, ...args], root, undefined, timeoutMs);
+    }
+    if (isInsideFolder(found, localBinFolder(root))) {
+      return context.exec(found, args, root, undefined, timeoutMs);
     }
   }
   return context.exec(file, args, root, undefined, timeoutMs);
 }
 
 /** Returns a concise failure message from a provider command result. */
-function describeFailure(provider: DeployProvider, result: ExecResult): string {
+function describeFailure(
+  context: CliContext,
+  root: string,
+  provider: DeployProvider,
+  result: ExecResult,
+  timeoutMs: number,
+): string {
+  const detail = redact((result.stderr || result.stdout).trim());
   if (result.code === null) {
+    if (findProviderCommand(context, root, provider.command)) {
+      const seconds = String(Math.round(timeoutMs / 1000));
+      return detail
+        ? `${provider.command} timed out after ${seconds}s: ${detail}`
+        : `${provider.command} timed out after ${seconds}s.`;
+    }
     return `${provider.command} is not installed. Install it with: vk machine install ${provider.command}`;
   }
-  const detail = redact((result.stderr || result.stdout).trim());
   return detail || `${provider.command} exited with code ${String(result.code)}.`;
 }
 
@@ -59,10 +131,23 @@ export function readEnvironmentStatus(
       environment: environment ?? null,
       app: target.app,
       versions: [],
-      error: describeFailure(provider, versionResult),
+      error: describeFailure(context, root, provider, versionResult, READ_TIMEOUT_MS),
     };
   }
-  const versions = provider.parseVersions(versionResult.stdout);
+  let versions;
+  try {
+    versions = provider.parseVersions(versionResult.stdout);
+  } catch (error) {
+    if (error instanceof CliError) {
+      return {
+        environment: environment ?? null,
+        app: target.app,
+        versions: [],
+        error: error.message,
+      };
+    }
+    throw error;
+  }
   if (provider.deploymentsCommand && provider.parseDeployments && versions.length > 0) {
     const deployResult = runProviderCommand(
       context,
@@ -98,23 +183,23 @@ export function readTargetLogs(
   provider: DeployProvider,
   target: DeployTarget,
   options: { environment?: string | undefined; limit: number; seconds: number },
-): { logs: DeployLogEntry[]; raw: string } {
+): DeployLogEntry[] {
+  const timeoutMs = options.seconds * 1000;
   const result = runProviderCommand(
     context,
     root,
     provider.logsCommand(target, { environment: options.environment, limit: options.limit }),
-    options.seconds * 1000,
+    timeoutMs,
   );
-  const raw = redact(result.stdout.trim());
   // A streaming log command like `wrangler tail` ends on timeout with code === null and captured output.
   if (result.code === null) {
     if (!result.stdout.trim() && !result.stderr.trim()) {
-      throw new CliError(describeFailure(provider, result));
+      throw new CliError(describeFailure(context, root, provider, result, timeoutMs));
     }
-    return { logs: provider.parseLogs(result.stdout, options.limit), raw };
+    return provider.parseLogs(result.stdout, options.limit);
   }
   if (result.code !== 0) {
-    throw new CliError(describeFailure(provider, result));
+    throw new CliError(describeFailure(context, root, provider, result, timeoutMs));
   }
-  return { logs: provider.parseLogs(result.stdout, options.limit), raw };
+  return provider.parseLogs(result.stdout, options.limit);
 }

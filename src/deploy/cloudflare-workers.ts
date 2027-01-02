@@ -364,7 +364,13 @@ export const cloudflareWorkers: DeployProvider = {
   parseVersions(output: string): DeployVersion[] {
     const items = extractJsonArray(output);
     if (!items) {
-      return [];
+      const detail = redact(output.trim());
+      const preview = detail.length > 200 ? `${detail.slice(0, 200)}...` : detail;
+      throw new CliError(
+        preview
+          ? `wrangler returned invalid JSON for versions list: ${preview}`
+          : "wrangler returned empty output instead of JSON for versions list.",
+      );
     }
     const versions = items.flatMap((item): DeployVersion[] => {
       if (!isRecord(item)) {
@@ -451,26 +457,80 @@ export const cloudflareWorkers: DeployProvider = {
 
   parseLogs(output: string, limit?: number): DeployLogEntry[] {
     const entries: DeployLogEntry[] = [];
-    for (const rawLine of output.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line || TAIL_BANNER.test(line)) {
+    let i = 0;
+    const len = output.length;
+
+    while (i < len) {
+      while (i < len && /\s/.test(output[i] ?? "")) {
+        i += 1;
+      }
+      if (i >= len) {
+        break;
+      }
+      const ch = output[i];
+      if (ch === "{" || ch === "[") {
+        const start = i;
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        let end = -1;
+        for (let j = i; j < len; j += 1) {
+          const c = output[j] ?? "";
+          if (inString) {
+            if (escaped) {
+              escaped = false;
+            } else if (c === "\\") {
+              escaped = true;
+            } else if (c === '"') {
+              inString = false;
+            }
+            continue;
+          }
+          if (c === '"') {
+            inString = true;
+          } else if (c === "{" || c === "[") {
+            depth += 1;
+          } else if (c === "}" || c === "]") {
+            depth -= 1;
+            if (depth === 0) {
+              end = j + 1;
+              break;
+            }
+          }
+        }
+        if (end === -1) {
+          // A cut-off JSON event at the end of a timed-out tail stream is skipped.
+          break;
+        }
+        try {
+          const parsed: unknown = JSON.parse(output.slice(start, end));
+          if (isRecord(parsed)) {
+            entries.push(...parseTailItem(parsed));
+          } else if (Array.isArray(parsed)) {
+            for (const item of parsed) {
+              if (isRecord(item)) {
+                entries.push(...parseTailItem(item));
+              }
+            }
+          }
+        } catch {
+          // Ignore malformed JSON chunks rather than turning syntax lines into log entries.
+        }
+        i = end;
         continue;
       }
-      try {
-        const parsed: unknown = JSON.parse(line);
-        if (isRecord(parsed)) {
-          entries.push(...parseTailItem(parsed));
-          continue;
-        }
-      } catch {
-        // Non-JSON line: preserve it as plain text below.
+      const newline = output.indexOf("\n", i);
+      const lineEnd = newline === -1 ? len : newline;
+      const line = output.slice(i, lineEnd).trim();
+      if (line && !TAIL_BANNER.test(line)) {
+        entries.push({
+          timestamp: null,
+          level: null,
+          message: redact(line),
+          outcome: null,
+        });
       }
-      entries.push({
-        timestamp: null,
-        level: null,
-        message: redact(line),
-        outcome: null,
-      });
+      i = newline === -1 ? len : newline + 1;
     }
     if (limit !== undefined && entries.length > limit) {
       return entries.slice(entries.length - limit);

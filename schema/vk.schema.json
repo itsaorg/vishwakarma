@@ -247,12 +247,14 @@
           "app": {
             "type": "string",
             "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*$",
             "description": "App or Worker name in the provider."
           },
           "config": {
             "description": "Path to the provider config file, relative to the repo root.",
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._ ][a-zA-Z0-9._ /-]*$"
           },
           "environments": {
             "default": [],

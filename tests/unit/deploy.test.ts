@@ -22,6 +22,7 @@ import {
   stripJsonc,
 } from "../../src/deploy/cloudflare-workers.js";
 import { DEPLOY_PROVIDERS, getDeployProvider } from "../../src/deploy/providers.js";
+import { findProviderCommand, runProviderCommand } from "../../src/deploy/run.js";
 import type { CliContext, Exec, ExecResult } from "../../src/types/index.js";
 
 const createdDirs: string[] = [];
@@ -113,7 +114,7 @@ describe("deployments schema", () => {
     });
   });
 
-  it("rejects unknown providers, empty apps and invalid names", () => {
+  it("rejects unknown providers, empty apps, invalid names and unsafe values", () => {
     const parse = (raw: unknown) => () => parseConfig(raw, "vk.json");
     expect(
       parse({ name: "demo", deployments: { api: { provider: "unknown", app: "demo-api" } } }),
@@ -138,6 +139,66 @@ describe("deployments schema", () => {
             provider: "cloudflare-workers",
             app: "demo-api",
             environments: ["-bad"],
+          },
+        },
+      }),
+    ).toThrow(/deployments\.api\.environments\.0/);
+
+    for (const badApp of ["x&ver>INJECTED.txt", "-flag", "app|dir", "app\nnext", "app$1"]) {
+      expect(
+        parse({
+          name: "demo",
+          deployments: { api: { provider: "cloudflare-workers", app: badApp } },
+        }),
+      ).toThrow(/deployments\.api\.app/);
+    }
+    expect(
+      parse({
+        name: "demo",
+        deployments: { api: { provider: "cloudflare-workers", app: "_demo_api-1" } },
+      })(),
+    ).toBeDefined();
+
+    for (const badConfig of [
+      "../outside.toml",
+      "apps/../wrangler.toml",
+      "-config.toml",
+      " -config.toml",
+      "/abs/wrangler.toml",
+      "wrangler.toml&ver>INJECTED.txt",
+      "apps\\wrangler.toml",
+      "wrangler.toml\nnext",
+    ]) {
+      expect(
+        parse({
+          name: "demo",
+          deployments: {
+            api: { provider: "cloudflare-workers", app: "demo-api", config: badConfig },
+          },
+        }),
+      ).toThrow(/deployments\.api\.config/);
+    }
+    expect(
+      parse({
+        name: "demo",
+        deployments: {
+          api: {
+            provider: "cloudflare-workers",
+            app: "demo-api",
+            config: "apps/my api/wrangler.jsonc",
+          },
+        },
+      })(),
+    ).toBeDefined();
+
+    expect(
+      parse({
+        name: "demo",
+        deployments: {
+          api: {
+            provider: "cloudflare-workers",
+            app: "demo-api",
+            environments: ["x&ver>INJECTED.txt"],
           },
         },
       }),
@@ -287,33 +348,42 @@ describe("cloudflare-workers config detection and parsing", () => {
     expect(active?.get("ver-2")).toBe(90);
     expect(active?.get("ver-1")).toBe(10);
 
-    const ndjson = [
+    const prettyStream = [
       "Successfully created tail, expires at 2027-01-02T00:00:00Z",
-      JSON.stringify({
-        outcome: "ok",
-        eventTimestamp: 1700000000000,
-        logs: [
-          {
-            level: "log",
-            message: ["token=supersecret123", "ok"],
-            timestamp: 1700000000100,
-          },
-        ],
-        exceptions: [{ name: "TypeError", message: "bad input", timestamp: 1700000000200 }],
-      }),
-      JSON.stringify({
-        outcome: "ok",
-        eventTimestamp: 1700000001000,
-        event: { request: { method: "GET", url: "https://api.example.com/health" } },
-      }),
+      JSON.stringify(
+        {
+          outcome: "ok",
+          eventTimestamp: 1700000000000,
+          logs: [
+            {
+              level: "log",
+              message: ["token=supersecret123", 'ok } "quoted"'],
+              timestamp: 1700000000100,
+            },
+          ],
+          exceptions: [{ name: "TypeError", message: "bad input", timestamp: 1700000000200 }],
+        },
+        null,
+        2,
+      ),
+      JSON.stringify(
+        {
+          outcome: "ok",
+          eventTimestamp: 1700000001000,
+          event: { request: { method: "GET", url: "https://api.example.com/health" } },
+        },
+        null,
+        2,
+      ),
       "plain fallback line",
+      '{\n  "outcome": "ok",\n  "logs": [\n    {\n      "level": "log",\n      "message": ["cut off',
     ].join("\n");
 
-    const logs = cloudflareWorkers.parseLogs(ndjson);
+    const logs = cloudflareWorkers.parseLogs(prettyStream);
     expect(logs).toHaveLength(4);
     expect(logs[0]).toMatchObject({
       level: "log",
-      message: "token=[hidden] ok",
+      message: 'token=[hidden] ok } "quoted"',
       outcome: "ok",
     });
     expect(logs[1]).toMatchObject({
@@ -329,7 +399,186 @@ describe("cloudflare-workers config detection and parsing", () => {
       level: null,
       message: "plain fallback line",
     });
-    expect(cloudflareWorkers.parseLogs(ndjson, 2)).toHaveLength(2);
+    expect(cloudflareWorkers.parseLogs(prettyStream, 2)).toHaveLength(2);
+  });
+
+  it("throws a clear error when wrangler versions output is not JSON", () => {
+    expect(() => cloudflareWorkers.parseVersions("Please run wrangler login")).toThrow(
+      /invalid JSON.*Please run wrangler login/,
+    );
+    expect(() => cloudflareWorkers.parseVersions("")).toThrow(/empty output instead of JSON/);
+    expect(() => cloudflareWorkers.parseVersions('{"unexpected": true}')).toThrow(/invalid JSON/);
+    expect(() => cloudflareWorkers.parseVersions("token=secret123")).toThrow(/token=\[hidden\]/);
+    expect(cloudflareWorkers.parseVersions("[]")).toEqual([]);
+  });
+});
+
+describe("provider command safety and resolution", () => {
+  it("refuses unsafe arguments before calling exec", () => {
+    const cwd = makeTempDir({
+      "node_modules/.bin/wrangler.cmd": "@echo off\r\n",
+    });
+    let started = false;
+    const context = makeContext(cwd, {
+      platform: "win32",
+      exec: () => {
+        started = true;
+        return { code: 0, stdout: "", stderr: "" };
+      },
+    });
+    for (const badArg of [
+      "x&ver>INJECTED.txt",
+      "a|b",
+      "a<b",
+      "a>b",
+      "a^b",
+      'a"b',
+      "%PATH%",
+      "!VAR!",
+      "a\nb",
+      "a\rb",
+    ]) {
+      expect(() =>
+        runProviderCommand(context, cwd, ["wrangler", "versions", "list", "--name", badArg]),
+      ).toThrow(/unsafe argument/);
+      expect(started).toBe(false);
+    }
+    expect(existsSync(path.join(cwd, "INJECTED.txt"))).toBe(false);
+  });
+
+  it("prefers repo node_modules/.bin over PATH and picks .cmd on Windows", () => {
+    const pathBin = makeTempDir({
+      wrangler: "#!/bin/sh\n",
+      "wrangler.cmd": "@echo off\r\n",
+    });
+    const repo = makeTempDir({
+      "node_modules/.bin/wrangler": "#!/bin/sh\n",
+      "node_modules/.bin/wrangler.cmd": "@echo off\r\n",
+    });
+    const winCtx = makeContext(repo, {
+      platform: "win32",
+      env: { PATH: pathBin },
+    });
+    expect(findProviderCommand(winCtx, repo, "wrangler")).toBe(
+      path.join(repo, "node_modules", ".bin", "wrangler.cmd"),
+    );
+
+    const posixCtx = makeContext(repo, {
+      platform: "linux",
+      env: { PATH: "" },
+    });
+    expect(findProviderCommand(posixCtx, repo, "wrangler")).toBe(
+      path.join(repo, "node_modules", ".bin", "wrangler"),
+    );
+
+    const noLocal = makeTempDir();
+    const fallbackCtx = makeContext(noLocal, {
+      platform: process.platform,
+      env: { PATH: pathBin },
+    });
+    expect(findProviderCommand(fallbackCtx, noLocal, "wrangler")).toBe(
+      path.join(pathBin, process.platform === "win32" ? "wrangler.cmd" : "wrangler"),
+    );
+
+    const calls: [string, string[]][] = [];
+    const execCtx = makeContext(repo, {
+      platform: "win32",
+      env: { PATH: "" },
+      exec: (file, args) => {
+        calls.push([file, args]);
+        return { code: 0, stdout: "[]", stderr: "" };
+      },
+    });
+    runProviderCommand(execCtx, repo, ["wrangler", "versions", "list", "--json"]);
+    expect(calls).toEqual([
+      [
+        "cmd.exe",
+        [
+          "/d",
+          "/c",
+          path.join(repo, "node_modules", ".bin", "wrangler.cmd"),
+          "versions",
+          "list",
+          "--json",
+        ],
+      ],
+    ]);
+  });
+
+  it("blocks unsafe values in deploy commands before starting wrangler", async () => {
+    const cwd = makeTempDir({
+      ".git/HEAD": "",
+      ".vishwakarma/vk.json": {
+        name: "demo",
+        deployments: {
+          api: {
+            provider: "cloudflare-workers",
+            app: "demo-api",
+            environments: [],
+          },
+        },
+      },
+    });
+    let started = false;
+    const exec: Exec = () => {
+      started = true;
+      return { code: 0, stdout: "[]", stderr: "" };
+    };
+
+    const cInit = makeContext(cwd, { exec });
+    expect(await runCli(["deploy:init", "--config", "x&ver>INJECTED.txt", "--yes"], cInit)).toBe(1);
+    expect(cInit.err()).toMatch(/Config path/);
+
+    const cListTarget = makeContext(cwd, { exec });
+    expect(await runCli(["deploy:list", "api", "--env", "x&ver>INJECTED.txt"], cListTarget)).toBe(
+      1,
+    );
+    expect(cListTarget.err()).toMatch(/Environment/);
+
+    const cListAll = makeContext(cwd, { exec });
+    expect(await runCli(["deploy:list", "--env", "-flag"], cListAll)).toBe(1);
+    expect(cListAll.err()).toMatch(/Environment/);
+
+    const cLogs = makeContext(cwd, { exec });
+    expect(await runCli(["deploy:logs", "api", "--env", "x&ver>INJECTED.txt"], cLogs)).toBe(1);
+    expect(cLogs.err()).toMatch(/Environment/);
+
+    const badAppRepo = makeTempDir({
+      ".git/HEAD": "",
+      ".vishwakarma/vk.json": {
+        name: "demo",
+        deployments: {
+          api: {
+            provider: "cloudflare-workers",
+            app: "x&ver>INJECTED.txt",
+            environments: [],
+          },
+        },
+      },
+    });
+    const cBadApp = makeContext(badAppRepo, { exec });
+    expect(await runCli(["deploy:list"], cBadApp)).toBe(1);
+    expect(cBadApp.err()).toMatch(/deployments\.api\.app/);
+
+    const badConfigRepo = makeTempDir({
+      ".git/HEAD": "",
+      ".vishwakarma/vk.json": {
+        name: "demo",
+        deployments: {
+          api: {
+            provider: "cloudflare-workers",
+            app: "demo-api",
+            config: "x&ver>INJECTED.txt",
+            environments: [],
+          },
+        },
+      },
+    });
+    const cBadConfig = makeContext(badConfigRepo, { exec });
+    expect(await runCli(["deploy:list"], cBadConfig)).toBe(1);
+    expect(cBadConfig.err()).toMatch(/deployments\.api\.config/);
+
+    expect(started).toBe(false);
   });
 });
 
@@ -553,6 +802,60 @@ describe("vk deploy:list", () => {
     expect(data.targets[0]?.environments[1]?.error).toMatch(/wrangler is not installed/);
     expect(data.warnings).toHaveLength(1);
   });
+
+  it("reports timeout instead of missing wrangler when wrangler is installed", async () => {
+    const binName = process.platform === "win32" ? "wrangler.cmd" : "wrangler";
+    const cwd = makeTempDir({
+      ".git/HEAD": "",
+      [`node_modules/.bin/${binName}`]: "",
+      ".vishwakarma/vk.json": {
+        name: "demo",
+        deployments: {
+          api: {
+            provider: "cloudflare-workers",
+            app: "demo-api",
+            environments: ["production"],
+          },
+        },
+      },
+    });
+    const ctx = makeContext(cwd, {
+      exec: () => ({ code: null, stdout: "", stderr: "" }),
+    });
+    expect(await runCli(["deploy:list", "--json"], ctx)).toBe(1);
+    const data = JSON.parse(ctx.out()) as {
+      targets: { environments: { error: string | null }[] }[];
+    };
+    expect(data.targets[0]?.environments[0]?.error).toMatch(/wrangler timed out after 30s/);
+  });
+
+  it("reports non-JSON wrangler versions output as an error with a reason", async () => {
+    const cwd = makeTempDir({
+      ".git/HEAD": "",
+      ".vishwakarma/vk.json": {
+        name: "demo",
+        deployments: {
+          api: {
+            provider: "cloudflare-workers",
+            app: "demo-api",
+            environments: ["production"],
+          },
+        },
+      },
+    });
+    const ctx = makeContext(cwd, {
+      exec: () => ({ code: 0, stdout: "Not JSON from wrangler", stderr: "" }),
+    });
+    expect(await runCli(["deploy:list", "--json"], ctx)).toBe(1);
+    const data = JSON.parse(ctx.out()) as {
+      ok: boolean;
+      warnings: string[];
+      targets: { environments: { error: string | null; versions: unknown[] }[] }[];
+    };
+    expect(data.ok).toBe(false);
+    expect(data.targets[0]?.environments[0]?.error).toMatch(/invalid JSON.*Not JSON from wrangler/);
+    expect(data.warnings[0]).toMatch(/invalid JSON/);
+  });
 });
 
 describe("vk deploy:logs", () => {
@@ -576,11 +879,15 @@ describe("vk deploy:logs", () => {
       seen.push({ args: [file, ...args], timeout: timeoutMs });
       return {
         code: null,
-        stdout: `${JSON.stringify({
-          outcome: "ok",
-          eventTimestamp: 1700000000000,
-          logs: [{ level: "log", message: ["hello from worker"], timestamp: 1700000000100 }],
-        })}\n`,
+        stdout: `${JSON.stringify(
+          {
+            outcome: "ok",
+            eventTimestamp: 1700000000000,
+            logs: [{ level: "log", message: ["hello from worker"], timestamp: 1700000000100 }],
+          },
+          null,
+          2,
+        )}\n{\n  "outcome": "ok",\n  "logs": [`,
         stderr: "Connected to demo-api",
       };
     };
@@ -589,7 +896,8 @@ describe("vk deploy:logs", () => {
     expect(
       await runCli(["deploy:logs", "--limit", "10", "--seconds", "3", "--json"], jsonCtx),
     ).toBe(0);
-    expect(JSON.parse(jsonCtx.out())).toMatchObject({
+    const parsedLogs = JSON.parse(jsonCtx.out()) as Record<string, unknown>;
+    expect(parsedLogs).toMatchObject({
       ok: true,
       name: "api",
       provider: "cloudflare-workers",
@@ -597,6 +905,7 @@ describe("vk deploy:logs", () => {
       environment: "production",
       logs: [{ level: "log", message: "hello from worker", outcome: "ok" }],
     });
+    expect(parsedLogs).not.toHaveProperty("raw");
     expect(seen[0]).toEqual({
       args: [
         "wrangler",
@@ -650,5 +959,26 @@ describe("vk deploy:logs", () => {
     });
     expect(await runCli(["deploy:logs", "web", "--json"], c3)).toBe(1);
     expect(c3.err()).toMatch(/wrangler is not installed/);
+
+    const binName = process.platform === "win32" ? "wrangler.cmd" : "wrangler";
+    const withLocal = makeTempDir({
+      ".git/HEAD": "",
+      [`node_modules/.bin/${binName}`]: "",
+      ".vishwakarma/vk.json": {
+        name: "demo",
+        deployments: {
+          web: {
+            provider: "cloudflare-workers",
+            app: "demo-web",
+            environments: [],
+          },
+        },
+      },
+    });
+    const c4 = makeContext(withLocal, {
+      exec: () => ({ code: null, stdout: "", stderr: "" }),
+    });
+    expect(await runCli(["deploy:logs", "web", "--seconds", "3", "--json"], c4)).toBe(1);
+    expect(c4.err()).toMatch(/wrangler timed out after 3s/);
   });
 });

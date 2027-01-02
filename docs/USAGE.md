@@ -687,7 +687,11 @@ vk deploy:logs api --env production --limit 20 --seconds 5 --json
 
 `vk deploy:list` reads the deployed versions of each configured target and environment (using `wrangler versions list --json` and `wrangler deployments list --json` to mark the active traffic percentage). If one environment fails to read, it keeps going and reports the problem as a warning with exit code `1`.
 
-`vk deploy:logs` reads recent logs (using `wrangler tail --format json` for `--seconds <n>`, keeping up to `--limit <n>` entries) and hides tokens and secrets in the output. When a target has multiple environments, pass `--env <name>`. When a repo has more than one target, pass the target name.
+`vk deploy:logs` reads recent logs (using `wrangler tail --format json` for `--seconds <n>`, keeping up to `--limit <n>` entries) and hides tokens and secrets in the output. Raw tail events are not included in the output. When a target has multiple environments, pass `--env <name>`. When a repo has more than one target, pass the target name.
+
+`vk` looks for `wrangler` first in `node_modules/.bin` of the repo root and then on `PATH`.
+
+> **Tested with pretend answers only**: Automated tests mock `wrangler` output. Running `vk deploy:list` (`wrangler versions list --json`, `wrangler deployments list --json`) and `vk deploy:logs` (`wrangler tail --format json`) against a live Cloudflare account with an authenticated `wrangler` CLI has not been verified yet.
 
 ## 🔁 Global and pinned copies
 
