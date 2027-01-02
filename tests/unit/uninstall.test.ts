@@ -185,3 +185,25 @@ describe("vk machine uninstall", () => {
     ]);
   });
 });
+
+describe("an app that Windows protects", () => {
+  const EDGE: [string, string] = ["winget list", "Microsoft Edge  Microsoft.Edge  159.0.1  winget"];
+  const key = (value: string): [string, string] => [
+    "reg.exe query",
+    `    NoRemove    REG_DWORD    ${value}`,
+  ];
+
+  it("is not touched, and the reason is said", async () => {
+    const { uninstall, ran } = computer("win32 winget", [EDGE, key("0x1")]);
+    const { results } = await uninstall("microsoft-edge", "--yes");
+    expect(results[0]?.status).toBe("manual");
+    expect(results[0]?.parts[0]?.detail).toMatch(/Windows does not allow.*European/);
+    expect(ran).toEqual([]);
+  });
+
+  it("is removed where Windows allows it", async () => {
+    const { uninstall, ran } = computer("win32 winget", [EDGE, key("0x0")]);
+    await uninstall("microsoft-edge", "--yes");
+    expect(ran[0]).toContain("winget uninstall --id Microsoft.Edge");
+  });
+});

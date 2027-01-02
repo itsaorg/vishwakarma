@@ -7,7 +7,7 @@ import { mayInstallGlobally } from "../installers/apply-part.js";
 import { locate } from "../installers/find-part.js";
 import { takeInventory } from "../installers/inventory.js";
 import { getInstaller, INSTALLERS } from "../installers/registry.js";
-import { PROTECTED, removalOf } from "../installers/removal.js";
+import { isKeptByWindows, PROTECTED, removalOf } from "../installers/removal.js";
 import { statusOf } from "../installers/run.js";
 import { npmRun } from "../npm/client.js";
 import { freeBytes } from "../provisioner/disk.js";
@@ -34,7 +34,12 @@ interface Step {
 }
 
 /** How a person removes what no package manager reports. */
-function byHand({ page }: ToolPart, { source }: PartState, { platform }: CliContext): string {
+function byHand(part: ToolPart, { source }: PartState, cli: CliContext): string {
+  const { page } = part;
+  const { platform } = cli;
+  if (isKeptByWindows(part, cli)) {
+    return "Windows does not allow removing it on this computer. Microsoft allows that only in the European Economic Area.";
+  }
   const where =
     platform === "win32"
       ? "Settings, Apps, Installed apps"

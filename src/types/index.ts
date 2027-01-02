@@ -372,6 +372,8 @@ export interface ToolPart {
   registry?: string;
   /** Its folder on Windows, when its installer stops while a program from there runs. */
   closeFirst?: (found: string) => string | null;
+  /** Its key in the list of installed apps of Windows, when Windows may refuse to remove it. */
+  uninstallKey?: string;
   /** Extra arguments for a first install with winget. */
   wingetArgs?: string[];
   release?: ReleaseAsset;
