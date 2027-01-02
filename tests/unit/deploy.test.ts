@@ -218,8 +218,11 @@ describe("deployments schema", () => {
 });
 
 describe("deploy providers registry", () => {
-  it("lists cloudflare-workers behind the DeployProvider interface", () => {
-    expect(DEPLOY_PROVIDERS.map(({ id }) => id)).toEqual(["cloudflare-workers"]);
+  it("lists supported providers behind the DeployProvider interface", () => {
+    expect(DEPLOY_PROVIDERS.map(({ id }) => id)).toEqual([
+      "cloudflare-workers",
+      "digitalocean-app-platform",
+    ]);
     expect(getDeployProvider("cloudflare-workers")).toBe(cloudflareWorkers);
     expect(() => getDeployProvider("nope")).toThrow(/Unknown deployment provider "nope"/);
   });

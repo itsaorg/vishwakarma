@@ -36,6 +36,9 @@ export const DEPLOY_ENV_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 /** Allowed characters for a relative deployment config path. */
 export const DEPLOY_CONFIG_PATTERN = /^[a-zA-Z0-9._ ][a-zA-Z0-9._ /-]*$/;
 
+/** Allowed characters for a provider CLI account context (such as `doctl --context`). */
+export const DEPLOY_CONTEXT_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
 /** Checks that a deployment config path stays relative, inside the repo and shell-safe. */
 export function isSafeDeployConfig(value: string): boolean {
   const trimmedStart = value.trimStart();
@@ -52,7 +55,9 @@ const environment = z
   .string()
   .regex(DEPLOY_ENV_PATTERN, "Use letters, digits, dashes and underscores.");
 const deploymentTarget = z.strictObject({
-  provider: z.enum(["cloudflare-workers"]).describe("Deployment provider that runs this target."),
+  provider: z
+    .enum(["cloudflare-workers", "digitalocean-app-platform"])
+    .describe("Deployment provider that runs this target."),
   app: z
     .string()
     .min(1)
@@ -74,6 +79,15 @@ const deploymentTarget = z.strictObject({
     )
     .optional()
     .describe("Path to the provider config file, relative to the repo root."),
+  context: z
+    .string()
+    .min(1)
+    .regex(
+      DEPLOY_CONTEXT_PATTERN,
+      "Use letters, digits, dots, dashes and underscores, and do not start with a dash.",
+    )
+    .optional()
+    .describe("Provider CLI account context, such as a doctl auth context."),
   environments: z
     .array(environment)
     .default([])

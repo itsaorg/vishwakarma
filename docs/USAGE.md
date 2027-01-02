@@ -681,13 +681,16 @@ These commands use your own `gh` sign-in. `gh:project:init` also needs the `proj
 ```bash
 vk deploy:init --dry-run
 vk deploy:init --yes --json
+vk deploy:init --provider digitalocean-app-platform --context work --yes --json
 vk deploy:list
 vk deploy:list --env production --json
+vk deploy:list web --context personal --json
 vk deploy:logs
 vk deploy:logs api --env production --limit 20 --seconds 5 --json
+vk deploy:logs web --context work --limit 20 --json
 ```
 
-`vk.json` can name deployment targets under `deployments`, each with a provider, an app, an optional config path and its environments. Providers sit behind one interface; `cloudflare-workers` is the first one. None of these commands deploys anything.
+`vk.json` can name deployment targets under `deployments`, each with a provider, an app, an optional config path, an optional CLI context and its environments. Providers sit behind one interface: `cloudflare-workers` and `digitalocean-app-platform`. None of these commands creates or deploys anything.
 
 ```json
 {
@@ -697,20 +700,37 @@ vk deploy:logs api --env production --limit 20 --seconds 5 --json
       "app": "my-api",
       "config": "wrangler.jsonc",
       "environments": ["staging", "production"]
+    },
+    "web": {
+      "provider": "digitalocean-app-platform",
+      "app": "my-web-app",
+      "config": ".do/app.yaml",
+      "context": "work",
+      "environments": []
     }
   }
 }
 ```
 
-`vk deploy:init` detects `wrangler.jsonc`, `wrangler.json` or `wrangler.toml` in the repo root (or `--config <path>`) and writes the matching target into `.vishwakarma/vk.json`. Pass `--name <name>` to pick another target key, or `--provider <id>` to select a provider explicitly.
+`vk deploy:init` detects `wrangler.jsonc`, `wrangler.json` or `wrangler.toml` for `cloudflare-workers`, or `.do/app.yaml`, `.do/app.yml`, `app.yaml` or `app.yml` for `digitalocean-app-platform` (or `--config <path>`), and writes the matching target into `.vishwakarma/vk.json`. Pass `--name <name>` to pick another target key, `--provider <id>` to select a provider explicitly, or `--context <name>` to store a `doctl` auth context for a DigitalOcean target.
 
-`vk deploy:list` reads the deployed versions of each configured target and environment (using `wrangler versions list --json` and `wrangler deployments list --json` to mark the active traffic percentage). If one environment fails to read, it keeps going and reports the problem as a warning with exit code `1`.
+`vk deploy:list` reads the deployed versions of each configured target and environment:
 
-`vk deploy:logs` reads recent logs (using `wrangler tail --format json` for `--seconds <n>`, keeping up to `--limit <n>` entries) and hides tokens and secrets in the output. Raw tail events are not included in the output. When a target has multiple environments, pass `--env <name>`. When a repo has more than one target, pass the target name.
+- On `cloudflare-workers`, it runs `wrangler versions list --json` and `wrangler deployments list --json` to mark the active traffic percentage.
+- On `digitalocean-app-platform`, it runs `doctl apps list --output json` when `app` is a name rather than a UUID, and then `doctl apps list-deployments <app-id> --output json` to list deployments and mark the `ACTIVE` deployment.
 
-`vk` looks for `wrangler` first in `node_modules/.bin` of the repo root and then on `PATH`.
+If one environment or target fails to read, it keeps going and reports the problem as a warning with exit code `1`.
 
-> **Tested with pretend answers only**: Automated tests mock `wrangler` output. Running `vk deploy:list` (`wrangler versions list --json`, `wrangler deployments list --json`) and `vk deploy:logs` (`wrangler tail --format json`) against a live Cloudflare account with an authenticated `wrangler` CLI has not been verified yet.
+`vk deploy:logs` reads recent logs and hides tokens and secrets in the output:
+
+- On `cloudflare-workers`, it runs `wrangler tail --format json` for `--seconds <n>`, keeping up to `--limit <n>` entries. Raw tail events are not included in the output.
+- On `digitalocean-app-platform`, it runs `doctl apps logs <app-id> --tail <limit>` (resolving an app name with `doctl apps list --output json` first when needed).
+
+When a target has multiple environments, pass `--env <name>`. When a repo has more than one target, pass the target name. For DigitalOcean App Platform, pass `--context <name>` on any `deploy:*` command (or set `context` on the target in `vk.json`) to use another `doctl` auth context. `vk` only passes `--context <name>` to `doctl` and never runs `doctl auth switch`, so the active context never changes.
+
+`vk` looks for `wrangler` and `doctl` first in `node_modules/.bin` of the repo root and then on `PATH`.
+
+> **Tested with pretend answers only**: Automated tests mock `wrangler` and `doctl` output. Running `vk deploy:list` and `vk deploy:logs` against live Cloudflare or DigitalOcean accounts has not been verified yet.
 
 ## 🔁 Global and pinned copies
 

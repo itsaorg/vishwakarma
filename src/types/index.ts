@@ -964,13 +964,14 @@ export interface Board {
 }
 
 /** The deployment providers `vk` can read. */
-export type DeployProviderId = "cloudflare-workers";
+export type DeployProviderId = "cloudflare-workers" | "digitalocean-app-platform";
 
 /** One deployment target configured in `vk.json`. */
 export interface DeployTarget {
   provider: DeployProviderId;
   app: string;
   config?: string | undefined;
+  context?: string | undefined;
   environments: string[];
 }
 
@@ -1015,6 +1016,7 @@ export interface DeployTargetStatus {
   provider: DeployProviderId;
   app: string;
   config: string | null;
+  context: string | null;
   environments: DeployEnvironmentStatus[];
 }
 
@@ -1024,8 +1026,14 @@ export interface DeployProvider {
   title: string;
   /** The CLI command that proves this provider's tool is available. */
   command: string;
+  /** Whether the provider accepts a CLI account context (such as `doctl --context`). */
+  supportsContext?: boolean;
   /** Detects a target from a config file in `root`, or null when absent. */
   detect: (root: string, configPath?: string) => DetectedDeployTarget | null;
+  /** Optional command that maps a target's app name to a provider app id. Returns null when not needed. */
+  resolveAppCommand?: (target: DeployTarget) => [string, ...string[]] | null;
+  /** Parses the output of `resolveAppCommand` into a provider app id. */
+  parseAppId?: (output: string, target: DeployTarget) => string;
   /** Command that lists versions for a target (and optional environment). */
   versionsCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
   /** Parses the output of `versionsCommand`. */

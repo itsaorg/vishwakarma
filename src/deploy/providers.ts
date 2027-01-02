@@ -4,9 +4,13 @@
 import { CliError } from "../cli/cli-error.js";
 import type { DeployProvider, DeployProviderId } from "../types/index.js";
 import { cloudflareWorkers } from "./cloudflare-workers.js";
+import { digitalOceanAppPlatform } from "./digitalocean-app-platform.js";
 
 /** The deployment providers `vk` knows how to read. */
-export const DEPLOY_PROVIDERS: readonly DeployProvider[] = [cloudflareWorkers];
+export const DEPLOY_PROVIDERS: readonly DeployProvider[] = [
+  cloudflareWorkers,
+  digitalOceanAppPlatform,
+];
 
 /** Finds one deployment provider by its id. */
 export function getDeployProvider(id: string): DeployProvider {

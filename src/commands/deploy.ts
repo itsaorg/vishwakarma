@@ -7,7 +7,11 @@ import { perform, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
 import { loadConfig, parseConfig } from "../config/load.js";
-import { DEPLOY_ENV_PATTERN, isSafeDeployConfig } from "../config/schema.js";
+import {
+  DEPLOY_CONTEXT_PATTERN,
+  DEPLOY_ENV_PATTERN,
+  isSafeDeployConfig,
+} from "../config/schema.js";
 import { DEPLOY_PROVIDERS, getDeployProvider } from "../deploy/providers.js";
 import { readEnvironmentStatus, readTargetLogs } from "../deploy/run.js";
 import type {
@@ -55,12 +59,14 @@ function sameTarget(existing: unknown, next: DeployTarget): boolean {
     provider: existing.provider,
     app: existing.app,
     ...(existing.config !== undefined ? { config: existing.config } : {}),
+    ...(existing.context !== undefined ? { context: existing.context } : {}),
     environments: Array.isArray(existing.environments) ? existing.environments : [],
   };
   const normalizedNext = {
     provider: next.provider,
     app: next.app,
     ...(next.config !== undefined ? { config: next.config } : {}),
+    ...(next.context !== undefined ? { context: next.context } : {}),
     environments: next.environments,
   };
   return isDeepStrictEqual(normalizedExisting, normalizedNext);
@@ -125,6 +131,14 @@ function checkEnvName(env: string): void {
   }
 }
 
+function checkContextName(contextName: string): void {
+  if (!DEPLOY_CONTEXT_PATTERN.test(contextName)) {
+    throw new CliError(
+      `Context "${contextName}" is not valid. Use letters, digits, dots, dashes and underscores, and do not start with a dash.`,
+    );
+  }
+}
+
 function validateEnv(targetName: string, target: DeployTarget, env: string): void {
   checkEnvName(env);
   if (target.environments.length > 0 && !target.environments.includes(env)) {
@@ -136,7 +150,7 @@ function validateEnv(targetName: string, target: DeployTarget, env: string): voi
 
 /** `vk deploy:init`: writes a deployment target from the provider config in this repo. */
 export async function deployInit(
-  request: { provider?: string; name?: string; config?: string },
+  request: { provider?: string; name?: string; config?: string; context?: string },
   context: CliContext,
   options: GlobalOptions,
   confirm: Confirm,
@@ -145,6 +159,9 @@ export async function deployInit(
     throw new CliError(
       `Config path "${request.config}" is not valid. Use a relative path inside the repo without '..', with letters, digits, spaces and . _ - /, not starting with -.`,
     );
+  }
+  if (request.context !== undefined) {
+    checkContextName(request.context);
   }
   const root = findRepoRoot(context.cwd);
   const loaded = loadConfig(root);
@@ -155,6 +172,13 @@ export async function deployInit(
     throw new CliError("Move the config to .vishwakarma/vk.json first (run vk config migrate).");
   }
   const detected = detectTarget(root, request.provider, request.config);
+  const provider = getDeployProvider(detected.target.provider);
+  if (request.context !== undefined) {
+    if (!provider.supportsContext) {
+      throw new CliError(`Provider "${provider.id}" does not support --context.`);
+    }
+    detected.target = { ...detected.target, context: request.context };
+  }
   const name = request.name ?? detected.name;
   if (!TARGET_ID.test(name)) {
     throw new CliError(
@@ -187,8 +211,9 @@ export async function deployInit(
   const verb = updated ? "update" : "add";
   const envs =
     detected.target.environments.length > 0 ? ` (${detected.target.environments.join(", ")})` : "";
+  const ctxSuffix = detected.target.context ? `, context ${detected.target.context}` : "";
   const plan = [
-    `${verb} deployment target "${name}" (${detected.target.provider}: ${detected.target.app}${envs}) in ${file}`,
+    `${verb} deployment target "${name}" (${detected.target.provider}: ${detected.target.app}${ctxSuffix}${envs}) in ${file}`,
   ];
   return perform(
     plan,
@@ -210,11 +235,14 @@ export async function deployInit(
 /** `vk deploy:list`: shows configured targets, apps and their deployed versions. */
 export function deployList(
   targetName: string | undefined,
-  request: { env?: string },
+  request: { env?: string; context?: string },
   context: CliContext,
 ): CommandResult {
   if (request.env !== undefined) {
     checkEnvName(request.env);
+  }
+  if (request.context !== undefined) {
+    checkContextName(request.context);
   }
   const root = findRepoRoot(context.cwd);
   const deployments = requireDeployments(root);
@@ -239,25 +267,36 @@ export function deployList(
       validateEnv(only.name, only.target, request.env);
     }
   }
+  if (request.context !== undefined && targetName !== undefined) {
+    const only = selected[0];
+    if (only && !getDeployProvider(only.target.provider).supportsContext) {
+      throw new CliError(`Provider "${only.target.provider}" does not support --context.`);
+    }
+  }
 
   const targets: DeployTargetStatus[] = [];
   const warnings: string[] = [];
 
   for (const { name, target } of selected) {
     const provider = getDeployProvider(target.provider);
+    const effectiveTarget =
+      request.context !== undefined && provider.supportsContext
+        ? { ...target, context: request.context }
+        : target;
     const envs: (string | undefined)[] =
       request.env !== undefined
-        ? target.environments.length === 0 || target.environments.includes(request.env)
+        ? effectiveTarget.environments.length === 0 ||
+          effectiveTarget.environments.includes(request.env)
           ? [request.env]
           : []
-        : target.environments.length > 0
-          ? target.environments
+        : effectiveTarget.environments.length > 0
+          ? effectiveTarget.environments
           : [undefined];
     if (envs.length === 0) {
       continue;
     }
     const environments = envs.map((env) => {
-      const status = readEnvironmentStatus(context, root, provider, target, env);
+      const status = readEnvironmentStatus(context, root, provider, effectiveTarget, env);
       if (status.error) {
         const label = env ? `${name} (${env})` : name;
         warnings.push(`Could not read versions of ${label}: ${status.error}`);
@@ -266,9 +305,10 @@ export function deployList(
     });
     targets.push({
       name,
-      provider: target.provider,
-      app: target.app,
-      config: target.config ?? null,
+      provider: effectiveTarget.provider,
+      app: effectiveTarget.app,
+      config: effectiveTarget.config ?? null,
+      context: effectiveTarget.context ?? null,
       environments,
     });
   }
@@ -278,7 +318,8 @@ export function deployList(
   }
 
   const text = targets.flatMap((target) => {
-    const header = `${target.name} (${target.provider}: ${target.app})`;
+    const ctx = target.context ? `, context: ${target.context}` : "";
+    const header = `${target.name} (${target.provider}: ${target.app}${ctx})`;
     const lines = target.environments.flatMap((env) => {
       const label = env.environment ?? "default";
       if (env.error) {
@@ -304,11 +345,14 @@ export function deployList(
 /** `vk deploy:logs`: shows recent logs for a deployment target. */
 export function deployLogs(
   targetName: string | undefined,
-  request: { env?: string; limit: string; seconds: string },
+  request: { env?: string; context?: string; limit: string; seconds: string },
   context: CliContext,
 ): CommandResult {
   const limit = positive(request.limit);
   const seconds = positive(request.seconds);
+  if (request.context !== undefined) {
+    checkContextName(request.context);
+  }
   const root = findRepoRoot(context.cwd);
   const deployments = requireDeployments(root);
   const { name, target } = pickTarget(deployments, targetName);
@@ -325,7 +369,12 @@ export function deployLogs(
   }
 
   const provider = getDeployProvider(target.provider);
-  const logs = readTargetLogs(context, root, provider, target, {
+  if (request.context !== undefined && !provider.supportsContext) {
+    throw new CliError(`Provider "${provider.id}" does not support --context.`);
+  }
+  const effectiveTarget =
+    request.context !== undefined ? { ...target, context: request.context } : target;
+  const logs = readTargetLogs(context, root, provider, effectiveTarget, {
     environment,
     limit,
     seconds,
@@ -333,7 +382,7 @@ export function deployLogs(
   const label = environment ? `${name} (${environment})` : name;
   const text =
     logs.length === 0
-      ? [`No logs received for ${label} (${target.app}).`]
+      ? [`No logs received for ${label} (${effectiveTarget.app}).`]
       : logs.map((entry) => {
           const prefix = [entry.timestamp, entry.level ? `[${entry.level}]` : null]
             .filter((part): part is string => Boolean(part))
@@ -344,8 +393,9 @@ export function deployLogs(
   return {
     data: {
       name,
-      provider: target.provider,
-      app: target.app,
+      provider: effectiveTarget.provider,
+      app: effectiveTarget.app,
+      context: effectiveTarget.context ?? null,
       environment: environment ?? null,
       logs,
     },
