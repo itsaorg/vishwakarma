@@ -14,6 +14,7 @@ import { planPackage } from "../provisioner/plan.js";
 import { runVendorScript, VENDORS } from "../provisioner/vendor-script.js";
 import type { InstallContext, PartResult, ReleaseAsset, ToolPart } from "../types/index.js";
 import { findPart, locate, owner } from "./find-part.js";
+import { explainWinget, isNetworkFailure } from "./winget-failure.js";
 
 const GIB = 1024 ** 3;
 
@@ -27,6 +28,9 @@ const releaseSchema = z.object({
     }),
   ),
 });
+
+/** winget reports "no newer version" as a failure. Signed and unsigned. */
+const WINGET_UP_TO_DATE = [-1978335189, 2316632107];
 
 type Outcome = Omit<PartResult, "name">;
 
@@ -49,6 +53,35 @@ function execute(
     );
   }
   return { status: done, detail };
+}
+
+/** Runs a package manager. winget fails with a bare number, so its reasons are put in words. */
+function runManager(
+  part: ToolPart,
+  command: [string, ...string[]],
+  { cli }: InstallContext,
+  done: "installed" | "updated",
+): Outcome {
+  const detail = command.join(" ");
+  const isWinget = command[0] === "winget";
+  let code = cli.run(command, cli.cwd);
+  if (isWinget && isNetworkFailure(code)) {
+    cli.progress?.(`The download of ${part.name} stopped. Trying once more...`);
+    code = cli.run(command, cli.cwd);
+  }
+  if (code === 0) {
+    return { status: done, detail };
+  }
+  if (code === null) {
+    throw new CliError(`${detail} did not start.`);
+  }
+  if (isWinget && done === "updated" && WINGET_UP_TO_DATE.includes(code)) {
+    return { status: "present", detail: "already up to date" };
+  }
+  throw new CliError(
+    (isWinget ? explainWinget(part, code, cli) : null) ??
+      `${detail} failed with exit code ${String(code)}.`,
+  );
 }
 
 /** Downloads a program from GitHub Releases and checks it against GitHub's own checksum. */
@@ -158,7 +191,10 @@ async function tryInstall(part: ToolPart, context: InstallContext): Promise<Outc
   }
   if (plan) {
     const extra = plan.manager === "winget" ? (part.wingetArgs ?? []) : [];
-    return execute([...plan.command, ...extra], context, "installed");
+    const command: [string, ...string[]] = [...plan.command, ...extra];
+    return options.dryRun
+      ? { status: "planned", detail: command.join(" ") }
+      : runManager(part, command, context, "installed");
   }
   if (part.release && file) {
     return fromRelease(part.release, file, context, "installed");
@@ -190,19 +226,9 @@ async function tryUpdate(part: ToolPart, context: InstallContext): Promise<Outco
   const manager = owner(part, cli);
   const plan = manager && planPackage({ [manager]: part.packages?.[manager] ?? "" }, "update", cli);
   if (plan) {
-    // winget reports "no newer version" as a failure.
-    const upToDate = plan.manager === "winget" ? WINGET_UP_TO_DATE : [];
-    if (context.options.dryRun) {
-      return { status: "planned", detail: plan.command.join(" ") };
-    }
-    const code = cli.run(plan.command, cli.cwd);
-    if (code !== null && upToDate.includes(code)) {
-      return { status: "present", detail: "already up to date" };
-    }
-    if (code !== 0) {
-      throw new CliError(`${plan.command.join(" ")} failed with exit code ${String(code)}.`);
-    }
-    return { status: "updated", detail: plan.command.join(" ") };
+    return context.options.dryRun
+      ? { status: "planned", detail: plan.command.join(" ") }
+      : runManager(part, plan.command, context, "updated");
   }
   if (part.selfUpdate) {
     const [command, ...args] = part.selfUpdate;
@@ -223,9 +249,6 @@ async function tryUpdate(part: ToolPart, context: InstallContext): Promise<Outco
   }
   return { status: "manual", detail: `Update it from inside the app, or from ${part.page}.` };
 }
-
-/** "No applicable update found", signed and unsigned. */
-const WINGET_UP_TO_DATE = [-1978335189, 2316632107];
 
 /** Installs or updates one program. A failure is reported, so the other programs still run. */
 export async function applyPart(

@@ -139,7 +139,10 @@ export function createProgram(base: CliContext): {
 
   machineCommand
     .command("signin")
-    .argument("[tools...]", "gh, claude-cli, agy-cli or grok-build. Without any: all of them")
+    .argument(
+      "[tools...]",
+      "gh, wrangler, doctl, claude-cli, agy-cli or grok-build. Without any: all of them",
+    )
     .option("--check", "Only show which tools are signed in", false)
     .description("Sign in to the installed tools. Exits with 2 while one is not signed in")
     .action((ids: string[], request: { check: boolean }) =>

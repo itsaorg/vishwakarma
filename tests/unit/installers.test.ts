@@ -92,7 +92,8 @@ describe("registry", () => {
     expect(INSTALLERS.map(({ id }) => id).sort()).toEqual(
       [
         ...["git", "git-flow", "gh", "github-desktop", "node", "uv", "python", "rust", "c-cpp"],
-        ...["docker", "docker-compose", "docker-desktop", "claude-cli", "agy-cli", "grok-build"],
+        ...["docker", "docker-compose", "docker-desktop", "wrangler", "doctl", "claude-cli"],
+        ...["agy-cli", "grok-build"],
         ...["barbarik", "vishwakarma", ...catalog.map(({ id }) => id)],
         ...["claude-desktop", "agy-desktop", "grok-bot", "grok-desktop", "vscode", "postman"],
         ...["mongodb-compass", "brave", "blender", "davinci-resolve", "kaggle", "local-llm"],
@@ -108,11 +109,13 @@ describe("registry", () => {
     expect(ids("base", ["rust"])).toContain("rust");
     expect(ids("none", ["kaggle"])).toEqual(["uv", "kaggle"]);
     const full = ids("full");
-    expect(full).toHaveLength(INSTALLERS.length - catalog.length - 3);
-    for (const id of ["vishwakarma", "claude-desktop", "agy-desktop"]) {
+    expect(full).toHaveLength(INSTALLERS.length - catalog.length - 5);
+    for (const id of ["vishwakarma", "claude-desktop", "agy-desktop", "wrangler", "doctl"]) {
       expect(full).not.toContain(id);
     }
     expect(full).toEqual(expect.arrayContaining(["claude-cli", "agy-cli"]));
+    expect(ids("none", ["wrangler"])).toEqual(["node", "wrangler"]);
+    expect(ids("none", ["doctl"])).toEqual(["doctl"]);
     expect(ids("none", ["claude-desktop"])).toEqual(["claude-desktop"]);
     expect(ids("none", ["vlc"])).toEqual(["vlc"]);
   });
@@ -393,6 +396,58 @@ describe("updating", () => {
     }
   });
 
+  /** Updates a tool with a winget that ends with these codes, one after the other. */
+  const updateWith = async (id: string, name: string, codes: number[], users = "") => {
+    const folder = tempTree({ "cmd/git.exe": "" });
+    const { context, installed, bin } = machine(winget, "win32");
+    installed.add(name);
+    const ran: string[][] = [];
+    const said: string[] = [];
+    const asked: string[] = [];
+    const { exec } = context.cli;
+    Object.assign(context.cli, {
+      env: { PATH: id === "git" ? `${bin};${path.join(folder, "cmd")}` : bin },
+      progress: (text: string) => said.push(text),
+      run: (command: string[]) => codes[ran.push(command) - 1] ?? 0,
+      exec: (file: string, args: string[], cwd: string) => {
+        if (file !== "powershell.exe") return exec(file, args, cwd);
+        asked.push(args.at(-1) ?? "");
+        return { code: 0, stdout: users, stderr: "" };
+      },
+    });
+    const [result] = await runInstallers([getInstaller(id)], "update", context);
+    return { part: result?.parts[0], ran, said, asked, folder };
+  };
+
+  it.runIf(onWindows)("names the programs that use Git when its installer stops", async () => {
+    const busy = await updateWith("git", "Git.Git", [2316632070], "bash\r\ngit\r\n");
+    expect(busy.part).toMatchObject({ status: "failed" });
+    expect(busy.part?.detail).toMatch(/bash, git\. Close them.*0x8a150006/);
+    expect(busy.asked[0]).toContain(`'${busy.folder}\\'`);
+    expect(busy.ran).toHaveLength(1);
+    const gone = await updateWith("git", "Git.Git", [-1978335226]);
+    expect(gone.part?.detail).toMatch(/most likely.*Close terminals.*0x8a150006/);
+  });
+
+  it("tries a download once more, and then blames the connection", async () => {
+    const back = await updateWith("gh", "GitHub.cli", [0x80072ee2, 0]);
+    expect(back.part?.status).toBe("updated");
+    expect(back.said.join()).toContain("Trying once more");
+    const down = await updateWith("gh", "GitHub.cli", [0x80072ee2, 0x80072ee2, 0]);
+    expect(down.ran).toHaveLength(2);
+    expect(down.part?.detail).toMatch(/server did not answer.*internet.*0x80072ee2/);
+    expect(down.part?.detail).not.toMatch(/close/i);
+  });
+
+  it("asks to close an app only when winget says that it is open", async () => {
+    const open = await updateWith("gh", "GitHub.cli", [0x8a150101]);
+    expect(open.part?.detail).toMatch(/Close that program/);
+    const stopped = await updateWith("gh", "GitHub.cli", [0x8a150006]);
+    expect(stopped.part?.detail).toMatch(/installer stopped/);
+    expect(stopped.part?.detail).not.toMatch(/close/i);
+    expect(stopped.asked).toEqual([]);
+  });
+
   it("uses the tool's own updater, or points at its page", async () => {
     const { context, ran, bin } = machine(winget);
     const folder = tempTree({ "claude.exe": "", "gh.exe": "" });
@@ -443,6 +498,75 @@ describe("Barbarik", () => {
     });
     const { result } = await act("update", path.join(root, "node_modules", ".bin"));
     expect(result?.status).toBe("missing");
+  });
+});
+
+describe("cloud tools", () => {
+  it.each(onWindows ? (["win32"] as const) : (["win32", "linux", "darwin"] as const))(
+    "installs and updates wrangler with npm on %s",
+    async (platform) => {
+      const folder = tempTree({
+        "npm.cmd": "",
+        "node_modules/npm/bin/npm-cli.js": "",
+      });
+      const setup = machine(null, platform, {}, { env: { PATH: folder } });
+      const [installed] = await runInstallers([getInstaller("wrangler")], "install", setup.context);
+      const expected = "install --global wrangler@latest";
+      const actual = (command: string[]) =>
+        (platform === "win32" ? command.slice(2) : command.slice(1)).join(" ");
+      expect(installed).toMatchObject({
+        status: "installed",
+        notes: ["Sign in with: vk machine signin wrangler"],
+      });
+      expect(setup.ran.map(actual)).toEqual([expected]);
+
+      const exe = platform === "win32" ? "wrangler.exe" : "wrangler";
+      const sep = platform === "win32" ? ";" : ":";
+      setup.context.cli.env = { PATH: `${folder}${sep}${tempTree({ [exe]: "" })}` };
+      const [updated] = await runInstallers([getInstaller("wrangler")], "update", setup.context);
+      expect(updated?.status).toBe("updated");
+      expect(setup.ran.slice(1).map(actual)).toEqual([expected]);
+    },
+  );
+
+  it("plans wrangler with npm and doctl per platform", async () => {
+    const dry = { ...options, dryRun: true };
+    const win = machine(winget, "win32", { options: dry });
+    const [winWrangler] = await runInstallers([getInstaller("wrangler")], "install", win.context);
+    expect(winWrangler?.parts[0]).toMatchObject({
+      status: "planned",
+      detail: "npm install --global wrangler@latest",
+    });
+
+    const [winDoctl] = await runInstallers([getInstaller("doctl")], "install", win.context);
+    expect(winDoctl?.parts[0]).toMatchObject({ status: "planned" });
+    expect(winDoctl?.parts[0]?.detail).toContain("DigitalOcean.Doctl");
+
+    const doctlParts = getInstaller("doctl").partsOf(win.context);
+    expect(doctlParts[0]?.packages).toEqual({
+      winget: "DigitalOcean.Doctl",
+      choco: "doctl",
+      scoop: "doctl",
+      brew: "doctl",
+      dnf: "doctl",
+      pacman: "doctl",
+    });
+  });
+
+  it("installs doctl with a package manager and falls back to its page on apt", async () => {
+    const win = machine(winget, "win32");
+    const [winResult] = await runInstallers([getInstaller("doctl")], "install", win.context);
+    expect(winResult).toMatchObject({
+      status: "installed",
+      notes: ["Sign in with: vk machine signin doctl"],
+    });
+    expect(win.ran[0]).toContain("DigitalOcean.Doctl");
+
+    const linuxApt = machine(apt, "linux");
+    const [aptResult] = await runInstallers([getInstaller("doctl")], "install", linuxApt.context);
+    expect(aptResult?.status).toBe("manual");
+    expect(aptResult?.parts[0]?.detail).toContain("docs.digitalocean.com/reference/doctl");
+    expect(linuxApt.ran).toEqual([]);
   });
 });
 

@@ -42,6 +42,8 @@ describe("vk machine signin", () => {
     const data = JSON.parse(context.out()) as Record<string, unknown>;
     expect(states(data)).toEqual({
       gh: "signed-in",
+      wrangler: "missing",
+      doctl: "missing",
       "claude-cli": "signed-out",
       "agy-cli": "missing",
       "grok-build": "missing",
@@ -88,5 +90,33 @@ describe("vk machine signin", () => {
     const refused = machineSignin(["node"], {}, broken.context, yes, never);
     await expect(refused).rejects.toThrow(/no sign-in for "node"/);
     expect((await machineSignin(["gh"], {}, broken.context, yes, never)).exitCode).toBe(2);
+  });
+
+  it("signs in to wrangler and doctl without printing check output", async () => {
+    const checked: string[] = [];
+    const done = new Set<string>();
+    const opened: string[] = [];
+    const name = (file: string): string => path.basename(file, ".exe");
+    const context = fakeContext({
+      platform: "win32",
+      interactive: true,
+      env: { PATH: tempTree({ "wrangler.exe": "", "doctl.exe": "" }) },
+      exec: (file, args) => {
+        checked.push([name(file), ...args].join(" "));
+        return { code: done.has(name(file)) ? 0 : 1, stdout: SECRET, stderr: SECRET };
+      },
+      run: ([file, ...args]) => {
+        opened.push([name(file), ...args].join(" "));
+        done.add(name(file));
+        return 0;
+      },
+    });
+    const result = await machineSignin(["wrangler", "doctl"], {}, context, yes, never);
+    expect(opened).toEqual(["wrangler login", "doctl auth login"]);
+    expect(checked).toContain("wrangler whoami --json");
+    expect(checked).toContain("doctl account get");
+    expect(states(result.data)).toEqual({ wrangler: "signed-in", doctl: "signed-in" });
+    expect(result.exitCode).toBe(0);
+    expect(JSON.stringify(result)).not.toMatch(/ana@|gho_/);
   });
 });
