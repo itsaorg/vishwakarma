@@ -140,6 +140,15 @@ describe("vk machine list", () => {
     expect((await list(at(), "--kind", "toy")).error?.message).toMatch(/tool/);
     expect((await list(at(), "nope")).error?.message).toMatch(/no installer/);
   });
+
+  it("shows wrangler and doctl in the cloud group", async () => {
+    const at = computer("win32 winget");
+    const { items } = await list(at, "wrangler", "doctl");
+    expect(items).toMatchObject([
+      { id: "wrangler", category: "cloud", kind: "tool", canInstall: true },
+      { id: "doctl", category: "cloud", kind: "tool", canInstall: true },
+    ]);
+  });
 });
 
 describe("the apps", () => {

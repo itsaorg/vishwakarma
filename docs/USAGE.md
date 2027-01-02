@@ -119,6 +119,7 @@ flowchart LR
 | VCS        | `git`, `git-flow`, `gh`, `github-desktop`                                                              |
 | Runtimes   | `node`, `uv`, `python`, `rust`, `c-cpp`                                                                |
 | Containers | `docker`, `docker-compose`, `docker-desktop`                                                           |
+| Cloud      | `wrangler`, `doctl`                                                                                    |
 | AI agents  | `barbarik`, `claude-cli`, `agy-cli`, `grok-build`, `claude-desktop`, `agy-desktop`, `grok-bot`, `grok-desktop` |
 | Dev apps   | `vscode`, `postman`, `mongodb-compass`                                                       |
 | Browsers   | `brave` |
@@ -169,9 +170,11 @@ vk machine signin claude-cli
 vk machine signin --check --json
 ```
 
-This shows whether `gh`, `claude-cli`, `agy-cli` and `grok-build` are signed in. In a terminal it then opens the sign-in of each installed tool that is not, and checks again. The tool itself does the sign-in, so `vk` never sees a password or a token, and it does not print the account.
+This shows whether `gh`, `wrangler`, `doctl`, `claude-cli`, `agy-cli` and `grok-build` are signed in. In a terminal it then opens the sign-in of each installed tool that is not, and checks again. The tool itself does the sign-in, so `vk` never sees a password or a token, and it does not print the account.
 
-With `--check`, `--dry-run` or `--json`, and without a terminal, it opens nothing. The exit code is `2` while a tool is not signed in. Grok Build has no command that tells, so its status is `unknown`.
+With `--check`, `--dry-run` or `--json`, and without a terminal, it opens nothing. The exit code is `2` while a tool is not signed in. Grok Build has no command that tells, so its status is `unknown`. `wrangler` signs in with `wrangler login`, and `doctl` signs in with `doctl auth login`.
+
+`wrangler` and `doctl` are in no profile, so only their id installs them. `wrangler` installs globally with npm on Windows, Linux and macOS. `doctl` installs with winget, Chocolatey, Scoop, Homebrew, dnf or pacman, and shows its download page when `apt` is the only package manager.
 
 ## 🔑 SSH key and signed commits
 

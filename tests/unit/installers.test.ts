@@ -92,7 +92,8 @@ describe("registry", () => {
     expect(INSTALLERS.map(({ id }) => id).sort()).toEqual(
       [
         ...["git", "git-flow", "gh", "github-desktop", "node", "uv", "python", "rust", "c-cpp"],
-        ...["docker", "docker-compose", "docker-desktop", "claude-cli", "agy-cli", "grok-build"],
+        ...["docker", "docker-compose", "docker-desktop", "wrangler", "doctl", "claude-cli"],
+        ...["agy-cli", "grok-build"],
         ...["barbarik", "vishwakarma", ...catalog.map(({ id }) => id)],
         ...["claude-desktop", "agy-desktop", "grok-bot", "grok-desktop", "vscode", "postman"],
         ...["mongodb-compass", "brave", "blender", "davinci-resolve", "kaggle", "local-llm"],
@@ -108,11 +109,13 @@ describe("registry", () => {
     expect(ids("base", ["rust"])).toContain("rust");
     expect(ids("none", ["kaggle"])).toEqual(["uv", "kaggle"]);
     const full = ids("full");
-    expect(full).toHaveLength(INSTALLERS.length - catalog.length - 3);
-    for (const id of ["vishwakarma", "claude-desktop", "agy-desktop"]) {
+    expect(full).toHaveLength(INSTALLERS.length - catalog.length - 5);
+    for (const id of ["vishwakarma", "claude-desktop", "agy-desktop", "wrangler", "doctl"]) {
       expect(full).not.toContain(id);
     }
     expect(full).toEqual(expect.arrayContaining(["claude-cli", "agy-cli"]));
+    expect(ids("none", ["wrangler"])).toEqual(["node", "wrangler"]);
+    expect(ids("none", ["doctl"])).toEqual(["doctl"]);
     expect(ids("none", ["claude-desktop"])).toEqual(["claude-desktop"]);
     expect(ids("none", ["vlc"])).toEqual(["vlc"]);
   });
@@ -443,6 +446,75 @@ describe("Barbarik", () => {
     });
     const { result } = await act("update", path.join(root, "node_modules", ".bin"));
     expect(result?.status).toBe("missing");
+  });
+});
+
+describe("cloud tools", () => {
+  it.each(onWindows ? (["win32"] as const) : (["win32", "linux", "darwin"] as const))(
+    "installs and updates wrangler with npm on %s",
+    async (platform) => {
+      const folder = tempTree({
+        "npm.cmd": "",
+        "node_modules/npm/bin/npm-cli.js": "",
+      });
+      const setup = machine(null, platform, {}, { env: { PATH: folder } });
+      const [installed] = await runInstallers([getInstaller("wrangler")], "install", setup.context);
+      const expected = "install --global wrangler@latest";
+      const actual = (command: string[]) =>
+        (platform === "win32" ? command.slice(2) : command.slice(1)).join(" ");
+      expect(installed).toMatchObject({
+        status: "installed",
+        notes: ["Sign in with: vk machine signin wrangler"],
+      });
+      expect(setup.ran.map(actual)).toEqual([expected]);
+
+      const exe = platform === "win32" ? "wrangler.exe" : "wrangler";
+      const sep = platform === "win32" ? ";" : ":";
+      setup.context.cli.env = { PATH: `${folder}${sep}${tempTree({ [exe]: "" })}` };
+      const [updated] = await runInstallers([getInstaller("wrangler")], "update", setup.context);
+      expect(updated?.status).toBe("updated");
+      expect(setup.ran.slice(1).map(actual)).toEqual([expected]);
+    },
+  );
+
+  it("plans wrangler with npm and doctl per platform", async () => {
+    const dry = { ...options, dryRun: true };
+    const win = machine(winget, "win32", { options: dry });
+    const [winWrangler] = await runInstallers([getInstaller("wrangler")], "install", win.context);
+    expect(winWrangler?.parts[0]).toMatchObject({
+      status: "planned",
+      detail: "npm install --global wrangler@latest",
+    });
+
+    const [winDoctl] = await runInstallers([getInstaller("doctl")], "install", win.context);
+    expect(winDoctl?.parts[0]).toMatchObject({ status: "planned" });
+    expect(winDoctl?.parts[0]?.detail).toContain("DigitalOcean.Doctl");
+
+    const doctlParts = getInstaller("doctl").partsOf(win.context);
+    expect(doctlParts[0]?.packages).toEqual({
+      winget: "DigitalOcean.Doctl",
+      choco: "doctl",
+      scoop: "doctl",
+      brew: "doctl",
+      dnf: "doctl",
+      pacman: "doctl",
+    });
+  });
+
+  it("installs doctl with a package manager and falls back to its page on apt", async () => {
+    const win = machine(winget, "win32");
+    const [winResult] = await runInstallers([getInstaller("doctl")], "install", win.context);
+    expect(winResult).toMatchObject({
+      status: "installed",
+      notes: ["Sign in with: vk machine signin doctl"],
+    });
+    expect(win.ran[0]).toContain("DigitalOcean.Doctl");
+
+    const linuxApt = machine(apt, "linux");
+    const [aptResult] = await runInstallers([getInstaller("doctl")], "install", linuxApt.context);
+    expect(aptResult?.status).toBe("manual");
+    expect(aptResult?.parts[0]?.detail).toContain("docs.digitalocean.com/reference/doctl");
+    expect(linuxApt.ran).toEqual([]);
   });
 });
 
