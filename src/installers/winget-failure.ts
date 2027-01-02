@@ -1,6 +1,7 @@
 // Copyright 2026 Astitv Singh <https://github.com/astitvsingh>.
 // SPDX-License-Identifier: Apache-2.0
 
+import { MANAGERS } from "../provisioner/managers.js";
 import type { CliContext, ToolPart } from "../types/index.js";
 import { findPart } from "./find-part.js";
 
@@ -68,6 +69,19 @@ function whoUses(part: ToolPart, context: CliContext): string | null {
   return programs.length > 0
     ? `These programs use it: ${programs.join(", ")}. Close them, and the terminals, editors and coding agents that started them, then try again.`
     : "Its own installer stopped, most likely because an open program used it. Close terminals, editors and coding agents, then try again. The lines of winget above name its log.";
+}
+
+/** The newer version that winget still offers for a program, or null when there is none. */
+export function offeredByWinget(part: ToolPart, { exec, cwd }: CliContext): string | null {
+  const winget = MANAGERS.find(({ id }) => id === "winget");
+  const name = part.packages?.winget;
+  if (!winget || name === undefined) {
+    return null;
+  }
+  const [file, ...args] = winget.query(name);
+  const { stdout } = exec(file, args, cwd);
+  const [found] = winget.inventory.flatMap(({ read }) => read(stdout, [name]));
+  return found?.[1].latest ?? null;
 }
 
 /** Says in plain words why winget failed, or returns null for a code that nobody explained yet. */

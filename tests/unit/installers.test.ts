@@ -448,6 +448,24 @@ describe("updating", () => {
     expect(stopped.asked).toEqual([]);
   });
 
+  it("says when winget knows a newer version that it cannot install", async () => {
+    const answer = (stdout: string) => {
+      const { context } = machine(
+        winget,
+        "win32",
+        {},
+        { run: () => 2316632107, exec: () => ({ code: 0, stdout, stderr: "" }) },
+      );
+      return runInstallers([getInstaller("mongodb-compass")], "update", context);
+    };
+    const table = "Name Id Version Available\r\nMongoDB Compass MongoDB.Compass.Full 1.53.4";
+    const [stuck] = await answer(`${table} 1.55.0 winget`);
+    expect(stuck?.parts[0]).toMatchObject({ status: "manual" });
+    expect(stuck?.parts[0]?.detail).toMatch(/winget has 1\.55\.0, but cannot update this copy/);
+    const [current] = await answer(`${table} winget`);
+    expect(current?.status).toBe("present");
+  });
+
   it("uses the tool's own updater, or points at its page", async () => {
     const { context, ran, bin } = machine(winget);
     const folder = tempTree({ "claude.exe": "", "gh.exe": "" });
@@ -472,7 +490,7 @@ describe("Barbarik", () => {
     const [result] = await runInstallers([getInstaller("barbarik")], action, context);
     return { result, ran: ran.map((command) => command.slice(2).join(" ")) };
   };
-  const command = "install --global @itsaorg/barbarik@latest";
+  const command = "install --global --prefer-online @itsaorg/barbarik@latest";
 
   it("installs it with npm, and says what comes next", async () => {
     const { result, ran } = await act("install", npmFolder("brk-of-somebody-else"));
@@ -511,7 +529,7 @@ describe("cloud tools", () => {
       });
       const setup = machine(null, platform, {}, { env: { PATH: folder } });
       const [installed] = await runInstallers([getInstaller("wrangler")], "install", setup.context);
-      const expected = "install --global wrangler@latest";
+      const expected = "install --global --prefer-online wrangler@latest";
       const actual = (command: string[]) =>
         (platform === "win32" ? command.slice(2) : command.slice(1)).join(" ");
       expect(installed).toMatchObject({
@@ -535,7 +553,7 @@ describe("cloud tools", () => {
     const [winWrangler] = await runInstallers([getInstaller("wrangler")], "install", win.context);
     expect(winWrangler?.parts[0]).toMatchObject({
       status: "planned",
-      detail: "npm install --global wrangler@latest",
+      detail: "npm install --global --prefer-online wrangler@latest",
     });
 
     const [winDoctl] = await runInstallers([getInstaller("doctl")], "install", win.context);
