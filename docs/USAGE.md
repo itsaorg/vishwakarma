@@ -142,7 +142,7 @@ vk machine install vlc spotify --dry-run
 
 `vk machine list` shows what `vk` can install, which of it is there, its version and whether there is a newer one. It asks each package manager once, so it takes seconds, and it changes nothing. `vk machine update` installs the updates that you name.
 
-When `winget` fails, `vk` says why in plain words. A download that stopped is tried once more. Git cannot be updated while a program uses it, so `vk` names the ones that do, such as Git Bash, an editor or a coding agent.
+When `winget` fails, `vk` says why in plain words. A download that stopped is tried once more. Git cannot be updated while a program uses it, so `vk` names the ones that do, such as Git Bash, an editor or a coding agent. When another installer put an app there, winget can know a newer version and still not install it. `vk` then points at the app itself.
 
 An app has a window, and everything else is a tool. These popular apps are in no profile, so only their id installs them:
 
