@@ -22,6 +22,8 @@ export const git = defineInstaller({
         dnf: "git",
         pacman: "git",
       },
+      closeFirst: (found) =>
+        /^(.+?)\\(?:cmd|bin|(?:mingw64|clangarm64|usr)\\bin)\\git\.exe$/i.exec(found)?.[1] ?? null,
       page: "https://git-scm.com/downloads",
     },
   ],

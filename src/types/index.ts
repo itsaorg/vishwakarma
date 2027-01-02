@@ -331,6 +331,8 @@ export interface ToolPart {
   store?: string;
   /** Its package on npm, when only that one tells the newest version. */
   registry?: string;
+  /** Its folder on Windows, when its installer stops while a program from there runs. */
+  closeFirst?: (found: string) => string | null;
   /** Extra arguments for a first install with winget. */
   wingetArgs?: string[];
   release?: ReleaseAsset;
