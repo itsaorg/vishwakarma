@@ -49,3 +49,7 @@ export function serve(repo: Setup, branch: string, target: string, over: object 
     },
   });
 }
+
+/** What gh answers about an issue. */
+export const issue = (state: string, number = 12) =>
+  reply({ number, title: "Add login", state, assignees: [{ login: "ana" }] });

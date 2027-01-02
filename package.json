@@ -55,7 +55,7 @@
     "setup": "npm clean-install",
     "vk": "node dist/cli/main.js",
     "check": "npm run check:fast && npm run vitest:coverage && npm run tsc:build",
-    "check:fast": "npm run tsc:typecheck && npm run prettier:check && npm run eslint:lint && npm run layout:check",
+    "check:fast": "node scripts/check/together.mjs tsc:typecheck prettier:check eslint:lint layout:check",
     "format:check": "npm run prettier:check && npm run eslint:lint && npm run layout:check",
     "format:write": "npm run prettier:write && npm run eslint:fix && npm run layout:check",
     "tsc:typecheck": "tsc --project tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo --pretty",

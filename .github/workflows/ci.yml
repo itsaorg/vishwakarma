@@ -34,25 +34,14 @@ concurrency:
 
 # 🧩 jobs: named work units
 jobs:
-  # 🧭 scope: says whether this run needs the full check
-  scope:
-    runs-on: ubuntu-latest
-    outputs:
-      full: ${{ steps.scope.outputs.full }}
-    steps:
-      - id: scope
-        run: echo "full=$FULL" >> "$GITHUB_OUTPUT"
-        env:
-          FULL: >-
-            ${{ github.event_name != 'pull_request'
-            || github.base_ref == 'main'
-            || github.event.pull_request.head.repo.full_name != github.repository
-            || github.event.pull_request.user.login == 'dependabot[bot]' }}
-
   # ⚡ quick: everything but the tests of files that did not change
   quick:
-    needs: scope
-    if: needs.scope.outputs.full == 'false'
+    # 🏷️ if: a pull request into develop, from a person with write access
+    if: >-
+      github.event_name == 'pull_request'
+      && github.base_ref != 'main'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       # ⬇️ checkout: with the history, which tells what changed
@@ -72,16 +61,15 @@ jobs:
       # 🚀 smoke: the built CLI starts
       - run: npm run vk -- config validate --json
 
-  # 🧪 check: the full gate on Linux and Windows (`macos.yml` covers the Mac)
+  # 🧪 check: every check on Linux, with coverage
   check:
-    needs: scope
-    if: needs.scope.outputs.full == 'true'
-    strategy:
-      # 🔎 fail-fast off: one failing system does not hide the others
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # 🏷️ if: every run that is not quick
+    if: >-
+      github.event_name != 'pull_request'
+      || github.base_ref == 'main'
+      || github.event.pull_request.head.repo.full_name != github.repository
+      || github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
     steps:
       # ⬇️ checkout: clone this repo into the runner workspace
       - uses: actions/checkout@v7
@@ -93,14 +81,42 @@ jobs:
       - run: npm run vk -- config validate --json
       # 📦 pack smoke: dry-run tarball must include dist/ (prepublish shape)
       - run: npm run vk -- npm:pack:smoke
-        if: runner.os == 'Linux'
+
+  # 🪟 windows: every test on Windows. Types, format and lint say the same on every system,
+  #    so they run on Linux only. The setup builds dist/
+  windows:
+    # 🏷️ if: every run that is not quick
+    if: >-
+      github.event_name != 'pull_request'
+      || github.base_ref == 'main'
+      || github.event.pull_request.head.repo.full_name != github.repository
+      || github.event.pull_request.user.login == 'dependabot[bot]'
+    strategy:
+      # 🔎 fail-fast off: one failing part does not hide the other
+      fail-fast: false
+      matrix:
+        # ✂️ two machines share the tests
+        part: [1, 2]
+    runs-on: windows-latest
+    steps:
+      # ⬇️ checkout: clone this repo into the runner workspace
+      - uses: actions/checkout@v7
+      # 🧰 setup: Node from .nvmrc + npm clean-install
+      - uses: ./.github/actions/setup
+      # 🧪 the tests of this part
+      - run: npm run vitest:run -- --shard=${{ matrix.part }}/2
+      # 🚀 smoke: the built CLI starts on this system
+      - run: npm run vk -- config validate --json
 
   # 🚦 ci: one result that is green only when the needed check is
   ci:
-    needs: [scope, quick, check]
+    needs: [quick, check, windows]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "$RESULT" = success
+      # ✅ either the quick check passed, or both full ones did
+      - run: test "$QUICK" = success || { test "$LINUX" = success && test "$WINDOWS" = success; }
         env:
-          RESULT: ${{ needs.scope.result != 'success' && 'failure' || needs.scope.outputs.full == 'true' && needs.check.result || needs.quick.result }}
+          QUICK: ${{ needs.quick.result }}
+          LINUX: ${{ needs.check.result }}
+          WINDOWS: ${{ needs.windows.result }}

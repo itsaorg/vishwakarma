@@ -82,7 +82,7 @@ export interface VersionControl {
   stagedTree: () => string | null;
   /** Whether a file is new or changed, and not staged. */
   hasUnstaged: () => boolean;
-  /** Where `vk` keeps a file of its own for this checkout, which is never committed. */
+  /** Where `vk` keeps a file of its own, which all worktrees share and no commit takes in. */
   ownFile: (name: string) => string | null;
   /** Whether a branch has a commit. */
   contains: (branch: string, commit: string) => boolean;
