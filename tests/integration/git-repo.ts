@@ -38,7 +38,7 @@ export interface Setup {
   root: string;
   origin: string | null;
   /** What gh answers. */
-  gh: Record<string, Partial<ExecResult>>;
+  gh: Record<string, Partial<ExecResult> | ((args: string[]) => Partial<ExecResult>)>;
   calls: { args: string[]; input: string | undefined }[];
   vk: (args: string[], cwd?: string, extra?: Partial<CliContext>) => Promise<Answer>;
 }
@@ -97,7 +97,9 @@ export function setup(kind: "local" | "remote" | "github", config: object = {}):
       exec: (file, list, dir, input) => {
         if (file === "gh") {
           calls.push({ args: list, input });
-          return { code: 1, stdout: "", stderr: "no", ...gh[list.slice(0, 2).join(" ")] };
+          const answer = gh[list.slice(0, 2).join(" ")];
+          const given = typeof answer === "function" ? answer(list) : answer;
+          return { code: 1, stdout: "", stderr: "no", ...given };
         }
         if (kind === "github" && list.join(" ") === "remote get-url origin") {
           return { code: 0, stdout: "https://github.com/acme/app.git\n", stderr: "" };

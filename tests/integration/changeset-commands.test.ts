@@ -124,6 +124,32 @@ describe("changeset:status and changeset:version", () => {
     };
     await vk(version, root, linux);
     expect(seen.at(-1)).toBe("npm install --package-lock-only --ignore-scripts");
+    const lock = (version: string, range: string): string =>
+      JSON.stringify(
+        {
+          ...{ name: "@acme/app", version, lockfileVersion: 3 },
+          packages: {
+            "": { name: "@acme/app", version, dependencies: { a: range } },
+            "node_modules/a": { version: "1.0.0", peer: true },
+            "packages/gone": { version: "1.0.0" },
+          },
+        },
+        null,
+        2,
+      ) + "\n";
+    put("package-lock.json", lock("0.9.0", "^1.0.0"));
+    put(
+      "package.json",
+      '{ "name": "@acme/app", "version": "1.1.0", "dependencies": { "a": "^1.1.0" } }',
+    );
+    git(root, "commit", "-q", "-a", "-m", "old lock");
+    seen.length = 0;
+    await vk(version, root, linux);
+    expect(seen.some((line) => line.startsWith("npm"))).toBe(false);
+    expect(readFileSync(path.join(root, "package-lock.json"), "utf8")).toBe(
+      lock("1.1.0", "^1.1.0"),
+    );
+    git(root, "checkout", "-q", ".");
     const failed = await vk(version, root, { run: () => 1 });
     expect(failed.data.error?.message).toMatch(/changeset version failed/);
   });

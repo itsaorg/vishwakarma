@@ -303,10 +303,11 @@ vk gh:pr:review:merge 40 --body-file review.md
 
 It merges into `main`, makes the tag `v1.1.0` and pushes it. The tag starts the release workflow, which runs `vk npm:release --yes`.
 
-When `develop` takes changes only through pull requests, as after step 10, the command stops after the tag, because it cannot push the merge into `develop`. Your release is not affected. Finish it with:
+Add `--dry-run` to see every step first.
+
+When `develop` takes changes only through pull requests, as after step 10, the command opens one for the way back, waits for its checks and merges it. When a check fails there, your release is not affected. Repair it, then run:
 
 ```bash
-vk gf:release:backmerge
 vk gf:release:finish
 ```
 
@@ -321,10 +322,10 @@ npm can need a few minutes until it shows a new version.
 
 ### When a release is broken
 
-A hotfix starts from `main`, not from `develop`:
+A hotfix starts from `main`, not from `develop`. Number 41 is the issue about the problem:
 
 ```bash
-vk gf:hotfix:start 1.1.1
+vk gf:hotfix:start 1.1.1 --issue 41
 vk changeset:add --bump patch --summary "Repair the start page" --fixed "The blank start page"
 vk git:commit --all --message "fix: open the start page again"
 vk changeset:version
@@ -332,7 +333,7 @@ vk git:commit --all --message "chore(release): version 1.1.1"
 vk gf:hotfix:publish
 ```
 
-Then go on with step 24.
+Then go on with step 24. When a release branch is open at the same time, the hotfix goes into it too, or `vk` tells you to merge it there.
 
 ## 🔁 Part 5: Keep things current
 

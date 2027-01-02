@@ -62,7 +62,7 @@ describe("finish on GitHub", () => {
     expect(git(root, "rev-parse", "develop")).toBe(git(remote, "rev-parse", "develop"));
   });
 
-  it("says so when origin refuses the merge back, and can be run again", async () => {
+  it("opens a pull request for the way back when origin takes no push to develop", async () => {
     const repo = setup("github");
     const { root, origin, gh, vk } = repo;
     await vk(["gf:release:start", "1.0.0"]);
@@ -73,10 +73,34 @@ describe("finish on GitHub", () => {
     mergeOnGithub(repo, "release/1.0.0", "main");
     const hook = path.join(origin ?? "", "hooks", "update");
     writeFileSync(hook, '#!/bin/sh\n[ "$1" != refs/heads/develop ]\n', { mode: 0o755 });
-    const refused = await vk(["gf:release:finish", "--yes"]);
-    expect(refused).toMatchObject({ code: 2 });
-    expect(refused.data.error?.message).toMatch(/merge into develop was not pushed/);
-    writeFileSync(hook, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-    expect((await vk(["gf:release:finish", "--yes"])).code).toBe(0);
+    const merged = gh["pr list"];
+    const back = (conclusion: string): string =>
+      JSON.stringify({
+        ...{ number: 2, title: "back", url: "https://x/2", state: "OPEN", isDraft: false },
+        ...{ headRefName: "main", headRefOid: git(origin ?? "", "rev-parse", "main") },
+        ...{ baseRefName: "develop", mergeStateStatus: "CLEAN", reviewDecision: null },
+        ...{ author: null, statusCheckRollup: [{ status: "COMPLETED", conclusion }] },
+      });
+    let isOpen = false;
+    gh["pr list"] = (args) =>
+      args.includes("main") && args.includes("develop")
+        ? { code: 0, stdout: isOpen ? `[${back("FAILURE")}]` : "[]" }
+        : merged;
+    gh["pr create"] = () => ((isOpen = true), { code: 0, stdout: "https://x/2" });
+    gh["pr view"] = { code: 0, stdout: back("FAILURE") };
+    const red = await vk(["gf:release:finish", "--yes"]);
+    expect(red.data.error?.message).toMatch(/x\/2 has a check that failed/);
+    expect(branches(root)).toContain("release/1.0.0");
+
+    gh["pr create"] = { code: 1 };
+    gh["pr view"] = { code: 0, stdout: back("SUCCESS") };
+    gh["pr merge"] = () => {
+      writeFileSync(hook, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      git(origin ?? "", "update-ref", "refs/heads/develop", "main");
+      return { code: 0 };
+    };
+    expect((await vk(["gf:release:finish", "--yes"])).data).toMatchObject({ warnings: [] });
+    expect(branches(root)).toEqual(["develop", "main"]);
+    expect(git(root, "rev-parse", "develop")).toBe(git(origin ?? "", "rev-parse", "main"));
   });
 });

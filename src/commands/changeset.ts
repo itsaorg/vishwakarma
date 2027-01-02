@@ -10,6 +10,7 @@ import { ExitCode } from "../cli/exit-code.js";
 import { isChangeset } from "../git-flow/changeset.js";
 import { assertClean, openFlow } from "../git-flow/repo.js";
 import { npmRun, openPackage } from "../npm/client.js";
+import { syncLockfile } from "../npm/lockfile.js";
 import type {
   ChangesetRequest,
   CliContext,
@@ -175,8 +176,8 @@ export function changesetVersion(
   if (!options.dryRun) {
     changesets(flow, ["version"]);
     tidyChangelogs(flow);
-    if (existsSync(path.join(flow.root, "package-lock.json"))) {
-      // Changesets leaves the old version in the lockfile.
+    // Changesets leaves the old version in the lockfile.
+    if (existsSync(path.join(flow.root, "package-lock.json")) && !syncLockfile(flow.root)) {
       npmRun(context, flow.root, ["install", "--package-lock-only", "--ignore-scripts"]);
     }
   }

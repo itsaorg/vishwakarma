@@ -4,7 +4,7 @@
 import { perform, type Confirm } from "../cli/allowed.js";
 import { CliError } from "../cli/cli-error.js";
 import { ExitCode } from "../cli/exit-code.js";
-import { finishBranch } from "../git-flow/finish.js";
+import { finishBranch, finishPlan } from "../git-flow/finish.js";
 import { flowBranch, openFlow } from "../git-flow/repo.js";
 import { openHost } from "../github/host.js";
 import { assertMergeable, waitForChecks } from "../code-host/pulls.js";
@@ -165,10 +165,7 @@ export function pullReviewMerge(
     // Finish checks again, also whether somebody else still asks for changes.
     assertMergeable(flow.root, { ...pull, review: null }, rules);
   }
-  const plan = [
-    `review ${pull.url}`,
-    ...(item ? [`merge it into ${item.target}`, `finish ${item.branch}`] : []),
-  ];
+  const plan = [`review ${pull.url}`, ...(item ? finishPlan(flow, item, rules) : [])];
   const data = { number: pull.number, url: pull.url };
   return perform(plan, data, context, options, confirm, async () => {
     if (item && !flow.vcs.hasBranch(item.branch)) {

@@ -69,6 +69,10 @@ export function createGit(
     hasRemoteBranch: (branch) => hasRef(`refs/remotes/${REMOTE}/${branch}`),
     isOnRemote: (branch) => ok("ls-remote", "--exit-code", "--heads", REMOTE, branch),
     remoteBranch: (branch) => `${REMOTE}/${branch}`,
+    remoteBranches: (prefix) =>
+      lines(git("for-each-ref", "--format=%(refname:lstrip=3)", `refs/remotes/${REMOTE}`)).filter(
+        (branch) => branch.startsWith(prefix),
+      ),
     createBranch: (branch, from) => void git("branch", "--no-track", branch, from),
     moveBranch: (branch, commit) => void git("branch", "--no-track", "--force", branch, commit),
     deleteBranch: (branch) => void git("branch", "-D", branch),

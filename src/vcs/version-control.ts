@@ -37,6 +37,8 @@ export interface VersionControl {
   isOnRemote: (branch: string) => boolean;
   /** How the remote's copy of a branch is called here. */
   remoteBranch: (branch: string) => string;
+  /** The branches that start with a text, as the last fetch saw them on the remote. */
+  remoteBranches: (prefix: string) => string[];
   createBranch: (branch: string, from: string) => void;
   /** Lets a branch point to another commit, whatever it points to now. */
   moveBranch: (branch: string, commit: string) => void;
