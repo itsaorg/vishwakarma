@@ -6,6 +6,7 @@ const LOOKS = new Set([
   "info",
   "doctor",
   "commands",
+  "machine list",
   "machine profile",
   "config validate",
   "config schema",

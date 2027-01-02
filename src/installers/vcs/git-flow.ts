@@ -7,6 +7,7 @@ export const gitFlow = defineInstaller({
   id: "git-flow",
   category: "vcs",
   title: "Git Flow",
+  about: "Branches by a fixed plan",
   base: true,
   needs: ["git"],
   parts: () => [

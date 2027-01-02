@@ -7,6 +7,7 @@ export const localMediaEdit = defineInstaller({
   id: "local-media-edit",
   category: "local-ai",
   title: "Media editing",
+  about: "Converts and edits media in the terminal",
   parts: () => [
     {
       name: "ffmpeg",

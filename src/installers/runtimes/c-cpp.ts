@@ -11,6 +11,7 @@ export const cCpp = defineInstaller({
   id: "c-cpp",
   category: "runtimes",
   title: "C and C++",
+  about: "Compilers for C and C++",
   parts: ({ cli }) => {
     if (cli.platform !== "win32") {
       return [

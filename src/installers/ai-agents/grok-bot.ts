@@ -7,6 +7,8 @@ export const grokBot = defineInstaller({
   id: "grok-bot",
   category: "ai-agents",
   title: "Grok Bot",
+  about: "The chat app of xAI",
+  kind: "app",
   parts: () => [
     {
       name: "grok-bot",

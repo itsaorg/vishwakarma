@@ -7,6 +7,7 @@ export const dockerCompose = defineInstaller({
   id: "docker-compose",
   category: "containers",
   title: "Docker Compose",
+  about: "Starts several containers together",
   parts: () => [
     {
       name: "docker-compose",

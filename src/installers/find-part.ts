@@ -66,14 +66,19 @@ export function owner(part: ToolPart, context: CliContext): PackageManagerId | n
   return null;
 }
 
-/** Says how a program was found, or returns null when it is not installed. */
-export function findPart(part: ToolPart, context: CliContext): string | null {
+/** The command of a program, when it is the right one. */
+function findOwnCommand(part: ToolPart, context: CliContext): string | null {
   for (const command of part.commands ?? []) {
     const file = locate(context, command);
     if (file && (part.genuine?.(file) ?? true)) {
       return file;
     }
   }
+  return null;
+}
+
+/** What a program answers that is not found by its name alone. */
+export function findProbe(part: ToolPart, context: CliContext): string | null {
   for (const [command, ...args] of part.probes ?? []) {
     const file = /[~%]/.test(command) ? expandPath(command, context) : locate(context, command);
     const result = file ? context.exec(file, args, context.cwd) : null;
@@ -81,11 +86,30 @@ export function findPart(part: ToolPart, context: CliContext): string | null {
       return result.stdout.trim().split(/\r?\n/)[0] ?? null;
     }
   }
+  return null;
+}
+
+/** A file or folder that only an installed program has. */
+function findPath(part: ToolPart, context: CliContext): string | null {
   for (const item of part.paths ?? []) {
     const file = expandPath(item, context);
     if (file && existsSync(file)) {
       return file;
     }
+  }
+  return null;
+}
+
+/** The command of a program, or else a file that proves it. Starts nothing. */
+export const findFile = (part: ToolPart, context: CliContext): string | null =>
+  findOwnCommand(part, context) ?? findPath(part, context);
+
+/** Says how a program was found, or returns null when it is not installed. */
+export function findPart(part: ToolPart, context: CliContext): string | null {
+  const found =
+    findOwnCommand(part, context) ?? findProbe(part, context) ?? findPath(part, context);
+  if (found) {
+    return found;
   }
   const manager = owner(part, context);
   return manager && `installed with ${manager}`;

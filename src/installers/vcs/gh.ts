@@ -7,6 +7,7 @@ export const gh = defineInstaller({
   id: "gh",
   category: "vcs",
   title: "GitHub CLI",
+  about: "GitHub in the terminal",
   base: true,
   parts: () => [
     {

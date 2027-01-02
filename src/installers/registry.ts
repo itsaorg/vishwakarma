@@ -5,7 +5,7 @@ import { agyCli } from "./ai-agents/agy-cli.js";
 import { agyDesktop } from "./ai-agents/agy-desktop.js";
 import { barbarik } from "./ai-agents/barbarik.js";
 import { blender } from "./creative/blender.js";
-import { brave } from "./dev-apps/brave.js";
+import { brave } from "./browsers/brave.js";
 import { cCpp } from "./runtimes/c-cpp.js";
 import { claudeCli } from "./ai-agents/claude-cli.js";
 import { claudeDesktop } from "./ai-agents/claude-desktop.js";
@@ -33,6 +33,8 @@ import { python } from "./runtimes/python.js";
 import { rust } from "./runtimes/rust.js";
 import { uv } from "./runtimes/uv.js";
 import { vscode } from "./dev-apps/vscode.js";
+import { catalog } from "./apps/catalog.js";
+import { vishwakarma } from "./vcs/vishwakarma.js";
 import { CliError } from "../cli/cli-error.js";
 import type { Installer } from "../types/index.js";
 
@@ -70,6 +72,8 @@ export const INSTALLERS: readonly Installer[] = [
   localVideoGen,
   localMediaEdit,
   localAudioGen,
+  vishwakarma,
+  ...catalog,
 ];
 
 /** Finds one installer by its id. */
@@ -83,7 +87,7 @@ export function getInstaller(id: string): Installer {
   return installer;
 }
 
-/** Picks the base set or all tools, plus the ones asked for by id, with what they need first. */
+/** Picks the base set or all tools for developers, plus the ones asked for by id, with what they need first. */
 export function selectInstallers(profile: "none" | "base" | "full", ids: string[]): Installer[] {
   const chosen = new Set<Installer>();
   const add = (installer: Installer): void => {
@@ -92,7 +96,9 @@ export function selectInstallers(profile: "none" | "base" | "full", ids: string[
     }
     chosen.add(installer);
   };
-  INSTALLERS.filter(({ base }) => profile === "full" || (profile === "base" && base)).forEach(add);
+  INSTALLERS.filter(
+    ({ base, onRequest }) => (profile === "full" && !onRequest) || (profile === "base" && base),
+  ).forEach(add);
   ids.map(getInstaller).forEach(add);
   return [...chosen];
 }

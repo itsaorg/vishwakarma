@@ -113,7 +113,7 @@ export function startBranch(
     data: { branch, base, issue, path: folder, worktree, dryRun: options.dryRun },
     text: [`${options.dryRun ? "Would start" : "Started"} ${branch} from ${from} in ${folder}`],
     warnings:
-      flow.host && issue === null && issueFlag === undefined && ["release", "hotfix"].includes(type)
+      flow.host && issue === null && issueFlag === undefined && type === "hotfix"
         ? [`${branch} has no issue. Name it with --issue <number>, or pass --no-issue.`]
         : [],
   };

@@ -120,12 +120,44 @@ flowchart LR
 | Runtimes   | `node`, `uv`, `python`, `rust`, `c-cpp`                                                                |
 | Containers | `docker`, `docker-compose`, `docker-desktop`                                                           |
 | AI agents  | `barbarik`, `claude-cli`, `agy-cli`, `grok-build`, `claude-desktop`, `agy-desktop`, `grok-bot`, `grok-desktop` |
-| Dev apps   | `vscode`, `postman`, `mongodb-compass`, `brave`                                                        |
+| Dev apps   | `vscode`, `postman`, `mongodb-compass`                                                       |
+| Browsers   | `brave` |
 | Creative   | `blender`, `davinci-resolve`                                                                           |
 | Data       | `kaggle`                                                                                               |
 | Local AI   | `local-llm`, `local-image-gen`, `local-video-gen`, `local-media-edit`, `local-audio-gen`               |
 
 An install that would leave less than 5 GB of free disk space is refused. A tool with the status `manual` has no installer for this system, so the result gives its download page.
+
+### See every tool and app, and their updates
+
+```bash
+vk machine list
+vk machine list --kind app
+vk machine list --installed
+vk machine list --updates --json
+vk machine list git vlc
+vk machine install vlc spotify --dry-run
+```
+
+`vk machine list` shows what `vk` can install, which of it is there, its version and whether there is a newer one. It asks each package manager once, so it takes seconds, and it changes nothing. `vk machine update` installs the updates that you name.
+
+An app has a window, and everything else is a tool. These popular apps are in no profile, so only their id installs them:
+
+| Group         | App ids |
+| ------------- | ------- |
+| Browsers | `google-chrome`, `firefox`, `microsoft-edge`, `zen-browser`, `tor-browser`, `vivaldi`, `opera` |
+| Communication | `discord`, `slack`, `whatsapp`, `zoom`, `telegram`, `microsoft-teams`, `signal`, `thunderbird` |
+| Office | `libreoffice`, `obsidian`, `notion`, `1password`, `bitwarden`, `google-drive`, `adobe-reader`, `dropbox`, `onedrive`, `todoist` |
+| Media | `spotify`, `vlc`, `obs-studio`, `calibre`, `audacity`, `handbrake` |
+| Creative | `figma`, `drawio`, `godot`, `inkscape`, `gimp`, `unity-hub`, `krita` |
+| Games | `steam`, `epic-games` |
+| Utilities | `7zip`, `powertoys`, `winrar`, `everything`, `sharex`, `rufus`, `balena-etcher`, `tailscale`, `localsend`, `qbittorrent`, `anydesk`, `teamviewer`, `raycast`, `rectangle` |
+| Dev apps | `cursor`, `zed`, `android-studio`, `intellij-idea`, `pycharm`, `jetbrains-toolbox`, `sublime-text`, `notepad-plus-plus`, `windows-terminal`, `warp`, `dbeaver`, `bruno`, `insomnia`, `wireshark`, `winscp`, `putty` |
+| AI | `chatgpt`, `lm-studio` |
+
+- `vishwakarma` is `vk` itself. `vk machine update vishwakarma` updates the copy for the whole machine.
+- An app from the Microsoft Store is shown, and the Store updates it.
+- `raycast` and `rectangle` are only for macOS. An app that no package manager has here gives its download page.
 
 ### Sign in to the tools
 

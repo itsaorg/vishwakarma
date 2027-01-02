@@ -7,6 +7,8 @@ export const postman = defineInstaller({
   id: "postman",
   category: "dev-apps",
   title: "Postman",
+  about: "Tests APIs",
+  kind: "app",
   parts: () => [
     {
       name: "postman",

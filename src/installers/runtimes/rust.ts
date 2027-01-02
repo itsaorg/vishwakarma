@@ -7,6 +7,7 @@ export const rust = defineInstaller({
   id: "rust",
   category: "runtimes",
   title: "Rust",
+  about: "Compiler and packages for Rust",
   parts: () => [
     {
       name: "rustup",

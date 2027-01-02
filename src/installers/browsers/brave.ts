@@ -5,8 +5,10 @@ import { defineInstaller } from "../define.js";
 
 export const brave = defineInstaller({
   id: "brave",
-  category: "dev-apps",
+  category: "browsers",
   title: "Brave",
+  about: "Browser that blocks ads",
+  kind: "app",
   parts: () => [
     {
       name: "brave",

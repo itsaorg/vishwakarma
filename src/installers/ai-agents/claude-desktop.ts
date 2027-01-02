@@ -7,6 +7,8 @@ export const claudeDesktop = defineInstaller({
   id: "claude-desktop",
   category: "ai-agents",
   title: "Claude Desktop",
+  about: "The app of Anthropic",
+  kind: "app",
   parts: () => [
     {
       name: "claude-desktop",

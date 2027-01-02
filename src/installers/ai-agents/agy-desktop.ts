@@ -7,6 +7,8 @@ export const agyDesktop = defineInstaller({
   id: "agy-desktop",
   category: "ai-agents",
   title: "Antigravity",
+  about: "Code editor of Google with agents",
+  kind: "app",
   parts: () => [
     {
       name: "antigravity",

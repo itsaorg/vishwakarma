@@ -8,6 +8,7 @@ export const grokBuild = defineInstaller({
   id: "grok-build",
   category: "ai-agents",
   title: "Grok Build",
+  about: "Agent of xAI for the terminal",
   parts: () => [
     {
       name: "grok",

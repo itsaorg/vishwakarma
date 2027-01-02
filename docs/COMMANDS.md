@@ -11,6 +11,7 @@ New here? Start with the [step-by-step guide](GUIDE.md). [USAGE.md](USAGE.md) ex
 | [`vk commands`](#vk-commands) | List every command. With --json also its arguments and options, for programs |
 | [`vk machine install`](#vk-machine-install) | Install the tools that are missing |
 | [`vk machine update`](#vk-machine-update) | Update installed tools |
+| [`vk machine list`](#vk-machine-list) | List every tool and app that vk can install, with its version and its update |
 | [`vk machine profile`](#vk-machine-profile) | Show the CPU, RAM, GPUs, free disk space and the size of local models that fit |
 | [`vk machine ssh`](#vk-machine-ssh) | Create an SSH key, sign commits with it and add it to GitHub |
 | [`vk machine signin`](#vk-machine-signin) | Sign in to the installed tools. Exits with 2 while one is not signed in |
@@ -273,13 +274,14 @@ vk machine install [tools...] [options]
 | Takes | Needed | What it is |
 | --- | --- | --- |
 | `tools` | No | Tool ids. Without any: the base set and the tools in vk.json. Can be several |
-| `--profile <name>` | No | base, or full for every tool. Without it: `base` |
+| `--profile <name>` | No | base, or full for every tool of a developer. Without it: `base` |
 
 ```bash
 vk machine install
 vk machine install --dry-run
 vk machine install rust docker-desktop --yes --json
 vk machine install --profile full --dry-run
+vk machine install vlc spotify --dry-run
 ```
 
 ### vk machine update
@@ -295,11 +297,36 @@ vk machine update [tools...] [options]
 | Takes | Needed | What it is |
 | --- | --- | --- |
 | `tools` | No | Tool ids. Without any: the base set and the tools in vk.json. Can be several |
-| `--profile <name>` | No | base, or full for every tool. Without it: `base` |
+| `--profile <name>` | No | base, or full for every tool of a developer. Without it: `base` |
 
 ```bash
 vk machine update
 vk machine update gh --yes --json
+```
+
+### vk machine list
+
+List every tool and app that vk can install, with its version and its update.
+
+👀 Only looks
+
+```text
+vk machine list [tools...] [options]
+```
+
+| Takes | Needed | What it is |
+| --- | --- | --- |
+| `tools` | No | Tool ids. Without any: everything that vk can install. Can be several |
+| `--kind <kind>` | No | tool, app or all. Without it: `all` |
+| `--installed` | No | Only what is installed |
+| `--updates` | No | Only what has a newer version |
+
+```bash
+vk machine list
+vk machine list --kind app
+vk machine list --installed
+vk machine list --updates --json
+vk machine list git vlc
 ```
 
 ### vk machine profile

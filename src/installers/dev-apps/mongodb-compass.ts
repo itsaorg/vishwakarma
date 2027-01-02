@@ -7,6 +7,8 @@ export const mongodbCompass = defineInstaller({
   id: "mongodb-compass",
   category: "dev-apps",
   title: "MongoDB Compass",
+  about: "Looks into MongoDB databases",
+  kind: "app",
   parts: () => [
     {
       name: "mongodb-compass",

@@ -7,6 +7,7 @@ export const claudeCli = defineInstaller({
   id: "claude-cli",
   category: "ai-agents",
   title: "Claude Code",
+  about: "Agent of Anthropic for the terminal",
   parts: () => [
     {
       name: "claude",
@@ -14,6 +15,7 @@ export const claudeCli = defineInstaller({
       packages: { winget: "Anthropic.ClaudeCode", brew: "claude-code" },
       vendor: "claude",
       selfUpdate: ["claude", "update"],
+      registry: "@anthropic-ai/claude-code",
       page: "https://claude.com/product/claude-code",
     },
   ],
