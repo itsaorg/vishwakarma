@@ -14,6 +14,7 @@ import type {
 } from "../types/index.js";
 import { isRecord } from "../util/read-json.js";
 import { slugifyTargetName } from "./cloudflare-workers.js";
+import { digitalOceanChanges } from "./digitalocean-changes.js";
 
 const DO_SPEC_DIR_FILES = [".do/app.yaml", ".do/app.yml"] as const;
 const DO_SPEC_ROOT_FILES = ["app.yaml", "app.yml"] as const;
@@ -250,6 +251,7 @@ export const digitalOceanAppPlatform: DeployProvider = {
   title: "DigitalOcean App Platform",
   command: "doctl",
   supportsContext: true,
+  change: digitalOceanChanges,
 
   detect(root: string, configPath?: string): DetectedDeployTarget | null {
     const file = findAppSpec(root, configPath);

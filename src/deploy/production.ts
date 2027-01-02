@@ -42,10 +42,10 @@ export function refuseAgent(what: string, { env }: CliContext): void {
 
 /**
  * Asks before a deployment changes. For production a person types the name of the app in a
- * terminal each time, and `--yes` does not replace that.
+ * terminal each time, and `--yes` does not replace that. The same goes for what costs money.
  */
 export async function performDeploy(
-  { plan, notes, app, environment }: DeployPlan,
+  { plan, notes, app, environment, costs }: DeployPlan,
   data: Record<string, unknown>,
   context: CliContext,
   options: GlobalOptions,
@@ -56,21 +56,26 @@ export async function performDeploy(
   const show = (lines: string[]): void => {
     context.stderr(lines.map((line) => `  ${line}\n`).join(""));
   };
-  if (options.dryRun || !isProduction(environment)) {
+  const isLive = isProduction(environment);
+  if (options.dryRun || !(isLive || costs)) {
     if (!options.dryRun && !options.json) {
       show(notes);
     }
     const result = await perform(plan, all, context, options, confirm, change);
     return options.dryRun ? { ...result, text: [...result.text, ...notes] } : result;
   }
-  refuseAgent("A change in production", context);
+  const what = costs ? "Something that costs money" : "A change in production";
+  refuseAgent(what, context);
   if (!context.interactive || options.json) {
     throw new CliError(
-      "A change in production needs a person in a terminal each time. --yes does not replace that. See the plan with --dry-run.",
+      `${what} needs a person in a terminal each time. --yes does not replace that. See the plan with --dry-run.`,
     );
   }
   show([...plan, ...notes]);
-  const typed = await ask(`This changes production. Type ${app} to go on:`, "");
+  const typed = await ask(
+    `This ${costs ? "costs money" : "changes production"}. Type ${app} to go on:`,
+    "",
+  );
   if (typed.trim() !== app) {
     return NOTHING;
   }

@@ -4,10 +4,24 @@
 import { CliError } from "../cli/cli-error.js";
 import { performDeploy, refuseAgent } from "../deploy/production.js";
 import { runProviderCommand, watchProviderCommand } from "../deploy/run.js";
-import type { Asking, CliContext, CommandResult, GlobalOptions } from "../types/index.js";
+import type {
+  Asking,
+  CliContext,
+  CommandResult,
+  DeployChanges,
+  DeploySecrets,
+  GlobalOptions,
+} from "../types/index.js";
 import { placeOf } from "./deploy-change.js";
 
 const SECRET_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function secretsOf({ secrets }: DeployChanges): DeploySecrets {
+  if (!secrets) {
+    throw new CliError("vk does not handle the secrets of this provider yet. Use its website.");
+  }
+  return secrets;
+}
 
 /** `vk deploy:secret list`: the names of the secrets, and never a value. */
 export function deploySecretList(
@@ -23,14 +37,14 @@ export function deploySecretList(
   const { code, stdout } = runProviderCommand(
     context,
     root,
-    change.secretsCommand(target, environment),
+    secretsOf(change).listCommand(target, environment),
   );
   if (code !== 0) {
     throw new CliError(
       `The secrets of ${label} cannot be read. Is it deployed, and are you signed in?`,
     );
   }
-  const secrets = change.parseSecrets(stdout);
+  const secrets = secretsOf(change).parse(stdout);
   return {
     data: { name, app: target.app, environment: environment ?? null, secrets },
     text: secrets.length > 0 ? secrets : [`${label} has no secrets.`],
@@ -60,7 +74,7 @@ export async function deploySecretSet(
       throw new CliError("A secret needs a person in a terminal, who types its value.");
     }
   }
-  const command = change.setSecretCommand(target, secret, environment);
+  const command = secretsOf(change).setCommand(target, secret, environment);
   return performDeploy(
     {
       plan: [`set the secret ${secret} of ${label}`, `run ${command.join(" ")}`],

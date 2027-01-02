@@ -52,8 +52,9 @@ export function addDeployCommands(program: Command, context: CliContext, run: Ru
     .command("deploy:preview")
     .argument("[target]", "Target name from vk.json. Can be left out when there is only one")
     .option("--env <name>", "Environment name")
+    .option("--remove", "Take the test address of this branch away")
     .description("Put this branch on a test address")
-    .action((target: string | undefined, request: { env?: string }) =>
+    .action((target: string | undefined, request: { env?: string; remove?: boolean }) =>
       run((options) => deployPreview(target, request, context, options, ASKING)),
     );
   program

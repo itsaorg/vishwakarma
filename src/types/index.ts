@@ -1076,39 +1076,61 @@ export interface DeployPlan {
   notes: string[];
   app: string;
   environment: string | undefined;
+  /** It costs money, so a person confirms it each time, also outside of production. */
+  costs?: boolean | undefined;
 }
 
-/** The commands of a provider that change something. */
+/** What a provider may look at before it plans a change. */
+export interface DeployJob {
+  target: DeployTarget;
+  environment?: string | undefined;
+  /** Such as `api (staging)`. */
+  label: string;
+  /** The branch that is checked out, and `main at abc1234`. */
+  branch: string;
+  message: string;
+  hasChanges: boolean;
+  /** The address of the repo, and whether the branch is there. */
+  remoteUrl: () => string | null;
+  isPushed: () => boolean;
+  /** Runs a command that only reads, and gives its output. */
+  read: (command: [string, ...string[]]) => string;
+}
+
+/** One change of a deployment, ready to be shown and then made. */
+export interface DeployStep {
+  plan: string;
+  notes: string[];
+  command: [string, ...string[]];
+  /** What the command reads, so that it needs no file. */
+  input?: string;
+  /** It starts something that costs money, so a person confirms it each time. */
+  costs?: boolean;
+  /** It works with the data of production, so an agent may not do it. */
+  usesLiveData?: boolean;
+  /** The output is read instead of shown. */
+  isQuiet?: boolean;
+  data: Record<string, unknown>;
+  done: (output: string) => { data?: Record<string, unknown>; text: string[] };
+}
+
+/** How a provider changes a deployment. */
 export interface DeployChanges {
-  /** What a rollback leaves as it is. */
-  keeps: string;
-  /** The name of a test address, made from the branch. Null when none can be made. */
-  aliasOf: (branch: string, target: DeployTarget, environment?: string) => string | null;
-  previewCommand: (
-    target: DeployTarget,
-    options: { environment?: string | undefined; alias: string; message: string },
-  ) => [string, ...string[]];
-  /** The test address in the output of `previewCommand`. */
-  parsePreview: (output: string) => string | null;
-  deployCommand: (
-    target: DeployTarget,
-    options: { environment?: string | undefined; message: string },
-  ) => [string, ...string[]];
-  historyCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
-  /** The version that ran alone before the current one, and the current ones. */
-  parseHistory: (output: string) => { current: string[]; previous: string | null };
-  rollbackCommand: (
-    target: DeployTarget,
-    options: { environment?: string | undefined; version: string; message: string },
-  ) => [string, ...string[]];
-  secretsCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
+  /** Puts the branch on a test address. */
+  preview: (job: DeployJob) => DeployStep;
+  /** Takes the test address of the branch away. */
+  removePreview: (job: DeployJob) => DeployStep;
+  run: (job: DeployJob) => DeployStep;
+  /** Goes to the version `to`, or else to the one before. */
+  rollback: (job: DeployJob, to?: string) => DeployStep;
+  secrets?: DeploySecrets;
+}
+
+export interface DeploySecrets {
+  listCommand: (target: DeployTarget, environment?: string) => [string, ...string[]];
   /** Only the names. */
-  parseSecrets: (output: string) => string[];
-  setSecretCommand: (
-    target: DeployTarget,
-    name: string,
-    environment?: string,
-  ) => [string, ...string[]];
+  parse: (output: string) => string[];
+  setCommand: (target: DeployTarget, name: string, environment?: string) => [string, ...string[]];
 }
 
 /** Runs one command: reads the global options, prints the result and keeps the exit code. */
